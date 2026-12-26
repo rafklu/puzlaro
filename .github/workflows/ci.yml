@@ -74,9 +74,24 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       - run: uv run --frozen python tests/lxc.py
 
+  # A real unprivileged LXC container: the Debian template of Proxmox and its AppArmor settings.
+  lxc-apparmor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      # Docker on this computer stops the traffic of other containers.
+      - run: |
+          sudo apt-get install -y lxc
+          echo root:100000:65536 | sudo tee -a /etc/subuid /etc/subgid
+          sudo iptables -I DOCKER-USER -i lxcbr0 -j ACCEPT
+          sudo iptables -I DOCKER-USER -o lxcbr0 -j ACCEPT
+      - run: uv run --frozen python tests/lxc_apparmor.py
+
   publish:
     if: github.ref_type == 'tag'
-    needs: [tests, image, lxc]
+    needs: [tests, image, lxc, lxc-apparmor]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
