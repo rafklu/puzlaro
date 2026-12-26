@@ -8,13 +8,17 @@ It runs on a computer in your home and opens in an ordinary browser. You need no
 
 ## Start in 5 minutes
 
-You need a computer that stays on during the game, with [Docker](https://docs.docker.com/get-started/get-docker/) installed and running. It can be a laptop, a home server, a NAS or a Raspberry Pi with a 64-bit system.
+You need a computer that stays on during the game, with [Docker](https://docs.docker.com/get-started/get-docker/) installed and running, and [Git](https://git-scm.com/downloads). It can be a laptop, a home server, a NAS or a Raspberry Pi with a 64-bit system.
 
 **1. Start Puzlaro.** Paste this into a terminal (PowerShell on Windows):
 
 ```
-docker run -d --name puzlaro --restart unless-stopped -p 8080:8080 -v puzlaro:/data ghcr.io/rafklu/puzlaro
+git clone https://github.com/rafklu/puzlaro
+cd puzlaro
+docker compose up -d
 ```
+
+The first start builds the app and takes a minute or two. Later it starts at once, also after the computer restarts. Without Git, choose "Code" and "Download ZIP" on GitHub, unpack the file and run the last command in that folder.
 
 **2. Find the address of this computer** in your home network. It looks like `192.168.1.20`.
 
@@ -43,32 +47,37 @@ It is worth adding the page to the home screen of the phone (in Safari: Share, A
 
 ## Your games and photos
 
-They are in the Docker volume `puzlaro`. This copies them to a folder named `games`:
-
-```
-docker cp puzlaro:/data/games games
-```
-
-If you prefer an ordinary folder from the beginning, download [`compose.yml`](compose.yml) to an empty folder and run `docker compose up -d` there instead of the command from step 1. Games and photos are then in `data/games` next to it.
+They are in the folder `data/games` inside `puzlaro`, as ordinary files. To make a backup or to move to another computer, copy the whole `data` folder. It also has the certificate, so the phones will not ask again. Do not give this folder to anyone else: the key of the certificate is in it.
 
 A long game with a phone as a camera can take a few gigabytes.
 
 ## Update, stop, remove
 
+Run these commands in the folder `puzlaro`. This updates it, and your games, photos and the certificate stay:
+
 ```
-docker pull ghcr.io/rafklu/puzlaro
-docker rm -f puzlaro
+git pull
+docker compose up -d --build
 ```
 
-Then run the command from step 1 again. Your games, photos and the certificate stay in the volume. With `compose.yml` it is `docker compose pull` and `docker compose up -d`.
+`docker compose down` stops it and `docker compose up -d` starts it again. To remove it, stop it and delete the folder, together with all games and photos.
 
-`docker stop puzlaro` stops it, `docker start puzlaro` starts it again. `docker volume rm puzlaro` deletes all games and photos for good.
+## Without cloning
+
+Every release is also a ready-made image for `amd64` and `arm64`. This one command starts it, and the data is then in a Docker volume:
+
+```
+docker run -d --name puzlaro --restart unless-stopped -p 8080:8080 -v puzlaro:/data ghcr.io/rafklu/puzlaro
+```
+
+To update it, run `docker pull ghcr.io/rafklu/puzlaro`, `docker rm -f puzlaro` and the command above again. `docker cp puzlaro:/data/games games` copies the games to an ordinary folder.
 
 ## When something does not work
 
 - **The phone does not open the address.** Check that it is in the same Wi-Fi as the computer, and not in the guest network, which often separates devices from each other. On Windows allow Docker through the firewall when the system asks.
 - **It opens on the computer, but not on the phone, and you use Rancher Desktop on Windows.** Installed for one user only, it opens ports just for the computer itself. Install it for all users, with administrator rights, or use Docker Desktop.
-- **Port 8080 is already in use.** Change the first number in the command, for example `-p 8090:8080`, and open `http://192.168.1.20:8090`.
+- **Port 8080 is already in use.** Make a file named `.env` next to `compose.yml` with the line `PUZLARO_PORT=8090`, run `docker compose up -d` again and open `http://192.168.1.20:8090`.
+- **"permission denied" on Linux.** Put `sudo` before the `docker` commands, or add yourself to the group `docker`.
 - **"Ten adres nie jest obsługiwany"** (this address is not supported). Open the address of the computer from step 2. Names other than local ones work only if you used them the very first time.
 - **The camera does not start.** Allow the browser to use it in the settings of the phone, then press the big piece to try again.
 - **The black piece "Bez połączenia"** means that the phone has lost the server. You can keep pressing: the pieces will be added when the connection is back.
@@ -89,7 +98,7 @@ uv run python -m app
 uv run pytest
 ```
 
-Read `CLAUDE.md` for the rules of the project and `docs/SPEC.md` for the design. To try your own image: `docker build -t ghcr.io/rafklu/puzlaro .` and `uv run python tests/container.py`.
+Read `CLAUDE.md` for the rules of the project and `docs/SPEC.md` for the design. To try the image: `docker build -t ghcr.io/rafklu/puzlaro .` and `uv run python tests/container.py`. The trial clones the last commit and follows this README.
 
 ## About the name
 

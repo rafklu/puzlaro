@@ -1,4 +1,7 @@
-"""Plays a short game against the real container. Needs Docker and an image that was built before.
+"""Follows README like a stranger and plays a short game against the real container.
+
+It clones the last commit of this repository, so commit first. The part of README without cloning
+needs an image that was built before: docker build -t ghcr.io/rafklu/puzlaro .
 
     uv run python tests/container.py            the image for this computer
     uv run python tests/container.py linux/arm64
@@ -27,6 +30,7 @@ ROOT = Path(__file__).parent.parent
 IMAGE = "ghcr.io/rafklu/puzlaro"
 HOST = "192.168.1.20"
 PORT = int(os.environ.get("PUZLARO_PORT", "8080"))  # as in compose.yml
+README = (ROOT / "README.md").read_text("utf-8")
 PHOTO = b"\xff\xd8\xff" + os.urandom(2_000_000)
 
 
@@ -35,6 +39,12 @@ def run(*command, cwd=None, check=True) -> str:
     if check and result.returncode:
         raise SystemExit(f"{' '.join(command)}\n{result.stdout}{result.stderr}")
     return (result.stdout + result.stderr).strip()
+
+
+def readme(command: str, cwd=None) -> None:
+    """Runs a command that a stranger copies from README, so it has to be there."""
+    assert re.search(rf"^{re.escape(command)}$", README, re.M), f"not in README: {command}"
+    run(*command.split(), cwd=cwd)
 
 
 def step(text: str) -> None:
@@ -126,12 +136,17 @@ def main() -> None:
     step("no data and no keys in the image")
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        (Path(folder) / "compose.yml").write_bytes((ROOT / "compose.yml").read_bytes())
-        compose = ["docker", "compose", "--project-directory", folder, "-f", f"{folder}/compose.yml"]
-        run(*compose, "up", "-d", "--pull", "never")
+        clone = Path(folder) / "puzlaro"
+        assert "\ngit clone https://github.com/rafklu/puzlaro\ncd puzlaro\n" in README
+        run("git", "clone", "-q", str(ROOT), str(clone))
         try:
+            started = time.monotonic()
+            readme("docker compose up -d", clone)
             wait_until_healthy()
-            step("compose.yml starts it, health check passes")
+            built = run("docker", "inspect", "-f", "{{.Image}}", "puzlaro")
+            running = run("docker", "image", "inspect", "-f", "{{.Os}}/{{.Architecture}}", built)
+            assert running == system, f"compose built it for {running}"
+            step(f"a clone starts with one command, in {time.monotonic() - started:.0f} s")
 
             answer = get()
             assert (answer.status_code, answer.headers["location"]) == (
@@ -144,7 +159,7 @@ def main() -> None:
             assert (state["count"], state["photos"]) == (3, 1), state
             step("a game over HTTPS: 3 pieces and a photo")
 
-            [photo] = (Path(folder) / "data" / "games").glob("*/photos/*.jpg")
+            [photo] = (clone / "data" / "games").glob("*/photos/*.jpg")
             assert photo.read_bytes() == PHOTO
             owner = run("docker", "exec", "puzlaro", "stat", "-c", "%u", f"/data/games/{photo.parts[-3]}")
             user = re.search(r"^Uid:\s+(\d+)", run("docker", "exec", "puzlaro", "cat", "/proc/1/status"), re.M)
@@ -152,23 +167,28 @@ def main() -> None:
             step(f"the photo is in the data folder and belongs to user {owner}, not to root")
 
             started = time.monotonic()
-            run(*compose, "restart")
+            run("docker", "compose", "restart", cwd=clone)
             assert time.monotonic() - started < 9, "it does not stop by itself"
             wait_until_healthy()
             check_state(authority, "a restart")
-            run(*compose, "down")
-            run(*compose, "up", "-d", "--pull", "never")
+            changes = run("git", "status", "--porcelain", cwd=clone)
+            assert not changes, f"git pull would complain: {changes}"
+            page = clone / "app" / "web" / "manifest.webmanifest"
+            page.write_text(page.read_text("utf-8") + "\n", "utf-8")  # a new version of the app
+            before = run("docker", "inspect", "-f", "{{.Image}}", "puzlaro")
+            readme("docker compose up -d --build", clone)
             wait_until_healthy()
-            check_state(authority, "replacing the container, as in an update")
+            assert run("docker", "inspect", "-f", "{{.Image}}", "puzlaro") != before, "still the old version"
+            check_state(authority, "an update")
         finally:
-            print(run(*compose, "logs", "--no-log-prefix", check=False))
-            run(*compose, "down", check=False)
+            print(run("docker", "compose", "logs", "--no-log-prefix", cwd=clone, check=False))
+            run("docker", "compose", "down", "--rmi", "local", cwd=clone, check=False)
             # The files belong to another user, so only a container may delete them.
-            run("docker", "run", "--rm", "-v", f"{folder}/data:/data", "--entrypoint", "sh", IMAGE,
+            run("docker", "run", "--rm", "-v", f"{clone}/data:/data", "--entrypoint", "sh", IMAGE,
                 "-c", "rm -rf /data/*", check=False)  # fmt: skip
 
-    # Exactly the command that a stranger copies from README.
-    [command] = re.findall(r"^docker run .*$", (ROOT / "README.md").read_text("utf-8"), re.M)
+    # The ready-made image, without cloning.
+    [command] = re.findall(r"^docker run .*$", README, re.M)
     command = command.replace("-p 8080:", f"-p {PORT}:")
     try:
         run(*command.split()[:2], "--pull", "never", *command.split()[2:])

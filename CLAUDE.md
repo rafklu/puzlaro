@@ -44,5 +44,5 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 
 - Run: `uv run python -m app`, then open `http://COMPUTER-ADDRESS:8080` on the phone. `PORT` changes the port, `DATA_DIR` the data folder (`data/` by default).
 - Tests: `uv run pytest`. Browser tests use Chromium, Chrome or Edge, and are skipped if none is available.
-- Image: `docker build -t ghcr.io/rafklu/puzlaro .`, then `uv run python tests/container.py` plays a game against the real container (`PUZLARO_PORT` when port 8080 is taken).
+- Image: `docker build -t ghcr.io/rafklu/puzlaro .`, then `uv run python tests/container.py` clones the last commit, follows the README and plays a game against the real container (`PUZLARO_PORT` when port 8080 is taken).
 - GitHub runs the tests and tries out the image for `amd64` and `arm64` on every push. A tag like `v0.1.0` also publishes the image, so tag only when the user asks for a release.

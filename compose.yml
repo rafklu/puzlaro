@@ -1,6 +1,10 @@
+# In a clone of the repository: docker compose up -d
+# The image is built from the files here, so it needs no registry and no account.
+name: puzlaro
+
 services:
   puzlaro:
-    image: ghcr.io/rafklu/puzlaro:latest
+    build: .
     container_name: puzlaro
     restart: unless-stopped
     ports:
