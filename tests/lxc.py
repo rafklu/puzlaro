@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -30,6 +31,9 @@ import container  # plays the game, the same as in the Docker image
 import httpx
 
 ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT / "proxmox"))
+from pack import CONTENT, git, pack  # noqa: E402
+
 IMAGE = "puzlaro-test-lxc"
 NETWORK = f"puzlaro-test-{os.getpid()}"
 VERSION = re.search(r'^version = "(.+)"', (ROOT / "pyproject.toml").read_text("utf-8"), re.M)[1]
@@ -68,6 +72,45 @@ http.server.ThreadingHTTPServer(("", 80), Releases).serve_forever()
 """
 
 
+# Stands in for pct, pveam, pvesm, pvesh and pveversion: writes down what create.sh wants from Proxmox.
+# The output has the same columns as in Proxmox VE 9. PUZLARO_REAL=1 really runs what goes to the container.
+PROXMOX = r"""#!/bin/bash
+name=$(basename "$0")
+echo "$name $*" >>/root/calls
+case "$name $1" in
+"pveversion ") echo "pve-manager/${FAKE_VERSION:-9.1.2/9d436f37a0ac4172} (running kernel: 6.17.2-1-pve)" ;;
+"pvesh get") echo 105 ;;
+"pvesm status")
+    [ "$3" = rootdir ] && list=${FAKE_DISKS-local-lvm} || list=${FAKE_TEMPLATES-local}
+    printf '%-10s %10s %10s %15s %15s %15s %8s\n' Name Type Status 'Total (KiB)' 'Used (KiB)' 'Available (KiB)' %
+    for storage in $list; do
+        printf '%-10s %10s %10s %15d %15d %15d  %6s%%\n' "$storage" dir active 209715200 104857600 104857600 50.00
+    done
+    printf '%-10s %10s %10s %15d %15d %15d  %6s\n' old-nas nfs inactive 0 0 0 0.00%
+    printf '%-10s %10s %10s %15d %15d %15d  %6s\n' spare dir disabled 0 0 0 N/A ;;
+"pveam available")
+    for template in debian-12-standard_12.12-1 debian-13-standard_13.1-2 debian-13-standard_13.10-1 \
+        debian-13-standard_13.9-1 ubuntu-25.04-standard_25.04-1.1; do
+        printf '%-15s %-60s %s\n' system "${template}_amd64.tar.zst" amd64
+    done ;;
+"pveam list")
+    printf '%-60s %-6s\n' NAME SIZE
+    [ "$2" != "${FAKE_READY:-}" ] || printf '%-60s %-6s\n' "$2:vztmpl/debian-13-standard_13.10-1_amd64.tar.zst" 123.45MB ;;
+"pct create") [ -z "${FAKE_TAKEN:-}" ] || { echo "CT 105 already exists on node 'pve'" >&2; exit 255; } ;;
+"pct push") [ -z "${PUZLARO_REAL:-}" ] || cp "$3" "$4" ;;
+"pct exec")
+    shift 3
+    if [ "$*" = "hostname -I" ]; then
+        echo "${FAKE_ADDRESS-192.168.1.20 fd00::be24:11ff:fe00:1}"
+    elif [ -n "${PUZLARO_REAL:-}" ]; then
+        exec env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin container=lxc "$@"
+    else
+        exit "${FAKE_INSTALL:-0}"
+    fi ;;
+esac
+"""
+
+
 def docker(*command, data: bytes | None = None, check=True) -> subprocess.CompletedProcess:
     result = subprocess.run(["docker", *command], input=data, capture_output=True)
     if check and result.returncode:
@@ -81,11 +124,7 @@ def text(result: subprocess.CompletedProcess) -> str:
 
 def package(version=VERSION, changes: dict[str, Callable[[str], str]] | None = None) -> bytes:
     """The last commit as puzlaro-<version>.tar.gz, with some files changed."""
-    archive = subprocess.run(
-        ["git", "archive", f"--prefix=puzlaro-{version}/", "HEAD",
-         "app", "proxmox", "pyproject.toml", "uv.lock"],
-        cwd=ROOT, capture_output=True, check=True,
-    ).stdout  # fmt: skip
+    archive = git("archive", f"--prefix=puzlaro-{version}/", "HEAD", *CONTENT)
     changes = dict(changes or {})
     if version != VERSION:
         changes["pyproject.toml"] = lambda old: old.replace(f'"{VERSION}"', f'"{version}"', 1)
@@ -347,7 +386,130 @@ def interrupted() -> None:
         machine.step("good versions install after that, only the previous one is kept")
 
 
-PARTS = {"install": install, "update": update, "interrupted": interrupted}
+def create() -> None:
+    def run(answers="", works=True, script="/root/proxmox.sh", **settings) -> tuple[str, list[str]]:
+        """Runs create.sh like the command in README. Returns its output and what it wanted from Proxmox."""
+        machine.sh("rm -f /root/calls; touch /root/calls")
+        environment = [f"{name}={value}" for name, value in settings.items()]
+        result = machine.run("env", *environment, "bash", "-c", f'exec bash -c "$(cat {script})"',
+                             data=answers.encode(), check=False)  # fmt: skip
+        output = text(result)
+        assert (result.returncode == 0) == works, output
+        calls = machine.sh("cat /root/calls").splitlines()
+        assert not machine.sh("ls -d /tmp/tmp.* 2>/dev/null || true"), "temporary files are left"
+        return output, calls
+
+    def changes(calls: list[str]) -> list[str]:
+        return [call for call in calls if re.match("pct (?!exec)|pveam download", call)]
+
+    def created(calls: list[str]) -> str:
+        [call] = [call for call in calls if call.startswith("pct create")]
+        return call
+
+    template = "debian-13-standard_13.10-1_amd64.tar.zst"
+    with GitHub("create") as github, Machine("create") as machine, tempfile.TemporaryDirectory() as folder:
+        machine.sh("apt-get -qq update; apt-get -qq -y install --no-install-recommends curl ca-certificates")
+        machine.write("/usr/local/bin/pct", PROXMOX.encode())
+        machine.sh("cd /usr/local/bin; chmod 755 pct; for name in pveam pvesm pvesh pveversion; do ln -s pct $name; done")
+        version = pack(Path(folder))
+        files = {file.name: file.read_bytes() for file in Path(folder).iterdir()}
+        machine.write("/root/proxmox.sh", files["proxmox.sh"])
+        for name, content in files.items():
+            github.write(f"releases/download/v{version}/{name}", content)
+        here = {"PUZLARO_RELEASES": github.releases}
+
+        output, calls = run("n\n", works=False, **here)
+        assert "nothing was created" in output and not changes(calls), output
+        output, calls = run("", works=False, **here)
+        assert "PUZLARO_YES=1" in output and not changes(calls), output
+        machine.step("without a yes nothing happens")
+
+        output, calls = run("\n", **here)
+        assert "Where should" not in output and "http://192.168.1.20:8080" in output, output
+        assert changes(calls)[:4] == [
+            f"pveam download local {template}",
+            f"pct create 105 local:vztmpl/{template} --hostname puzlaro --unprivileged 1 --features nesting=1"
+            " --cores 1 --memory 512 --swap 512 --rootfs local-lvm:20"
+            " --net0 name=eth0,bridge=vmbr0,ip=dhcp --onboot 1 --timezone host",
+            "pct start 105",
+            changes(calls)[3],
+        ], calls
+        assert changes(calls)[3].endswith("/puzlaro.tar.gz /root/puzlaro.tar.gz"), calls
+        assert "pct set 105 --description # Puzlaro" in calls and not any("destroy" in call for call in calls)
+        machine.step("one storage: no question about it, the defaults, the newest template")
+
+        disks = {"FAKE_DISKS": "big-zfs local-lvm", "FAKE_TEMPLATES": "backup local", **here}
+        output, calls = run("7\nx\n1\ny\n", **disks)
+        assert "1) big-zfs, 100 GB free" in output and "old-nas" not in output, output
+        assert "--rootfs big-zfs:20" in created(calls) and f"pveam download local {template}" in calls, calls
+        output, calls = run("\n", PUZLARO_STORAGE="big-zfs", FAKE_READY="backup", **disks)
+        assert "Where should" not in output and "--rootfs big-zfs:20" in created(calls), output
+        assert f"backup:vztmpl/{template}" in created(calls) and not any("download" in call for call in calls)
+        output, calls = run("\n", works=False, PUZLARO_STORAGE="old-nas", **disks)
+        assert "only: big-zfs local-lvm" in output and not changes(calls), output
+        output, calls = run("", works=False, **disks)
+        assert "Set PUZLARO_STORAGE" in output and not changes(calls), output
+        machine.step("several storages: a question or PUZLARO_STORAGE, a ready template is not downloaded")
+
+        for missing in ("FAKE_DISKS", "FAKE_TEMPLATES"):
+            output, calls = run("\n", works=False, **{missing: ""}, **here)
+            assert "no storage accepts" in output and not changes(calls), output
+        machine.step("no storage: a message, nothing is created")
+
+        output, calls = run(
+            PUZLARO_YES=1, PUZLARO_ID=200, PUZLARO_HOSTNAME="puzzle", PUZLARO_CORES=2, PUZLARO_MEMORY=1024,
+            PUZLARO_SWAP=0, PUZLARO_DISK=8, PUZLARO_BRIDGE="vmbr1", PUZLARO_IP="192.168.1.20/24",
+            PUZLARO_GATEWAY="192.168.1.1", PUZLARO_VLAN=30, PUZLARO_ONBOOT=0, **here,
+        )  # fmt: skip
+        assert created(calls) == (
+            f"pct create 200 local:vztmpl/{template} --hostname puzzle --unprivileged 1 --features nesting=1"
+            " --cores 2 --memory 1024 --swap 0 --rootfs local-lvm:8"
+            " --net0 name=eth0,bridge=vmbr1,ip=192.168.1.20/24,gw=192.168.1.1,tag=30 --onboot 0 --timezone host"
+        ), calls
+        machine.step("every setting can be changed, PUZLARO_YES=1 asks nothing")
+
+        output, calls = run("\ny\n", works=False, FAKE_INSTALL=1, **here)
+        assert changes(calls)[-2:] == ["pct stop 105", "pct destroy 105"], calls
+        for answers_, settings in (("\nn\n", {}), ("\n", {}), ("", {"PUZLARO_YES": 1})):
+            output, calls = run(answers_, works=False, FAKE_INSTALL=1, **settings, **here)
+            assert "container 105 stays" in output and not any("destroy" in call for call in calls), output
+        machine.sh("mkdir /root/fast; ln -s /bin/true /root/fast/sleep")
+        fast = {"PATH": "/root/fast:/usr/local/bin:/usr/sbin:/usr/bin"}
+        output, calls = run("\ny\n", works=False, FAKE_ADDRESS="", **fast, **here)
+        assert "has no address" in output and changes(calls)[-1] == "pct destroy 105", output
+        machine.step("a failed installation: the new container is removed only after a yes")
+
+        output, calls = run("\ny\n", works=False, FAKE_TAKEN=1, **here)
+        assert "already exists" in output and not any(re.search("stop|destroy", call) for call in calls), output
+        machine.step("a container that was there before is never removed")
+
+        for old in ("8.3.5/dac3aa88bac3f300", "7.4-20/x", "10.0.1/x"):
+            output, calls = run("\n", works=False, FAKE_VERSION=old, **here)
+            assert "only 8.4 and 9.x" in output and not changes(calls), output
+        run("\n", FAKE_VERSION="8.4.14/b502d23c55afcba1", **here)
+        machine.write("/root/create.sh", git("show", "HEAD:proxmox/create.sh"))
+        output, calls = run("\n", works=False, script="/root/create.sh")
+        assert "belongs to no release" in output and not changes(calls), output
+        lines = files["proxmox.sh"].splitlines(keepends=True)
+        for cut in range(len(lines) // 8, len(lines), len(lines) // 8):
+            machine.write("/root/cut.sh", b"".join(lines[:cut])[:-3])
+            machine.sh("rm -f /root/calls; bash -c \"$(cat /root/cut.sh)\" &>/dev/null || true; "
+                       "! test -e /root/calls")  # fmt: skip
+        github.write(f"releases/download/v{version}/puzlaro-{version}.tar.gz", b"something else")
+        output, calls = run("\n", works=False, **here)
+        assert "wrong checksum" in output and not changes(calls), output
+        machine.step("a wrong Proxmox, a copy from no release, a cut script and a wrong checksum change nothing")
+
+        machine.write("/root/trial.tar.gz", files[f"puzlaro-{version}.tar.gz"])
+        output, calls = run("\n", PUZLARO_PACKAGE="/root/trial.tar.gz", PUZLARO_REAL=1)
+        assert f"version {version}~trial is running" in output and answers(machine), output
+        github.publish(version, files[f"puzlaro-{version}.tar.gz"])
+        output = machine.sh(f"env PUZLARO_RELEASES={github.releases} /usr/bin/puzlaro-update")
+        assert f"updated from version {version}~trial to {version}" in output, output
+        machine.step("a real installation from a file, then an update to the release with the same number")
+
+
+PARTS = {"install": install, "update": update, "interrupted": interrupted, "create": create}
 
 
 def report(parts: dict[str, Future]) -> None:
