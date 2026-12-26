@@ -132,22 +132,45 @@ def test_clicks_without_the_brain_arrive_after_a_restart(run_server, open_device
     page.click("#big")
     count(page, "1 element")
     run_server.stop()
-    expect(page.locator("#count")).to_have_text("1 element, bez sieci", timeout=15000)
+    expect(page.locator("#offline")).to_be_visible(timeout=15000)
     tones = page.evaluate("tones")
     for _ in range(3):
         page.click("#big")
-    expect(page.locator("#count")).to_have_text("4 elementy, bez sieci")
+    count(page, "4 elementy")
     offline_shape = shape(page)
     page.wait_for_timeout(2500)
 
     run_server(first)
-    expect(page.locator("#count")).to_have_text("4 elementy", timeout=15000)
+    expect(page.locator("#offline")).to_be_hidden(timeout=15000)
+    count(page, "4 elementy")
     assert shape(page) == offline_shape
     assert page.evaluate("tones") == tones  # late confirmations are silent
     expect(page.locator("body")).to_have_attribute("data-view", "remote")
     clicks = [e for e in events(tmp_path) if e["type"] == "click"]
     assert len(clicks) == 4
     assert all(e["received"] - e["at"] > 1500 for e in clicks[1:])
+
+
+def test_every_screen_says_that_there_is_no_connection(run_server, open_device):
+    port = run_server()
+    screens = {name: open_device(port) for name in ("remote", "join", "display", "stats", "camera")}
+    start(screens["remote"])
+    for name, page in screens.items():
+        if name in ("display", "stats", "camera"):
+            join(page, "display" if name == "stats" else name)
+    screens["stats"].click("#show-stats")
+    fresh = open_device(run_server.another())  # nobody has started a game there
+    view(fresh, "start")
+    screens["start"] = fresh
+    for page in screens.values():
+        expect(page.locator("#offline")).to_be_hidden()
+    run_server.stop()
+    for name, page in screens.items():
+        expect(page.locator("#offline")).to_have_attribute(
+            "aria-label", "Bez połączenia", timeout=15000
+        )
+    screens["remote"].click("#pause")
+    expect(screens["remote"].locator("#big")).to_contain_text("Bez połączenia")
 
 
 def test_game_works_without_websocket(run_server, open_device):

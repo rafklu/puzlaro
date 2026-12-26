@@ -172,7 +172,7 @@ function render() {
 
 /* The display on a big screen. */
 function showPage(view) {
-  $('offline').hidden = table.connected;
+  $('display-offline').hidden = table.connected;
   setText($('display-total'), duration(view.total_ms));
   setText($('display-count'), pieces(view.count));
   setText($('display-piece'), duration(view.piece_ms));

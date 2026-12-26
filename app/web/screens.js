@@ -15,15 +15,15 @@ function halves(text) {
 
 function corner(id, place, text, press, more = {}) {
   const parts = halves(text);
-  const size = Math.max(...parts.map(part => part.length)) > 8 ? 20 : 22;
+  const longest = Math.max(...parts.map(part => part.length));
+  const size = longest > 9 ? 18 : longest > 8 ? 20 : 22;
   const lines = parts.map((part, i) => ({
     text: part, size, dy: parts.length === 1 ? 8 : i * 27 - 5,
   }));
   return { id, place, tone: 'yellow', lines, label: text, press, ...more };
 }
 
-const heading = (text, connected, dy = -56) =>
-  ({ text: connected ? text : t('app.noConnection'), size: 22, dy });
+const heading = (text, dy = -56) => ({ text, size: 22, dy });
 
 const pauseButton = (paused, press) =>
   corner('pause', 'bottomRight', t(paused ? 'remote.resume' : 'remote.pause'), press);
@@ -33,6 +33,12 @@ const finishButton = (sure, press, tone = 'yellow') =>
 
 /* A piece is missing from the jigsaw: something the game needs is gone. */
 const missing = (id, place, text) => corner(id, place, text, undefined, { tone: 'hole' });
+
+/* One warning at a time. Without a connection nothing is known about the camera. */
+function warnings({ view, connected }, place) {
+  if (!connected) return [missing('offline', place, t('app.noConnection'))];
+  return view?.camera?.lost ? [missing('no-camera', place, t('camera.lost'))] : [];
+}
 
 /* A number with a word below it, not a button. */
 function counter(id, place, text) {
@@ -55,7 +61,7 @@ export function connecting() {
 export function start({ view, connected, starting, onPlay, onReturn, onProbe }) {
   const disabled = !connected || starting;
   const lines = [
-    heading(t('app.title'), connected),
+    heading(t('app.title')),
     { text: t('start.play'), size: 48, dy: 12 },
   ];
   if (view) {
@@ -67,6 +73,7 @@ export function start({ view, connected, starting, onPlay, onReturn, onProbe }) 
   const screen = [
     { id: 'play', place: 'big', tone: 'blue', lines, label: t('start.play'), press: onPlay, disabled },
     corner('probe', 'bottomLeft', t('app.probe'), onProbe),
+    ...warnings({ connected }, 'topLeft'),
   ];
   if (view?.status === 'idle') {
     screen.push(corner('return', 'bottomRight', t('start.return'), onReturn, { disabled }));
@@ -79,32 +86,31 @@ export function join({ view, connected, onRole }) {
     {
       id: 'join-remote', place: 'big', tone: 'blue', label: t('join.remote'), press: () => onRole('remote'),
       lines: [
-        heading(t('join.title'), connected),
+        heading(t('join.title')),
         { text: t('join.remote'), size: 64, dy: 18 },
         { text: pieces(view.count), size: 20, dy: 58 },
       ],
     },
     corner('join-camera', 'bottomLeft', t('join.camera'), () => onRole('camera')),
     corner('join-display', 'bottomRight', t('join.display'), () => onRole('display')),
+    ...warnings({ view, connected }, 'topLeft'),
   ];
 }
 
 export function remote({ view, connected, onPiece, onUndo, onPause }) {
   const time = duration(view.piece_ms);
-  const count = pieces(view.count);
-  const screen = [
+  return [
     {
       id: 'big', place: 'big', tone: 'blue', label: t('remote.piece'), press: onPiece,
       lines: [
         { id: 'timer', text: time, size: { 4: 100, 5: 88 }[time.length] ?? 62, dy: 22 },
-        { id: 'count', text: connected ? count : `${count}, ${t('remote.offline')}`, size: 20, dy: 58 },
+        { id: 'count', text: pieces(view.count), size: 20, dy: 58 },
       ],
     },
     corner('undo', 'topLeft', t('remote.undo'), onUndo),
     pauseButton(false, onPause),
+    ...warnings({ view, connected }, 'bottomLeft'),
   ];
-  if (view.camera?.lost) screen.push(missing('no-camera', 'bottomLeft', t('camera.lost')));
-  return screen;
 }
 
 /* The back of the board. `code` is the picture with the QR code for guests. They cannot join
@@ -171,7 +177,7 @@ export function display({ view, connected, code, mode, onRole, onMode }) {
   } else {
     const total = duration(view.total_ms);
     middle.lines = [
-      heading(t(view.status === 'idle' ? 'display.waiting' : 'display.total'), connected, -66),
+      heading(t(view.status === 'idle' ? 'display.waiting' : 'display.total'), -66),
       { id: 'total', text: total, size: { 4: 88, 5: 84 }[total.length] ?? 66, dy: 18 },
       { id: 'count', text: pieces(view.count), size: 20, dy: 56 },
     ];
@@ -179,14 +185,13 @@ export function display({ view, connected, code, mode, onRole, onMode }) {
   }
   const toggle = (id, place, name, shown, hidden) =>
     corner(id, place, t(mode === name ? shown : hidden), () => onMode(mode === name ? 'time' : name), { tone });
-  const screen = [
+  return [
     middle,
     corner('role', 'topRight', t('role.change'), onRole, { tone }),
     toggle('show-stats', 'bottomLeft', 'stats', 'display.hideStats', 'display.showStats'),
     toggle('show-code', 'bottomRight', 'code', 'display.hideCode', 'display.showCode'),
+    ...warnings({ view, connected }, 'topLeft'),
   ];
-  if (view.camera?.lost) screen.push(missing('no-camera', 'topLeft', t('camera.lost')));
-  return screen;
 }
 
 /* `camera` is { working, problem }, `waiting` is the number of photos not sent yet. */

@@ -16,6 +16,11 @@ class Runner:
         self.data = data
         self.running = []
 
+    def another(self) -> int:
+        """A second brain with its own data."""
+        self.data = self.data / "another"
+        return self()
+
     def __call__(self, port: int = 0) -> int:
         ready = threading.Event()
         info = {}

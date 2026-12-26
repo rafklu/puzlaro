@@ -137,6 +137,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - On a phone the display is only for watching: it has "Zmień rolę", "Pokaż statystyki" and "Pokaż kod QR", and cannot end or pause the game. The statistics are about the whole team: average time per piece, the fastest piece, the longest break and pieces in the last 10 minutes, all in play time.
 - On a laptop the display can also turn on its camera, so one laptop is a camera, a display and a space bar remote.
 - After a lost connection the device returns by itself, remembers its role and sends pending clicks and photos.
+- A device without a connection to the brain shows it on every screen: one of its pieces turns into a black hole with "Bez połączenia". During a pause on the remote the message is in the middle, in place of the QR code.
 - Without a connection, the piece count and the shape on the remote change immediately. Sounds for late acknowledgements are not played.
 
 ### Look
