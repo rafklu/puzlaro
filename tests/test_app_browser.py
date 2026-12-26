@@ -207,6 +207,23 @@ def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
     expect(b.locator("#return")).to_be_hidden()
 
 
+def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
+    port = run_server()
+    context = browser.new_context(
+        ignore_https_errors=True, viewport={"width": 390, "height": 664}
+    )
+    page = context.new_page()
+    page.goto(f"http://puzlaro.local:{port}/")
+    start(page)
+    code = page.locator("[data-for=remote] .invitation img")
+    expect(code).to_have_count(0)
+    page.click("#pause")
+    expect(code).to_be_in_viewport(ratio=1)
+    page.wait_for_function("document.querySelector('.invitation img').naturalWidth > 0")
+    page.click("#big")
+    expect(code).to_be_hidden()
+
+
 def test_role_survives_a_reload_and_back_leads_to_the_choice(run_server, open_device):
     port = run_server()
     page = open_device(port)

@@ -103,7 +103,7 @@ function render() {
     setText($('display-notice'), t(view.paused ? 'display.paused' : 'display.idle'));
   }
   invitations.forEach(invitation =>
-    invitation.show(invitation.container.checkVisibility?.() ?? invitation.container.offsetParent !== null));
+    invitation.show(!invitation.container.closest('[hidden]')));
 }
 
 $('play').addEventListener('click', () => {
