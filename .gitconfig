@@ -1,0 +1,10 @@
+# The author of the commits in this public repository: a nick and a GitHub address
+# that hides the private e-mail.
+#
+# Git does not read this file by itself. The maintainer turns it on once in every clone:
+#     git config --local include.path ../.gitconfig
+#
+# If you are contributing, do not turn it on. Commit under your own name.
+[user]
+	name = rafklu
+	email = 3036563+rafklu@users.noreply.github.com
