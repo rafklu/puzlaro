@@ -113,6 +113,7 @@ def check_state(authority: bytes, when: str) -> None:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # the logs are in Polish and Windows may use cp1252
     platform = sys.argv[1] if len(sys.argv) > 1 else None
     built_for = run("docker", "image", "inspect", "-f", "{{.Os}}/{{.Architecture}} {{.Size}}", IMAGE)
     system, size = built_for.split()
