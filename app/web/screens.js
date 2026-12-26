@@ -1,8 +1,9 @@
-/* What lies on the pieces of the jigsaw on each screen. The same things are always in the
-   same places: the main thing in the middle, "Zmień rolę" at the top left, warnings and
-   "Zakończ grę" at the top right and the way into the game at the bottom right. Only a device
-   that counts pieces can pause or end the game. Blue is the main action,
-   yellow are the other buttons. */
+/* What lies on the pieces of the jigsaw. All the states are listed in the table "Screens and
+   states" in docs/SPEC.md, and a test compares this file with it: change both together.
+
+   During a game every role has the same screen, see `game`. A role decides only whether the
+   device counts pieces, whether there is a live picture under the big piece, and what small
+   note it adds. */
 import { duration, pace, photos, pieces, t } from '/i18n.js';
 
 /* Two short lines instead of one long, because tabs of the neighbours may take up the sides. */
@@ -14,40 +15,27 @@ function halves(text) {
   return [text.slice(0, cut), text.slice(cut + 1)];
 }
 
-function corner(id, place, text, press, more = {}) {
+function corner(id, place, text, press, tone = 'yellow') {
   const parts = halves(text);
   const longest = Math.max(...parts.map(part => part.length));
   const size = longest > 9 ? 18 : longest > 8 ? 20 : 22;
   const lines = parts.map((part, i) => ({
     text: part, size, dy: parts.length === 1 ? 8 : i * 27 - 5,
   }));
-  return { id, place, tone: 'yellow', lines, label: text, press, ...more };
+  return { id, place, tone, lines, label: text, press };
 }
 
-const heading = (text, dy = -56) => ({ text, size: 22, dy });
+const heading = text => ({ text, size: 22, dy: -56 });
 
-const pauseButton = (paused, press) =>
-  corner('pause', 'bottomRight', t(paused ? 'remote.resume' : 'remote.pause'), press);
-
-const finishButton = (sure, press, tone = 'yellow') =>
-  corner('finish', 'topRight', t(sure ? 'game.finishSure' : 'game.finish'), press, { tone: sure ? 'red' : tone });
-
-/* A piece is missing from the jigsaw: something the game needs is gone. */
-const missing = (id, place, text) => corner(id, place, text, undefined, { tone: 'hole' });
-
-/* One warning at a time. Without a connection nothing is known about the camera. */
+/* A piece is missing from the jigsaw: something the game needs is gone. One warning at a time,
+   because without a connection nothing is known about the camera. */
 function warnings({ view, connected }) {
-  if (!connected) return [missing('offline', 'topRight', t('app.noConnection'))];
-  return view?.camera?.lost ? [missing('no-camera', 'topRight', t('camera.lost'))] : [];
+  const missing = (id, text) => [corner(id, 'topRight', text, undefined, 'hole')];
+  if (!connected) return missing('offline', t('app.noConnection'));
+  return view?.camera?.lost ? missing('no-camera', t('camera.lost')) : [];
 }
 
-/* A number with a word below it, not a button. */
-function counter(id, place, text, note) {
-  const [number, word] = text.split(' ');
-  const lines = [{ id: `${id}-count`, text: number, size: 40, dy: 8 }, { id: `${id}-word`, text: word, size: 18, dy: 32 }];
-  if (note) lines.push({ id: `${id}-note`, text: note, size: 16, dy: 52 });
-  return { id, place, tone: 'none', lines };
-}
+// Screens outside a game
 
 export function connecting() {
   return [{
@@ -75,7 +63,7 @@ export function start({ view, connected, starting, onPlay, onReturn, onProbe }) 
     ...warnings({ connected }),
   ];
   if (view?.status === 'idle') {
-    screen.push(corner('return', 'bottomRight', t('start.return'), onReturn, { disabled }));
+    screen.push({ ...corner('return', 'bottomRight', t('start.return'), onReturn), disabled });
   }
   return screen;
 }
@@ -96,56 +84,132 @@ export function join({ view, connected, onRole }) {
   ];
 }
 
-/* `keys`: tell about the space bar, on a computer where nobody has used it yet. */
-export function remote({ view, connected, keys, onPiece, onUndo, onPause }) {
-  const time = duration(view.piece_ms);
-  return [
+// The game, the same for every role
+
+export const remote = state => game(state, { counts: true });
+
+/* Counts pieces only when it has a way to do it: now the space bar of a laptop, later the voice
+   commands. */
+export const camera = state => game(state, {
+  counts: state.counts,
+  picture: true,
+  note: { id: 'photos', text: photos(state.view.photos) + (state.waiting > 1 ? `, ${t('camera.queue', { n: state.waiting })}` : '') },
+});
+
+export const display = state => game({ ...state, keys: false }, {
+  watching: true,
+  note: { id: 'total', text: t('display.total', { time: duration(state.view.total_ms) }) },
+});
+
+function game(state, { counts = false, picture = false, watching = false, note }) {
+  const { view, camera: { working, problem } = {} } = state;
+  const middle = view.paused ? middleOfPause(state, counts) : middleOfGame(state, counts, note);
+  Object.assign(middle, { id: 'big', place: 'big', tone: view.paused ? 'back' : 'blue' });
+  if (watching && !view.paused) browse(middle, state);
+  if (picture && working) {
+    middle.tone = 'window';
+    for (const line of middle.lines) line.over = true;
+  } else if (picture && !view.paused) {
+    Object.assign(middle, middleWithoutPicture(problem, state.onRetry));
+  }
+  return [middle, ...(view.paused ? cornersOfPause(state, counts) : cornersOfGame(state, counts, watching))];
+}
+
+function cornersOfGame(state, counts, watching) {
+  const screen = warnings(state);
+  if (counts) {
+    screen.push(
+      corner('undo', 'topLeft', t('remote.undo'), state.onUndo),
+      corner('pause', 'bottomRight', t('remote.pause'), state.onPause),
+    );
+  } else screen.push(corner('role', 'topLeft', t('role.change'), state.onRole));
+  if (watching) {
+    const toggle = (id, place, mode, show, hide) => corner(
+      id, place, t(state.mode === mode ? hide : show), () => state.onMode(state.mode === mode ? 'time' : mode));
+    screen.push(
+      toggle('show-stats', 'bottomLeft', 'stats', 'display.showStats', 'display.hideStats'),
+      toggle('show-code', 'bottomRight', 'code', 'display.showCode', 'display.hideCode'),
+    );
+  }
+  return screen;
+}
+
+function cornersOfPause({ view, sure, onRole, onFinish, onPause }, counts) {
+  const [number, word] = pieces(view.count).split(' ');
+  const screen = [
+    corner('role', 'topLeft', t('role.change'), onRole, 'back'),
     {
-      id: 'big', place: 'big', tone: 'blue', label: t('remote.piece'), press: onPiece,
-      lines: [
-        { id: 'timer', text: time, size: { 4: 100, 5: 88 }[time.length] ?? 62, dy: 22 },
-        { id: 'count', text: pieces(view.count), size: 20, dy: 58 },
-        ...(keys ? [{ id: 'keys', text: t('remote.space'), size: 17, dy: 84 }] : []),
-      ],
+      id: 'status', place: 'bottomLeft', tone: 'none', label: pieces(view.count),
+      lines: [{ id: 'status-count', text: number, size: 40, dy: 8 }, { id: 'status-word', text: word, size: 18, dy: 32 }],
     },
-    corner('undo', 'topLeft', t('remote.undo'), onUndo),
-    pauseButton(false, onPause),
-    ...warnings({ view, connected }),
   ];
+  if (counts) {
+    screen.push(
+      corner('finish', 'topRight', t(sure ? 'game.finishSure' : 'game.finish'), onFinish, sure ? 'red' : 'back'),
+      corner('pause', 'bottomRight', t('remote.resume'), onPause), // yellow: the way back to the game
+    );
+  } else screen.push(corner('pause', 'bottomRight', t('remote.pause'), undefined, 'none'));
+  return screen;
 }
 
-/* Only the computer with the container may not know its address. Without it there is no QR code. */
-function askForAddress(onAddress) {
-  const text = t('guest.missing');
-  return { label: text, press: onAddress, lines: halves(text).map((part, i) => ({ text: part, size: 26, dy: i * 34 - 8 })) };
+/* `keys`: tell about the space bar, on a computer where nobody has used it yet. */
+function middleOfGame({ view, keys, onPiece }, counts, note) {
+  const time = duration(view.piece_ms);
+  const lines = [
+    { id: 'timer', text: time, size: { 4: 100, 5: 88 }[time.length] ?? 62, dy: 22 },
+    { id: 'count', text: pieces(view.count), size: 20, dy: 58 },
+  ];
+  if (note) lines.push({ ...note, size: 17, dy: 84 });
+  if (keys) lines.push({ id: 'keys', text: t('remote.space'), size: 17, dy: note ? 108 : 84 });
+  return { label: t(counts ? 'remote.piece' : 'game.state'), press: counts ? onPiece : undefined, lines };
 }
 
-/* The back of the board. `code` is the picture with the QR code for guests. They cannot join
-   while the brain is out of reach, so without a connection there is only a hint. */
-export function paused({ view, connected, invitation: { code, editable }, sure, onRole, onFinish, onPause, onAddress }) {
-  const hint = t('remote.tapToResume');
-  const needsAddress = connected && editable && !code;
-  const middle = needsAddress ? askForAddress(onAddress) : connected && code
-    ? {
-      label: t('guest.qr'),
-      image: { id: 'code', href: code, size: 204, dy: -118 },
-      lines: [{ id: 'scan', text: t('remote.scan'), size: 19, dy: 112 }],
-    }
-    : {
-      label: hint,
-      press: onPause,
-      lines: [
-        { id: 'count', text: hint, size: 20, dy: connected ? 7 : -8 },
-        ...(connected ? [] : [{ text: t('app.noConnection'), size: 20, dy: 22 }]),
-      ],
-    };
-  return [
-    { id: 'big', place: 'big', tone: 'back', ...middle },
-    corner('role', 'topLeft', t('role.change'), onRole, { tone: 'back' }),
-    counter('status', 'bottomLeft', pieces(view.count)),
-    finishButton(sure, onFinish, 'back'),
-    pauseButton(true, onPause),
-  ];
+function middleOfPause(state, counts) {
+  const { connected, invitation: { code, editable }, onPause } = state;
+  if (connected) return code || editable ? invitationForGuests(state) : { lines: [] };
+  // Guests cannot join while the brain is out of reach.
+  const lines = [{ id: 'no-connection', text: t('app.noConnection'), size: 20, dy: counts ? 22 : 7 }];
+  if (!counts) return { label: t('app.noConnection'), lines };
+  return {
+    label: t('remote.tapToResume'), press: onPause,
+    lines: [{ text: t('remote.tapToResume'), size: 20, dy: -8 }, ...lines],
+  };
+}
+
+/* The QR code. Only the computer with the container, opened as localhost, may not know its
+   address: then it asks for it, and later it can correct it. */
+function invitationForGuests({ invitation: { url, code, editable }, onAddress }) {
+  if (!code) {
+    const text = t('guest.missing');
+    return { label: text, press: onAddress, lines: halves(text).map((part, i) => ({ text: part, size: 26, dy: i * 34 - 8 })) };
+  }
+  return {
+    label: t(editable ? 'guest.change' : 'guest.qr'),
+    press: editable ? onAddress : undefined,
+    image: { id: 'code', href: code, size: 204, dy: -118 },
+    lines: [{ id: 'scan', text: editable ? new URL(url).host : t('remote.scan'), size: 19, dy: 112 }],
+  };
+}
+
+/* `problem` says why there is no live picture. Without one the phone is still asking. */
+function middleWithoutPicture(problem, onRetry) {
+  const text = t(problem ? `camera.${problem}` : 'camera.opening');
+  return {
+    tone: 'blue', label: text, press: problem ? onRetry : undefined, image: undefined,
+    lines: [
+      { text: t('camera.title'), size: 54, dy: -4 },
+      { id: 'camera-problem', text, size: 20, dy: 34 },
+      ...(problem ? [{ text: t('camera.retry'), size: 18, dy: 62 }] : []),
+    ],
+  };
+}
+
+/* The display can show something else in the middle: `mode` is 'time', 'stats' or 'code'. */
+function browse(middle, state) {
+  if (state.mode === 'stats') Object.assign(middle, { label: t('display.showStats'), lines: statistics(state.view.stats) });
+  if (state.mode !== 'code') return;
+  if (state.connected) Object.assign(middle, invitationForGuests(state));
+  else middle.lines = [{ id: 'no-connection', text: t('app.noConnection'), size: 26, dy: 9 }];
 }
 
 /* Four numbers about the whole team, one on each of the four joined pieces. */
@@ -163,79 +227,4 @@ function statistics(stats) {
       ...halves(t(`stats.${name}`)).map((text, line) => ({ text, size: 16, dx, dy: dy + 24 + line * 19 })),
     ];
   });
-}
-
-/* Only for watching: nothing here changes the game. `mode` is 'time', 'stats' or 'code'. */
-export function display({ view, connected, invitation: { url, code, editable }, mode, onRole, onMode, onAddress }) {
-  const tone = view.paused ? 'back' : 'yellow';
-  const middle = { id: 'watch', place: 'big', tone: view.paused ? 'back' : 'blue' };
-  if (mode === 'code' && code && connected) {
-    middle.label = t('guest.qr');
-    middle.image = { id: 'watch-code', href: code, size: 204, dy: -118 };
-    middle.lines = [{ text: editable ? new URL(url).host : t('remote.scan'), size: 19, dy: 112 }];
-    if (editable) Object.assign(middle, { label: t('guest.change'), press: onAddress });
-  } else if (mode === 'code' && connected && editable) {
-    Object.assign(middle, askForAddress(onAddress));
-  } else if (mode === 'code') {
-    middle.lines = [{ text: t('app.noConnection'), size: 26, dy: 9 }];
-  } else if (mode === 'stats') {
-    middle.lines = statistics(view.stats);
-  } else if (view.paused) {
-    middle.lines = [
-      { text: t('display.paused'), size: 64, dy: 14 },
-      { id: 'count', text: pieces(view.count), size: 20, dy: 54 },
-    ];
-  } else {
-    const total = duration(view.total_ms);
-    middle.lines = [
-      heading(t(view.status === 'idle' ? 'display.waiting' : 'display.total'), -66),
-      { id: 'total', text: total, size: { 4: 88, 5: 84 }[total.length] ?? 66, dy: 18 },
-      { id: 'count', text: pieces(view.count), size: 20, dy: 56 },
-    ];
-    if (view.count) middle.lines.push({ text: t('display.since', { time: duration(view.piece_ms) }), size: 17, dy: 82 });
-  }
-  const toggle = (id, place, name, shown, hidden) =>
-    corner(id, place, t(mode === name ? shown : hidden), () => onMode(mode === name ? 'time' : name), { tone });
-  return [
-    middle,
-    corner('role', 'topLeft', t('role.change'), onRole, { tone }),
-    toggle('show-stats', 'bottomLeft', 'stats', 'display.hideStats', 'display.showStats'),
-    toggle('show-code', 'bottomRight', 'code', 'display.hideCode', 'display.showCode'),
-    ...warnings({ view, connected }),
-  ];
-}
-
-/* `camera` is { working, problem }, `waiting` is the number of photos not sent yet.
-   `counts`: this camera also counts pieces. Now it is the space bar of a laptop, later the voice
-   commands. Such a device can also pause and end the game, any other camera only takes photos. */
-export function camera({ view, connected, sure, keys, counts, camera: { working, problem }, waiting, onRole, onFinish, onPause, onRetry }) {
-  const tone = view.paused ? 'back' : 'yellow';
-  const middle = {
-    id: 'camera', place: 'big', tone: 'window', label: t('camera.live'),
-    lines: [{ id: 'count', text: pieces(view.count), size: 22, dy: keys ? 84 : 110, over: true }],
-  };
-  if (keys) middle.lines.push({ id: 'keys', text: t('remote.space'), size: 18, dy: 110, over: true });
-  if (!working) {
-    Object.assign(middle, {
-      tone: 'blue', label: undefined, press: problem ? onRetry : undefined,
-      lines: [
-        { text: t('camera.title'), size: 54, dy: -4 },
-        { id: 'camera-problem', text: t(problem ? `camera.${problem}` : 'camera.opening'), size: 20, dy: 34 },
-        ...(problem ? [{ text: t('camera.retry'), size: 18, dy: 62 }] : []),
-      ],
-    });
-  }
-  const screen = [
-    middle,
-    corner('role', 'topLeft', t('role.change'), onRole, { tone }),
-    counter('photos', 'bottomLeft', photos(view.photos), waiting > 1 ? t('camera.queue', { n: waiting }) : ''),
-  ];
-  const warning = warnings({ connected }); // its own missing camera shows in the middle
-  if (warning.length) screen.push(...warning);
-  else if (counts) screen.push(finishButton(sure, onFinish, tone));
-  if (counts) screen.push(pauseButton(view.paused, onPause));
-  else if (view.paused) {
-    screen.push({ id: 'camera-pause', place: 'bottomRight', tone: 'none', lines: [{ text: t('display.paused'), size: 24, dy: 8 }] });
-  }
-  return screen;
 }

@@ -19,6 +19,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 5. Only the device where the action was made plays a sound, after an `ack` from the brain.
 6. No assumptions about the user's network, domain or hardware.
 7. Photos never leave the home network. No telemetry.
+8. One interface for every role and every screen size: the same things in the same places, with the same behaviour. All the states are in the table "Screens and states" in `docs/SPEC.md`; change it together with `app/web/screens.js`.
 
 ## Technical rules
 

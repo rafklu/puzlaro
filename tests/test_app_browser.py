@@ -220,10 +220,11 @@ def test_computer_asks_for_the_address_once(run_server, open_device):
     start(laptop)
     laptop.click("#pause")
     expect(laptop.locator("#big")).to_have_attribute("aria-label", "Podaj adres komputera")
-    laptop.click("#role")
+    laptop.click("#pause")
+    laptop.go_back()
     join(laptop, "display")
     laptop.click("#show-code")
-    laptop.click("#watch")
+    laptop.click("#big")
     expect(laptop.locator("h1")).to_have_text("Adres komputera")
     for wrong in ("localhost", "example.com", "8.8.8.8"):
         laptop.fill("#address", wrong)
@@ -233,9 +234,9 @@ def test_computer_asks_for_the_address_once(run_server, open_device):
     laptop.click("#form button")
     view(laptop, "display")
     laptop.click("#show-code")
-    expect(laptop.locator("#watch-code")).to_be_visible()
-    expect(laptop.locator("#watch")).to_contain_text(f"192.168.1.20:{port}")
-    laptop.click("#watch")  # the way to correct it
+    expect(laptop.locator("#code")).to_be_visible()
+    expect(laptop.locator("#big")).to_contain_text(f"192.168.1.20:{port}")
+    laptop.click("#big")  # the way to correct it
     expect(laptop.locator("#address")).to_have_value("192.168.1.20")
 
 
@@ -375,21 +376,24 @@ def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, widt
     view(b, "join")
     check(b, "join-remote", "join-camera", "join-display")
     join(b, "camera")
-    check(b, "camera", "role", "photos")
-    b.keyboard.press("Space")  # now it counts pieces, so it can also pause and end the game
+    check(b, "big", "role")
+    b.keyboard.press("Space")  # now it counts pieces, so it has the buttons of a remote
     count(b, "2 elementy")
-    check(b, "camera", "role", "finish", "photos", "pause")
-    b.keyboard.press("Backspace")
+    check(b, "big", "undo", "pause")
+    b.click("#undo")
     count(b, "1 element")
-    b.click("#role")
+    b.click("#pause")
+    check(b, "big", "role", "finish", "status", "pause")
+    b.click("#pause")
+    b.go_back()
     join(b, "display")
     a.click("#big")
     for button in ("#show-stats", "#show-code", "#show-code"):
-        check(b, "watch", "role", "show-stats", "show-code")
+        check(b, "big", "role", "show-stats", "show-code")
         b.click(button)
     a.click("#pause")
     check(a, "big", "role", "finish", "pause", "status")
-    check(b, "watch", "role", "show-stats", "show-code")
+    check(b, "big", "role", "status", "pause")
     a.click("#finish")
     check(a, "finish")
     a.click("#finish")
@@ -421,41 +425,45 @@ def test_pages_with_texts_are_sheets_of_joined_pieces(run_server, open_device, w
     view(page, "start")
 
 
-def test_buttons_keep_their_places_on_every_screen(run_server, open_device):
+def test_every_role_shows_the_same_game(run_server, browser):
+    """All the states are in test_screens.py. Here: real devices, together."""
     port = run_server()
-    a, b = open_device(port), open_device(port)
 
-    def places(page):
-        found = {}
-        for piece in ("finish", "role", "status", "photos", "pause", "show-stats", "show-code"):
-            if page.locator(f"#{piece}").is_visible():
-                box = page.locator(f"#{piece}").bounding_box()
-                x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-                found[piece] = ("top" if y < 380 else "bottom", "left" if x < 195 else "right")
-        return found
+    def device():
+        page = browser.new_context(
+            ignore_https_errors=True, viewport={"width": 390, "height": 760}
+        ).new_page()
+        page.goto(f"http://puzlaro.local:{port}/")
+        return page
 
-    start(a)
-    join(b, "camera")
-    # A camera that does not count cannot end or pause the game either.
-    seen = {"role": ("top", "left"), "photos": ("bottom", "left")}
-    assert places(b) == seen
-    b.click("#role")
-    join(b, "display")
-    assert b.locator("#jigsaw image:visible").count() == 0  # no QR code during the game
-    # Only for watching: it cannot end or pause the game.
-    seen = {
-        "role": ("top", "left"), "show-stats": ("bottom", "left"),
-        "show-code": ("bottom", "right"),
-    }  # fmt: skip
-    assert places(b) == seen
-    a.click("#pause")
-    expect(a.locator("#status")).to_be_visible()
-    assert places(a) == {
-        "role": ("top", "left"), "finish": ("top", "right"),
-        "status": ("bottom", "left"), "pause": ("bottom", "right"),
-    }  # fmt: skip
-    expect(b.locator("#watch")).to_contain_text("Pauza")
-    assert places(b) == seen
+    remote, laptop, phone, screen = (device() for _ in range(4))
+    start(remote)
+    join(laptop, "camera")
+    join(phone, "camera")
+    join(screen, "display")
+    laptop.keyboard.press("Space")
+    everyone = [remote, laptop, phone, screen]
+    for page in everyone:
+        count(page, "1 element")
+        expect(page.locator("#timer")).to_be_visible()
+    remote.wait_for_timeout(1200)
+    times = [page.locator("#timer").text_content() for page in everyone]
+    assert max(int(x[-2:]) for x in times) - min(int(x[-2:]) for x in times) <= 1
+
+    def buttons(page):
+        shown = page.locator("#jigsaw > g[role=button]:visible").all()
+        return sorted(b.get_attribute("aria-label") for b in shown if b.get_attribute("id") != "big")
+
+    assert buttons(remote) == buttons(laptop) == ["Cofnij", "Pauza"]
+    assert buttons(phone) == ["Zmień rolę"]
+    assert buttons(screen) == ["Pokaż kod QR", "Pokaż statystyki", "Zmień rolę"]
+    laptop.click("#pause")
+    for page in everyone:
+        expect(page.locator("#code")).to_be_visible()
+        expect(page.locator("#status-count")).to_have_text("1")
+        expect(page.locator("#timer")).to_have_count(0)
+    assert buttons(remote) == buttons(laptop) == ["Wznów", "Zakończ grę", "Zmień rolę"]
+    assert buttons(phone) == buttons(screen) == ["Zmień rolę"]
 
 
 def test_phone_display_follows_the_game(run_server, open_device):
@@ -466,11 +474,11 @@ def test_phone_display_follows_the_game(run_server, open_device):
     empty = screen.locator("#cut").get_attribute("d")
     phone.click("#big")
     count(screen, "1 element")
-    expect(screen.locator("#total")).to_have_text(re.compile(r"^0:0\d$"))
+    expect(screen.locator("#total")).to_have_text(re.compile(r"^czas gry 0:0\d$"))
     screen.wait_for_timeout(400)
     phone_shape = phone.locator("#cut").get_attribute("d")
     assert screen.locator("#cut").get_attribute("d") == phone_shape != empty
-    screen.click("#watch")  # only informs
+    screen.click("#big")  # only informs
     screen.wait_for_timeout(300)
     count(phone, "1 element")
 
@@ -489,17 +497,17 @@ def test_statistics_and_code_on_the_phone_display(run_server, browser):
     start(phone)
     join(screen, "display")
     screen.click("#show-stats")
-    expect(screen.locator("#watch")).to_contain_text("dwóch elementach")
+    expect(screen.locator("#big")).to_contain_text("dwóch elementach")
     phone.click("#big")
     phone.wait_for_timeout(1100)
     phone.click("#big")
     expect(screen.locator("#stats-recent")).to_have_text("2")
     expect(screen.locator("#stats-fastest")).to_have_text(re.compile(r"^1,[1-6] s$"))
     screen.click("#show-code")
-    expect(screen.locator("#watch-code")).to_be_visible()
+    expect(screen.locator("#code")).to_be_visible()
     expect(screen.locator("#stats-recent")).to_have_count(0)
     screen.click("#show-code")
-    expect(screen.locator("#watch-code")).to_be_hidden()
+    expect(screen.locator("#code")).to_be_hidden()
     expect(screen.locator("#total")).to_be_visible()
 
 
@@ -522,7 +530,7 @@ def test_second_phone_as_a_camera(run_server, open_device, tmp_path):
     join(camera, "camera")
     first = wait_for_photos(camera, tmp_path, 1, 5)
     assert first == ["0000_z0001_cisza_kamera-1.jpg"]
-    expect(camera.locator("#photos-count")).to_have_text("1")
+    expect(camera.locator("#photos")).to_have_text("1 zdjęcie")
     expect(camera.locator("body")).to_have_attribute("data-camera", "live")
 
     remote.click("#big")
@@ -587,7 +595,7 @@ def test_photos_wait_on_the_phone_until_they_can_be_sent(run_server, open_device
     join(camera, "camera")
     remote.click("#big")
     camera.wait_for_timeout(2500)
-    expect(camera.locator("#photos-note")).to_have_text("2 w kolejce")
+    expect(camera.locator("#photos")).to_have_text("0 zdjęć, 2 w kolejce")
     assert photo_files(tmp_path) == []
     camera.unroute("**/photos/**")
     camera.reload()  # the waiting photos survive it
@@ -629,7 +637,7 @@ def test_device_without_a_camera_says_so(run_server, open_device):
     join(page, "camera")
     expect(page.locator("#camera-problem")).to_have_text("Brak zgody na kamerę")
     page.evaluate("window.denied = 'NotFoundError'")
-    page.click("#camera")
+    page.click("#big")
     expect(page.locator("#camera-problem")).to_have_text("Nie ma tu kamery")
 
 

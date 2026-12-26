@@ -117,28 +117,63 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - "Układamy" opens a game and starts the timer. The device that started it becomes a remote.
 - A game can start without choosing a puzzle, and the puzzle can be assigned later.
 - Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses "Klikam", "Jestem kamerą" or "Tylko patrzę".
-- Guests join with a QR code. It appears on the remote during a pause, and on the display after "Pokaż kod QR".
+- Guests join with a QR code. In a pause it is on every screen, and during the game the display shows it after "Pokaż kod QR".
 - The brain assigns the time. A click sent after a lost connection carries the phone's time, corrected by the clock difference established when connecting.
 - A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
 - When idle, a photo is taken every 20 s, even if there is no remote. During a pause, none are taken. A camera that has just joined takes its first photo at once.
 - The camera uses the highest resolution the browser gives: a photo from the sensor where that is bigger than the live picture, otherwise a frame of the live picture. The resolution is in the log.
-- A photo waits on the device until the brain has it, also after a reload. The camera shows the number of photos of the game, and below it how many are waiting if there is more than one.
+- A photo waits on the device until the brain has it, also after a reload. In small print on its picture the camera shows the number of photos of the game, and how many are waiting if there is more than one.
 - "Cofnij" removes the last click from this device, not someone else's. The photo stays.
 - "Pauza" works for everyone. "Wznów" and the space bar resume the game and do not count a piece.
-- The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
-- **Only a device that counts pieces can pause or end the game.** These are the remote and a camera that also counts: with the space bar of a laptop once it has been used, and later with voice commands. A camera that only takes photos and the display do not have "Pauza" and "Zakończ grę".
-- "Zakończ grę" is on the remote only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
+- The large timer shows the time since the last piece, the same on every device, and "Cofnij" restores the previous one. The display adds the total game time in small print.
+- **During a game every role has the same screen.** A role decides only three things: whether the device counts pieces, whether the live picture is under the big piece, and what small note it adds. A device counts pieces when it is a remote, or a camera with a way to count: the space bar of a laptop once it has been used, and later voice commands. Only such a device can undo, pause and end the game. All the states are in "Screens and states".
+- "Zakończ grę" is there only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
 - On a computer the space bar counts a piece and Backspace undoes it, wherever the focus is. This works on the remote and on the camera, which also shows the piece count, so a laptop alone is enough to play. A hint about the space bar is shown until it is used for the first time.
 - A second tap just after "Układamy" or "Klikam" does not count a piece, because it may be a double tap.
-- "Zmień rolę" leads from a role to the choice of roles. It is on the display and the camera, and on the remote only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
+- "Zmień rolę" leads from a role to the choice of roles. Devices that do not count pieces always have it, the others only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
 - A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.
 - After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
 - A game in which nobody has clicked yet does not close by itself. A device with "Zakończ grę" closes it; when there is only a camera, it changes its role to the remote for that.
-- When a camera stops responding for 10 s, one of the neighbouring pieces disappears from the remote screen and from the display, and "Brak kamery" appears in its place. There is no sound. The warning goes away when the camera returns or another phone becomes a camera. A device that chose another role is not missed.
-- The display is only for watching: it has "Zmień rolę", "Pokaż statystyki" and "Pokaż kod QR", and cannot end or pause the game. The statistics are about the whole team: average time per piece, the fastest piece, the longest break and pieces in the last 10 minutes, all in play time.
+- When a camera stops responding for 10 s, one of the pieces disappears from every screen, and "Brak kamery" appears in its place. There is no sound. The warning goes away when the camera returns or another phone becomes a camera. A device that chose another role is not missed.
+- The display is only for watching and cannot change the game. During the game it can show statistics or the QR code in the middle. The statistics are about the whole team: average time per piece, the fastest piece, the longest break and pieces in the last 10 minutes, all in play time.
 - After a lost connection the device returns by itself, remembers its role and sends pending clicks and photos.
-- A device without a connection to the brain shows it on every screen: one of its pieces turns into a black hole with "Bez połączenia". During a pause on the remote the message is in the middle, in place of the QR code.
+- A device without a connection to the brain shows it on every screen: one of its pieces turns into a black hole with "Bez połączenia". In a pause the message is in the middle, in place of the QR code.
 - Without a connection, the piece count and the shape on the remote change immediately. Sounds for late acknowledgements are not played.
+
+### Screens and states
+
+What is on each screen in each state. A test reads this table and compares it with `app/web/screens.js`, so both must be changed together.
+
+- `"..."` is a button, `text "..."` only informs, and `hole "..."` is a black hole with a warning.
+- "Counts pieces" is a remote and a camera that also counts. "Only photos" is a camera without a way to count.
+- "No connection" is a lost connection between this device and the brain.
+
+| Screen | State | Top left | Top right | Middle | Bottom left | Bottom right |
+|---|---|---|---|---|---|---|
+| start | no game | empty | empty | "Układamy" | "Próba łączności" | empty |
+| start | ended game | empty | empty | "Układamy", last result | "Próba łączności" | empty |
+| start | waiting game | empty | empty | "Układamy", last result | "Próba łączności" | "Wróć do gry" |
+| start | no connection | empty | hole "Bez połączenia" | "Układamy", last result | "Próba łączności" | empty |
+| choice of roles | game | empty | empty | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | camera missing | empty | hole "Brak kamery" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | no connection | empty | hole "Bez połączenia" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| counts pieces | game | "Cofnij" | empty | timer, piece count | empty | "Pauza" |
+| counts pieces | camera missing | "Cofnij" | hole "Brak kamery" | timer, piece count | empty | "Pauza" |
+| counts pieces | no connection | "Cofnij" | hole "Bez połączenia" | timer, piece count | empty | "Pauza" |
+| counts pieces | pause | "Zmień rolę" | "Zakończ grę" | QR code | piece count | "Wznów" |
+| counts pieces | pause, no connection | "Zmień rolę" | "Zakończ grę" | no connection | piece count | "Wznów" |
+| only photos | game | "Zmień rolę" | empty | timer, piece count | empty | empty |
+| only photos | camera missing | "Zmień rolę" | hole "Brak kamery" | timer, piece count | empty | empty |
+| only photos | no connection | "Zmień rolę" | hole "Bez połączenia" | timer, piece count | empty | empty |
+| only photos | pause | "Zmień rolę" | empty | QR code | piece count | text "Pauza" |
+| only photos | pause, no connection | "Zmień rolę" | empty | no connection | piece count | text "Pauza" |
+| display | game | "Zmień rolę" | empty | timer, piece count | "Pokaż statystyki" | "Pokaż kod QR" |
+| display | camera missing | "Zmień rolę" | hole "Brak kamery" | timer, piece count | "Pokaż statystyki" | "Pokaż kod QR" |
+| display | no connection | "Zmień rolę" | hole "Bez połączenia" | timer, piece count | "Pokaż statystyki" | "Pokaż kod QR" |
+| display | pause | "Zmień rolę" | empty | QR code | piece count | text "Pauza" |
+| display | pause, no connection | "Zmień rolę" | empty | no connection | piece count | text "Pauza" |
+
+Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows during the game why there is none, in place of the timer. On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address.
 
 ### Look
 
@@ -147,14 +182,14 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - **The jigsaw of the remote is the style of every screen**: connecting, start, choice of roles, remote, camera and display. It is made of equal square pieces and fills a screen of any proportions, without scrolling. Orange pieces run off its edges. A new screen only says what lies on which piece (`app/web/screens.js`).
 - **The same things are always in the same places.** The main thing is in the middle, "Zmień rolę" at the top left, warnings and "Zakończ grę" at the top right, and the way into the game ("Pauza", "Wznów", "Wróć do gry") at the bottom right.
 - Blue is the main action, yellow are the other buttons, red asks before ending, a black hole means that something is missing. Dark text is on buttons, white text on the plain board only informs.
-- The camera shows its live picture through the big piece, cut out in its shape. The picture on the screen is cropped to a square, and the photo covers more.
+- The camera differs from the other screens only in the big piece: instead of blue it shows the live picture, cut out in its shape, with outlined text on it. The picture on the screen is cropped to a square, and the photo covers more.
 - Pages with longer texts (the connectivity probe and "Zaufaj temu serwerowi") use the grey side: a sheet of light grey pieces joined together lies on the grey board and scrolls with the text.
 - **One style, scaled to the screen.** A laptop and a tablet show exactly the same pieces as a phone, only bigger, with more orange pieces around. No screen has a separate layout for a big display.
 - On the remote, the big button is in the middle and looks like four blue pieces joined together. The lines between them start at its edge and are gone after a tenth of its width, so that they do not mix with the text. "Cofnij" is one yellow piece at the top left, "Pauza" one yellow piece at the bottom right, far from each other.
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of all the pieces changes, also of the orange ones, but not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
-- **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. On that side the big piece shows a large QR code for guests, and around it are "Zmień rolę" at the top left, "Zakończ grę" at the top right, the piece count at the bottom left and "Wznów" at the bottom right. "Wznów" stays yellow, because it leads back to the game. A tap on the QR code does nothing. Only when there is no code to show does the big piece resume the game. The piece count is white, because it only informs, while everything that can be pressed has dark text. No time is shown during a pause.
+- **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. "Wznów" stays yellow, because it leads back to the game. A tap on the QR code does nothing. The piece count is white, because it only informs, while everything that can be pressed has dark text. No time is shown during a pause.
 - Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.
 - The shelf and settings are calm, and the box photo is the main element.
@@ -170,6 +205,12 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 ### Voice mode
 
 For a phone on a tripod, which is awkward to touch. Since nobody is looking at the screen, the phone has to answer with sound.
+
+**It is not a role with a screen of its own.** It is a camera that counts pieces, only with the voice instead of the space bar. It has the same screen, the same buttons in the same places and the same states as a remote, see "Screens and states".
+
+**Situation it is made for:** there is one phone, it lies or stands somewhere near the table, and most of the time nobody sees its screen. Everything done during a game must be possible by voice, and every effect must be heard.
+
+**To be analysed before step 3:** how the confirmations sound. They must be pleasant and not tiresome, although a piece is placed every 12 s on average and a game lasts for hours. The answers below are a proposal. It has to be tried at a real table, together with quieter and rarer variants.
 
 **Commands** (each can be changed):
 

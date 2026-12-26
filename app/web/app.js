@@ -123,7 +123,7 @@ function piecesFor(name, view) {
     onMode: next => { mode = next; render(); },
   };
   if (name === 'join') return screens.join({ ...common, onRole: choose });
-  return screens[name === 'remote' && view.paused ? 'paused' : name]({ ...common, onRole: leaveRole });
+  return screens[name]({ ...common, onRole: leaveRole });
 }
 
 function render() {
@@ -149,14 +149,14 @@ function render() {
   if (screen !== shown) {
     shown = screen;
     forgetQuestion();
-    if (name !== 'display') mode = 'time';
+    if (name !== 'display' || back) mode = 'time';
     document.body.dataset.view = name;
     document.body.dataset.surface = back ? 'back' : 'front';
     // The bar at the top of the phone gets the colour of the screen.
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
   }
   // Loaded in advance, so that it is ready when a pause comes, and again in every pause.
-  const wantsCode = ['remote', 'display'].includes(name) ? screen : '';
+  const wantsCode = ['remote', 'display', 'camera'].includes(name) ? screen : '';
   if (wantsCode !== codeScreen) {
     codeScreen = wantsCode;
     if (wantsCode) loadInvitation().then(loaded => { invitation = loaded; render(); }, () => { codeScreen = ''; });
