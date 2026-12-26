@@ -332,6 +332,7 @@ They come from a simple timer without a camera. They are suitable as a test scen
 | Name | Puzlaro, Esperanto for "a collection of puzzles" |
 | Licence | MIT |
 | Stack | Python with FastAPI, pages in plain HTML, CSS and JS with no build step. Analysis and voice will also be in Python |
+| Proxmox VE | our own small script and a native installation. The shared engine of community-scripts would bring telemetry and an app that runs as root, and Docker in the container would be one more layer to maintain |
 | Certificate on an iPhone | accepting the warning is enough, installing is optional |
 | Inactivity | the 30 minutes before a game closes automatically do not count towards the timer |
 

@@ -1,0 +1,37 @@
+# Installed by proxmox/install.sh. Own settings: PORT=8090 in /etc/puzlaro.env, or "systemctl edit puzlaro".
+[Unit]
+Description=Puzlaro, a game screen for jigsaw puzzles
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=puzlaro
+Group=puzlaro
+WorkingDirectory=/opt/puzlaro/current
+Environment=DATA_DIR=/var/lib/puzlaro PORT=8080 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/puzlaro.env
+ExecStart=/opt/puzlaro/current/.venv/bin/python -m app
+StateDirectory=puzlaro
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+# The app writes only to its data folder and has no rights beyond an ordinary user.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
