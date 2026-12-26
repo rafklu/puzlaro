@@ -2,7 +2,6 @@
 
 import json
 import re
-from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
@@ -41,7 +40,7 @@ def count(page, text):
 
 def shape(page):
     page.wait_for_timeout(400)  # the animation takes 0.3 s
-    return page.locator("#big path").get_attribute("d")
+    return page.locator("#big path").first.get_attribute("d")
 
 
 def start(page):
@@ -236,7 +235,7 @@ def test_remote_fills_the_screen_and_extras_need_scrolling(run_server, open_devi
 
     whole = {"x": 0, "y": 0, "width": width, "height": height}
     for piece in ("big", "undo", "pause"):
-        shape_box = page.locator(f"#{piece} path").bounding_box()
+        shape_box = page.locator(f"#{piece} path").first.bounding_box()
         for label in page.locator(f"#{piece} text").all():
             box = label.bounding_box()
             assert box["x"] > shape_box["x"]
@@ -258,17 +257,17 @@ def test_remote_fills_the_screen_and_extras_need_scrolling(run_server, open_devi
     assert jigsaw() == whole
 
 
-@pytest.mark.parametrize("size", [(360, 520), (390, 844), (320, 568), (768, 1024), (844, 390)])
-def test_pieces_keep_their_proportions(run_server, open_device, size):
+@pytest.mark.parametrize("size", [(390, 797), (390, 664), (320, 568), (768, 1024), (844, 390)])
+def test_pieces_are_equal_squares_and_fit_on_the_screen(run_server, open_device, size):
     page = open_device(run_server())
     layout = page.evaluate(
         "async size => (await import('/shape.js')).layoutFor(...size)", list(size)
     )
-    assert layout["right"] - layout["left"] == pytest.approx(252)
-    assert layout["bottom"] - layout["top"] == pytest.approx(330)
     assert layout["width"] / layout["height"] == pytest.approx(size[0] / size[1])
-    assert layout["controls"] - layout["bottom"] == pytest.approx(170)
-    assert 136 <= layout["height"] - layout["controls"] <= 190
+    assert layout["left"] >= 0
+    assert layout["left"] + 2 * layout["size"] <= layout["width"]
+    assert layout["top"] >= 0
+    assert layout["top"] + 4 * layout["size"] <= layout["height"]
 
 
 def test_every_screen_has_its_own_way_back(run_server, open_device):
@@ -306,20 +305,25 @@ def test_role_survives_a_reload_and_back_leads_to_the_choice(run_server, open_de
     view(page, "join")
 
 
-def test_shape_matches_the_model(run_server, open_device, browser):
-    """Top and sides of the big piece. Its bottom differs: the model has no orange piece there."""
-    model = browser.new_page()
-    model.route("https://**", lambda route: route.abort())
-    model.goto((Path(__file__).parent.parent / "docs" / "remote-model.html").as_uri())
-    for _ in range(3):
-        model.click("#big")
-    model.wait_for_timeout(500)
-    expected = model.locator("#cut").get_attribute("d")
+def test_shape_depends_only_on_the_game_and_the_piece_number(run_server, open_device):
     page = open_device(run_server())
-    ours = page.evaluate(
+    result = page.evaluate(
         """async () => {
-            const { layoutFor, outlines, shapesOf } = await import('/shape.js');
-            return outlines(shapesOf('przyklad')(40), layoutFor(360, 690)).sockets;
+            const { outlines, shapesOf } = await import('/shape.js');
+            const [a, b, other] = [shapesOf('one'), shapesOf('one'), shapesOf('two')];
+            const rim = ['h0,1', 'h1,1', 'v2,1', 'v2,2', 'h1,3', 'h0,3', 'v0,2', 'v0,1'];
+            const last = a(200);  // one remote joins late, the other counts from the start
+            let fewest = rim.length;
+            for (let n = 1; n <= 200; n++) {
+                const turned = rim.filter(name => b(n)[name].s !== b(n - 1)[name].s).length;
+                fewest = Math.min(fewest, turned);
+            }
+            return {
+                same: outlines(last).big === outlines(b(200)).big,
+                differs: outlines(last).big !== outlines(other(200)).big,
+                fewest,
+            };
         }"""
     )
-    assert ours == expected[expected.index("M54 54") :]
+    assert result["same"] and result["differs"]
+    assert result["fewest"] >= 4  # every click is clearly visible

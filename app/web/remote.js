@@ -1,4 +1,4 @@
-/* The remote screen: three jigsaw pieces. Look and motion as in docs/remote-model.html. */
+/* The remote screen: a jigsaw with three buttons. Motion as in docs/remote-model.html. */
 import { duration, pieces, t } from '/i18n.js';
 import { blend, layoutFor, neighboursOf, outlines, shapesOf } from '/shape.js';
 
@@ -17,7 +17,7 @@ export class Remote {
   #count = -1;
   #drawn = null;
   #frame = 0;
-  #layout = layoutFor(360, 690);
+  #layout = layoutFor(360, 640);
 
   constructor({ onPiece, onUndo, onPause }) {
     for (const [id, action] of [['big', onPiece], ['undo', onUndo], ['pause', onPause]]) {
@@ -45,7 +45,7 @@ export class Remote {
     }
     const time = duration(view.piece_ms);
     setText($('timer'), time);
-    $('timer').setAttribute('font-size', time.length > 5 ? 62 : 88);
+    $('timer').setAttribute('font-size', { 4: 100, 5: 88 }[time.length] ?? 62);
     const label = view.paused ? t('remote.tapToResume') : pieces(view.count);
     setText($('count'), connected ? label : `${label}, ${t('remote.offline')}`);
     setText($('pause').lastChild, t(view.paused ? 'remote.resume' : 'remote.pause'));
@@ -57,14 +57,15 @@ export class Remote {
     const { clientWidth, clientHeight } = $('jigsaw');
     if (!clientWidth || !clientHeight) return;
     const layout = this.#layout = layoutFor(clientWidth, clientHeight);
-    const { width, height, middle, centre, controls } = layout;
+    const { width, height, middle, centre, size } = layout;
     $('jigsaw').setAttribute('viewBox', `0 0 ${width} ${height}`);
     const place = (element, x, y) => { element.setAttribute('x', x); element.setAttribute('y', y); };
-    place($('timer'), middle, centre + 17);
-    place($('count'), middle, centre + 51);
-    const labels = (controls + height) / 2 + 12;
-    place($('undo').lastChild, middle - 94, labels);
-    place($('pause').lastChild, middle + 94, labels);
+    place($('timer'), middle, centre + 22);
+    place($('count'), middle, centre + 58);
+    place($('undo').lastChild, middle - size / 2, centre - 1.5 * size + 9);
+    place($('pause').lastChild, middle + size / 2, centre + 1.5 * size + 9);
+    // The seams of the big button fade out before they reach the text, which is wider than tall.
+    $('fade').setAttribute('gradientTransform', `translate(${middle} ${centre}) scale(${size * 1.15} ${size * .78})`);
     $('big').style.transformOrigin = `${middle}px ${centre}px`;
     if (this.#drawn) this.#draw(this.#drawn);
   }
@@ -86,6 +87,7 @@ export class Remote {
     this.#drawn = shape;
     const d = outlines(shape, this.#layout, this.#neighbours);
     for (const id of ['big', 'undo', 'pause']) $(id).firstChild.setAttribute('d', d[id]);
-    $('cut').setAttribute('d', d.around + d.sockets);
+    $('seams').setAttribute('d', d.seams);
+    $('cut').setAttribute('d', d.around);
   }
 }

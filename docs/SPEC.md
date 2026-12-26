@@ -133,15 +133,16 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 ### Look
 
-Model: `docs/remote-model.html`. It works when opened in a browser.
+Model of the sounds, colours and motion: `docs/remote-model.html`. It works when opened in a browser. The layout of the pieces has changed since then and is described here.
 
-- **The remote screen is a jigsaw.** The big piece counts a placed piece, and "Cofnij" and "Pauza" are the pieces below it. The timer is the largest text, because the phone lies on the table.
+- **The remote screen is a jigsaw of equal square pieces** that fills a screen of any proportions. Orange pieces run off its edges.
+- The big button is in the middle and looks like four blue pieces joined together. The lines between them fade out towards the centre, so that they do not mix with the text. "Cofnij" is one yellow piece at the top left, "Pauza" one yellow piece at the bottom right, far from each other.
+- The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
-- The jigsaw fills a screen of any proportions, but the big piece keeps the proportions from the model. Unlike in the model, there is an orange piece between it and the controls. The rest of the screen is filled with neighbouring orange pieces that run off its edges.
 - During a pause a small arrow at the bottom shows that there is something below.
 - During a pause the big piece slides slightly out of the jigsaw.
-- Flat colours, no gradients or shadows: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
+- Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.
 - The shelf and settings are calm, and the box photo is the main element.
 - The difficulty map uses shades of one colour, from light (easy) to dark (hard).

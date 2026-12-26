@@ -1,52 +1,34 @@
-/* Shapes of the jigsaw edges, as in docs/remote-model.html. A shape depends only on
-   the game and the piece number, so it is the same on every remote. */
+/* The remote as a jigsaw: a grid of equal square pieces.
 
-// Smallest and largest tab of each edge.
-const TABS = {
-  T: [34, 41], R: [34, 41], L: [34, 41], A: [21, 26], B: [21, 26], V: [17, 22], D: [34, 41],
-};
-const NAMES = Object.keys(TABS);
-const MODEL = ['T', 'R', 'L', 'A', 'B', 'V']; // drawn in this order in the model
+       column   0    1
+   row 0       [U]           U  "Cofnij"
+   row 1       [B]  [B]      B  the big button, made of four pieces
+   row 2       [B]  [B]
+   row 3            [P]      P  "Pauza"
 
-// The pieces never change their proportions. The whole picture is at least WIDTH x HEIGHT.
+   Orange pieces fill the rest and run off the screen. An edge is named by its cell:
+   `h0,1` is the top of the cell in column 0, row 1, and `v0,1` is its left side.
+   Edges of our pieces depend only on the game and the piece number, so they are the
+   same on every remote. Edges between the orange pieces never change. */
+
+const SIZE = 150;
+// The picture is at least this big, so that all our pieces fit on the screen.
 const WIDTH = 360;
-const HEIGHT = 690;
-const MARGIN = 54;
-const PIECE = { width: 252, height: 330 };
-const BETWEEN = 170; // the orange piece between the big one and the controls
-const CONTROL = { width: 180, height: 136, tallest: 190 };
+const HEIGHT = 640;
 
-/* Places the three pieces on a screen of any proportions. What is left is filled
-   with neighbouring pieces, which run off the screen like in a real jigsaw. */
+const RIM = ['h0,1', 'h1,1', 'v2,1', 'v2,2', 'h1,3', 'h0,3', 'v0,2', 'v0,1'];
+const SEAMS = ['v1,1', 'v1,2', 'h0,2', 'h1,2'];
+const CONTROLS = ['h0,0', 'v0,0', 'v1,0', 'v1,3', 'v2,3', 'h1,4'];
+const MOVING = [...RIM, ...SEAMS, ...CONTROLS];
+// So many sides of the big button turn over at least, so that a change is always visible.
+const LEAST_TURNED = 4;
+
 export function layoutFor(screenWidth, screenHeight) {
-  const tall = screenHeight * WIDTH >= screenWidth * HEIGHT;
-  const width = tall ? WIDTH : HEIGHT * screenWidth / screenHeight;
-  const height = tall ? WIDTH * screenHeight / screenWidth : HEIGHT;
-  const spare = height - HEIGHT;
-  const top = MARGIN + Math.max(0, spare - (CONTROL.tallest - CONTROL.height));
-  const bottom = top + PIECE.height;
-  const controls = bottom + BETWEEN;
-  const middle = width / 2;
-  const left = middle - PIECE.width / 2;
-  const right = middle + PIECE.width / 2;
-  // A narrow strip beside the controls would look like a mistake, so they reach the edge.
-  const gap = middle - CONTROL.width;
-  const outer = gap < 40 ? null : { left: gap, right: width - gap };
-  const [start, end] = outer ? [outer.left, outer.right] : [0, width];
-  return {
-    width, height, top, bottom, controls, left, right, middle, outer, start, end,
-    centre: (top + bottom) / 2,
-    // Edge: x1, y1, x2, y2, normal x, normal y.
-    edges: {
-      T: [left, top, right, top, 0, -1],
-      R: [right, top, right, bottom, 1, 0],
-      L: [left, top, left, bottom, -1, 0],
-      D: [left, bottom, right, bottom, 0, 1],
-      A: [left, controls, middle, controls, 0, 1],
-      B: [middle, controls, right, controls, 0, 1],
-      V: [middle, controls, middle, height, 1, 0],
-    },
-  };
+  const scale = Math.min(screenWidth / WIDTH, screenHeight / HEIGHT);
+  const width = screenWidth / scale;
+  const height = screenHeight / scale;
+  const [middle, centre] = [width / 2, height / 2];
+  return { width, height, middle, centre, size: SIZE, left: middle - SIZE, top: centre - 2 * SIZE };
 }
 
 function randomFrom(text) {
@@ -59,74 +41,68 @@ function randomFrom(text) {
   };
 }
 
-/* The order of random draws is part of the shape: do not rearrange. */
-function freshEdge(random, name, side) {
+/* s: side of the tab, o: its shift along the edge, k: size, b and c: bends, l: lean. */
+function freshEdge(random, side) {
   const between = (a, b) => a + random() * (b - a);
   return {
     s: side,
-    o: name === 'R' || name === 'L'
-      ? (random() < .5 ? between(-.29, -.23) : between(.22, .27))
-      : between(-.12, .12),
-    k: between(...TABS[name]),
-    b: between(-7, 7),
-    c: between(-7, 7),
-    l: between(-.3, .3),
+    o: between(-.06, .06),
+    k: between(21, 24.5),
+    b: between(-3.5, 3.5),
+    c: between(-3.5, 3.5),
+    l: between(-.25, .25),
   };
 }
 
-/* Edges between the neighbouring pieces. They stay still during the whole game. */
 export function neighboursOf(game) {
-  return (name, key) => {
-    const random = randomFrom(`${game} ${key}`);
-    return freshEdge(random, name, random() < .5 ? 1 : -1);
+  const known = {};
+  return name => {
+    if (!known[name]) {
+      const random = randomFrom(`${game} ${name}`);
+      known[name] = freshEdge(random, random() < .5 ? 1 : -1);
+    }
+    return known[name];
   };
 }
 
 export function shapesOf(game) {
   const random = randomFrom(game);
-  const fresh = (name, side) => freshEdge(random, name, side);
-  // The bottom of the big piece is not in the model, so it has draws of its own.
-  const below = randomFrom(`${game} D`);
   const shapes = [];
   return n => {
     while (shapes.length <= n) {
       const last = shapes.at(-1);
       const next = {};
-      for (const name of MODEL) {
+      for (const name of MOVING) {
         const side = last
           ? (random() < .6 ? -last[name].s : last[name].s)
           : (random() < .5 ? 1 : -1);
-        next[name] = fresh(name, side);
+        next[name] = freshEdge(random, side);
       }
       if (last) {
-        // At least two sides of the big piece turn over, so that a change is always visible.
-        const shift = Math.floor(random() * 3);
-        const sides = ['T', 'R', 'L'].map((_, i, all) => all[(i + shift) % 3]);
-        if (sides.filter(name => next[name].s !== last[name].s).length < 2) {
-          for (const name of sides.slice(0, 2)) next[name].s = -last[name].s;
-        }
+        const shift = Math.floor(random() * RIM.length);
+        const same = RIM.map((_, i) => RIM[(i + shift) % RIM.length])
+          .filter(name => next[name].s === last[name].s);
+        const missing = LEAST_TURNED - (RIM.length - same.length);
+        for (const name of same.slice(0, Math.max(0, missing))) next[name].s *= -1;
       }
-      const turn = below() < .6 ? -1 : 1;
-      next.D = freshEdge(below, 'D', last ? last.D.s * turn : turn);
       shapes.push(next);
     }
     return shapes[n];
   };
 }
 
-function points([x1, y1, x2, y2, nx, ny], p) {
-  const L = Math.hypot(x2 - x1, y2 - y1);
-  const [ux, uy] = [(x2 - x1) / L, (y2 - y1) / L];
-  const m = (.5 + p.o) * L;
+function points([x1, y1, x2, y2], p) {
+  const [ux, uy] = [(x2 - x1) / SIZE, (y2 - y1) / SIZE];
+  const m = (.5 + p.o) * SIZE;
   const K = p.k;
   const s = p.s * K;
-  const q = (a, b) => [x1 + ux * a + nx * b, y1 + uy * a + ny * b];
+  const q = (a, b) => [x1 + ux * a + uy * b, y1 + uy * a - ux * b];
   const h = (a, b) => q(m + a * K + p.l * Math.abs(b * s), b * s);
   return [
     q(0, 0), q(m * .45, p.b), q(m - 1.1 * K, p.b), q(m - .62 * K, p.b * .4),
     h(-.2, 0), h(-.22, .16), h(-.32, .34), h(-.66, .8), h(-.4, 1.15), h(0, 1.15),
     h(.4, 1.15), h(.66, .8), h(.32, .34), h(.22, .16), h(.2, 0),
-    q(m + .62 * K, p.c * .4), q(m + 1.1 * K, p.c), q(L - (L - m) * .45, p.c), q(L, 0),
+    q(m + .62 * K, p.c * .4), q(m + 1.1 * K, p.c), q(SIZE - (SIZE - m) * .45, p.c), q(SIZE, 0),
   ];
 }
 
@@ -140,71 +116,47 @@ function curve(list) {
   return d;
 }
 
-/* Lines of the jigsaw around the three pieces, as far as the screen reaches. */
-function surroundings(layout, neighbour) {
-  const { width, height, top, bottom, controls, left, right, outer } = layout;
-  let d = '';
-  const line = (name, key, ...edge) => {
-    const list = points(edge, neighbour(name, key));
-    d += `M${pair(list[0])}${curve(list)}`;
+export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT), neighbour = neighboursOf('')) {
+  const { width, height, left, top } = layout;
+  const edge = name => {
+    const [column, row] = name.slice(1).split(',').map(Number);
+    const [x, y] = [left + column * SIZE, top + row * SIZE];
+    const line = name[0] === 'h' ? [x, y, x + SIZE, y] : [x, y, x, y + SIZE];
+    return points(line, shape[name] ?? neighbour(name));
   };
-  const { width: w, height: h } = PIECE;
-  for (let row = 0; top - row * h > 0; row += 1) {
-    const y = top - row * h;
-    for (let column = 0; right + column * w < width; column += 1) {
-      line('T', `h${row}r${column}`, right + column * w, y, right + (column + 1) * w, y, 0, -1);
-      line('T', `h${row}l${column}`, left - (column + 1) * w, y, left - column * w, y, 0, -1);
-      line('R', `v${row}r${column}`, right + column * w, y - h, right + column * w, y, 1, 0);
-      line('L', `v${row}l${column}`, left - column * w, y - h, left - column * w, y, -1, 0);
-    }
-    if (row) line('T', `h${row}`, left, y, right, y, 0, -1);
-  }
-  for (let column = 1; right + column * w < width; column += 1) {
-    line('R', `mr${column}`, right + column * w, top, right + column * w, bottom, 1, 0);
-    line('L', `ml${column}`, left - column * w, top, left - column * w, bottom, -1, 0);
-  }
-  // The row between the big piece and the controls.
-  for (let column = 0; right + column * w < width; column += 1) {
-    const [near, far] = [column * w, (column + 1) * w];
-    line('A', `nr${column}`, right + near, bottom, right + near, controls, 1, 0);
-    line('A', `nl${column}`, left - near, bottom, left - near, controls, -1, 0);
-    line('T', `kr${column}`, right + near, bottom, right + far, bottom, 0, -1);
-    line('T', `kl${column}`, left - far, bottom, left - near, bottom, 0, -1);
-  }
-  if (outer) {
-    for (let column = 0; outer.right + column * w < width; column += 1) {
-      const [near, far] = [column * w, (column + 1) * w];
-      line('T', `br${column}`, outer.right + near, controls, outer.right + far, controls, 0, -1);
-      line('T', `bl${column}`, outer.left - far, controls, outer.left - near, controls, 0, -1);
-      if (column) {
-        line('V', `cr${column}`, outer.right + near, controls, outer.right + near, height, 1, 0);
-        line('V', `cl${column}`, outer.left - near, controls, outer.left - near, height, 1, 0);
+  const line = name => {
+    const list = edge(name);
+    return `M${pair(list[0])}${curve(list)}`;
+  };
+  /* Closed outline from edges in clockwise order; the bottom and left ones run backwards. */
+  const outline = (forward, backward) => {
+    const first = edge(forward[0]);
+    return `M${pair(first[0])}${curve(first)}`
+      + forward.slice(1).map(name => curve(edge(name))).join('')
+      + `${backward.map(name => curve(edge(name).reverse())).join('')}Z`;
+  };
+  let around = '';
+  const columns = [Math.floor(-left / SIZE), Math.ceil((width - left) / SIZE)];
+  const rows = [Math.floor(-top / SIZE), Math.ceil((height - top) / SIZE)];
+  for (let column = columns[0]; column < columns[1]; column += 1) {
+    for (let row = rows[0]; row < rows[1]; row += 1) {
+      for (const name of [`h${column},${row}`, `v${column},${row}`]) {
+        if (!SEAMS.includes(name)) around += line(name);
       }
     }
   }
-  return d;
-}
-
-export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT), neighbour = neighboursOf('')) {
-  const { height, top, controls, left, right, outer, start, end } = layout;
-  const q = Object.fromEntries(NAMES.map(name => [name, points(layout.edges[name], shape[name])]));
-  const back = name => curve([...q[name]].reverse());
-  const side = (key, x) => curve(points([x, controls, x, height, 1, 0], neighbour('V', key)).reverse());
-  const below = height + 6;
   return {
-    big: `M${left} ${top}${curve(q.T)}${curve(q.R)}${back('D')}${back('L')}Z`,
-    undo: `M${start} ${controls}H${left}${curve(q.A)}${curve(q.V)}V${below}`
-      + (outer ? `H${start}V${height}${side('undo', start)}Z` : `H-4V${controls}Z`),
-    pause: `M${end} ${controls}H${right}${back('B')}${curve(q.V)}V${below}`
-      + (outer ? `H${end}V${height}${side('pause', end)}Z` : `H${end + 4}V${controls}Z`),
-    around: surroundings(layout, neighbour),
-    sockets: `M${left} ${top}${curve(q.L)}M${left} ${top}${curve(q.T)}${curve(q.R)}`,
+    big: outline(RIM.slice(0, 4), RIM.slice(4)),
+    seams: SEAMS.map(line).join(''),
+    undo: outline(['h0,0', 'v1,0'], ['h0,1', 'v0,0']),
+    pause: outline(['h1,3', 'v2,3'], ['h1,4', 'v1,3']),
+    around,
   };
 }
 
 export function blend(from, to, v) {
   const result = {};
-  for (const name of NAMES) {
+  for (const name of MOVING) {
     result[name] = {};
     for (const key in to[name]) {
       result[name][key] = from[name][key] + (to[name][key] - from[name][key]) * v;

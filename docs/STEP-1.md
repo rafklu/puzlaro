@@ -32,7 +32,7 @@ The biggest risk, so it comes first. A minimal page with no game and no visual d
 
 ### C. Remote and display
 
-- The remote screen follows `docs/remote-model.html`, with the same shape on all remotes.
+- The remote screen follows the "Look" section of `docs/SPEC.md`, with the same shape on all remotes.
 - Assigning sounds and playing them after an `ack`.
 - "Trwa gra": "Klikam", "Jestem kamerą", "Tylko patrzę".
 - Working offline and sending pending clicks later.
