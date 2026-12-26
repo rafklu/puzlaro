@@ -78,7 +78,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - **Optional certificate import** in the settings (key and certificate), e.g. from Let's Encrypt for the user's own domain. There is no warning then.
 - **An iPhone does not need the certificate installed.** Checked on 2026-12-26 in Safari 27.2: once the warning is accepted, WebSocket, SSE with POST, the camera (3024 x 4032) and a sound played 1.5 s after the tap all work. Installing the certificate from the "Zaufaj temu serwerowi" (trust this server) screen only removes the warning, so it stays optional. The app opened from the home screen icon shows no warning and gets WebSocket, SSE with POST and the camera at the same resolution, with the certificate installed and after it was removed.
 - **WebSocket is the main channel.** The client keeps SSE and plain POST as a fallback, because older reports say that Safari rejected a WebSocket with such a certificate and we have checked only one version.
-- **The address sets itself.** The container does not know the host's address on the network, but learns it from the first visit. The start page works over HTTP, reads the address it was opened under, creates a certificate for it and redirects to HTTPS. The same address goes into the QR code. Exception: if someone opens the page through `localhost` on the computer running the container, a QR code with that address will not work on a phone. The app must then ask once for the computer's network address and show where to find it. The `HOST_ADDR` variable remains only as an emergency option.
+- **The address sets itself.** The container does not know the host's address on the network, but learns it from the first visit. The start page works over HTTP, reads the address it was opened under, creates a certificate for it and redirects to HTTPS. The same address goes into the QR code. Exception: if someone opens the page through `localhost` on the computer running the container, a QR code with that address will not work on a phone. The app then asks once for the computer's network address, in place of the QR code, and shows where to find it. The `HOST_ADDR` variable remains only as an emergency option.
 - The certificate is issued by a local certificate authority (CA) created in the container, separate for each installation. We never build the key into the image.
 - **The CA can sign only local addresses** (private networks, `.local`, `.lan` and similar) and the name under which the app was first opened. Someone who steals the key cannot use it to impersonate a bank. The app will not open under any other name.
 - **One port for HTTP and HTTPS.** The server recognises the connection type by the first byte. The container does not know which port the user exposed it on, so it redirects to the same address and port, changing only `http` to `https`.
@@ -117,25 +117,24 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - "Układamy" opens a game and starts the timer. The device that started it becomes a remote.
 - A game can start without choosing a puzzle, and the puzzle can be assigned later.
 - Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses "Klikam", "Jestem kamerą" or "Tylko patrzę".
-- Guests join with a QR code. On a laptop or a tablet the display shows it all the time, on phones it appears on the remote during a pause, and on the display after "Pokaż kod QR".
+- Guests join with a QR code. It appears on the remote during a pause, and on the display after "Pokaż kod QR".
 - The brain assigns the time. A click sent after a lost connection carries the phone's time, corrected by the clock difference established when connecting.
 - A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
 - When idle, a photo is taken every 20 s, even if there is no remote. During a pause, none are taken. A camera that has just joined takes its first photo at once.
 - The camera uses the highest resolution the browser gives: a photo from the sensor where that is bigger than the live picture, otherwise a frame of the live picture. The resolution is in the log.
-- A photo waits on the device until the brain has it, also after a reload. The camera shows the number of photos of the game, and how many are waiting if there is more than one.
+- A photo waits on the device until the brain has it, also after a reload. The camera shows the number of photos of the game, and below it how many are waiting if there is more than one.
 - "Cofnij" removes the last click from this device, not someone else's. The photo stays.
 - "Pauza" works for everyone. "Wznów" and the space bar resume the game and do not count a piece.
 - The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
-- "Zakończ grę" is on the camera and the large display, and on the remote only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
-- The large display also has "Cofnij" and "Pauza", so that a laptop alone is enough to play. The space bar counts a piece wherever the focus is.
+- "Zakończ grę" is on the camera, and on the remote only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
+- On a computer the space bar counts a piece and Backspace undoes it, wherever the focus is. This works on the remote and on the camera, which also shows the piece count and "Pauza", so a laptop alone is enough to play. A hint about the space bar is shown until it is used for the first time.
 - A second tap just after "Układamy" or "Klikam" does not count a piece, because it may be a double tap.
 - "Zmień rolę" leads from a role to the choice of roles. It is on the display and the camera, and on the remote only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
 - A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.
 - After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
-- A game in which nobody has clicked yet does not close by itself. A button on the large display or on the camera closes it.
+- A game in which nobody has clicked yet does not close by itself. A button on the camera, or on the remote during a pause, closes it.
 - When a camera stops responding for 10 s, one of the neighbouring pieces disappears from the remote screen and from the display, and "Brak kamery" appears in its place. There is no sound. The warning goes away when the camera returns or another phone becomes a camera. A device that chose another role is not missed.
-- On a phone the display is only for watching: it has "Zmień rolę", "Pokaż statystyki" and "Pokaż kod QR", and cannot end or pause the game. The statistics are about the whole team: average time per piece, the fastest piece, the longest break and pieces in the last 10 minutes, all in play time.
-- On a laptop the display can also turn on its camera, so one laptop is a camera, a display and a space bar remote.
+- The display is only for watching: it has "Zmień rolę", "Pokaż statystyki" and "Pokaż kod QR", and cannot end or pause the game. The statistics are about the whole team: average time per piece, the fastest piece, the longest break and pieces in the last 10 minutes, all in play time.
 - After a lost connection the device returns by itself, remembers its role and sends pending clicks and photos.
 - A device without a connection to the brain shows it on every screen: one of its pieces turns into a black hole with "Bez połączenia". During a pause on the remote the message is in the middle, in place of the QR code.
 - Without a connection, the piece count and the shape on the remote change immediately. Sounds for late acknowledgements are not played.
@@ -144,12 +143,12 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 Model of the sounds, colours and motion: `docs/remote-model.html`. It works when opened in a browser. The layout of the pieces has changed since then and is described here.
 
-- **The jigsaw of the remote is the base style of every mobile screen**: connecting, start, choice of roles, remote, camera and display. It is made of equal square pieces and fills a screen of any proportions, without scrolling. Orange pieces run off its edges. A new screen only says what lies on which piece (`app/web/screens.js`).
+- **The jigsaw of the remote is the style of every screen**: connecting, start, choice of roles, remote, camera and display. It is made of equal square pieces and fills a screen of any proportions, without scrolling. Orange pieces run off its edges. A new screen only says what lies on which piece (`app/web/screens.js`).
 - **The same things are always in the same places.** The main thing is in the middle, "Zakończ grę" at the top left, "Zmień rolę" at the top right, and the way into the game ("Pauza", "Wznów", "Wróć do gry") at the bottom right.
 - Blue is the main action, yellow are the other buttons, red asks before ending, a black hole means that something is missing. Dark text is on buttons, white text on the plain board only informs.
 - The camera shows its live picture through the big piece, cut out in its shape. The picture on the screen is cropped to a square, and the photo covers more.
 - Pages with longer texts (the connectivity probe and "Zaufaj temu serwerowi") use the grey side: a sheet of light grey pieces joined together lies on the grey board and scrolls with the text.
-- On a laptop or a tablet the display is a calm page with everything at once, because it has room for it.
+- **One style, scaled to the screen.** A laptop and a tablet show exactly the same pieces as a phone, only bigger, with more orange pieces around. No screen has a separate layout for a big display.
 - On the remote, the big button is in the middle and looks like four blue pieces joined together. The lines between them start at its edge and are gone after a tenth of its width, so that they do not mix with the text. "Cofnij" is one yellow piece at the top left, "Pauza" one yellow piece at the bottom right, far from each other.
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of all the pieces changes, also of the orange ones, but not the colours.** Tabs retract, come out on the other side and shift.
@@ -159,7 +158,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.
 - The shelf and settings are calm, and the box photo is the main element.
 - The difficulty map uses shades of one colour, from light (easy) to dark (hard).
-- Light and dark theme. Animations are off when the system asks for reduced motion.
+- The jigsaw looks the same in the light and the dark theme of the system. Animations are off when the system asks for reduced motion.
 
 ### Device sounds
 

@@ -22,10 +22,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .main { background: var(--blue); color: #fff; }
 .control { background: var(--yellow); color: var(--ink); }
 .plain { background: transparent; color: var(--text); border: 2px solid var(--line); }
-.plain.sure { background: var(--red); border-color: var(--red); color: #fff; }
-.row { display: flex; gap: .75rem; }
-.row > * { flex: 1; min-width: 0; }
-.hint, .label { color: var(--quiet); font-size: .95rem; }
+.hint { color: var(--quiet); font-size: .95rem; }
 .sr-only { position: absolute; top: 0; margin: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Lines between the pieces, the same wherever there is a jigsaw. */
 #cut, .face, .seams { fill: none; stroke-width: 3; stroke-linejoin: round; }

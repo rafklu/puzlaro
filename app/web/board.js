@@ -51,7 +51,8 @@ export class Board {
        place      'big', 'topLeft', 'topRight', 'bottomLeft' or 'bottomRight'
        tone       'blue', 'yellow', 'red', 'back' (grey), 'hole' (a missing piece), 'none' (only
                   what lies on it) or 'window' (the big piece shows what is under the board)
-       lines      [{ id, text, size, dy, dx }], from the middle of the piece to the baseline
+       lines      [{ id, text, size, dy, dx, over }], from the middle of the piece to the baseline;
+                  `over` is for text lying on the live picture
        image      { id, href, size, dy }, dy from the middle of the piece to the top edge
        press      what to do on a tap; a piece without it is not a button */
   show({ game, count, back = false, pieces }) {
@@ -66,7 +67,10 @@ export class Board {
     }
     this.#svg.classList.toggle('back', back);
     const shown = new Set(pieces.map(piece => piece.id));
-    for (const [id, { group }] of this.#items) group.toggleAttribute('hidden', !shown.has(id));
+    for (const [id, item] of this.#items) {
+      item.group.toggleAttribute('hidden', !shown.has(id));
+      if (!shown.has(id)) this.#clear(item); // the next screen may use the same names of texts
+    }
     for (const piece of pieces) this.#update(piece);
     const open = pieces.some(piece => piece.tone === 'window');
     if (open !== this.#open) { this.#open = open; this.#cover(); }
@@ -101,6 +105,12 @@ export class Board {
     return item;
   }
 
+  #clear(item) {
+    for (const text of item.texts) text.remove();
+    item.texts = [];
+    item.names = null;
+  }
+
   #update(piece) {
     const item = this.#item(piece);
     item.piece = piece;
@@ -114,7 +124,7 @@ export class Board {
 
     const names = lines.map(line => line.id ?? '').join();
     if (item.names !== names) {
-      for (const text of item.texts) text.remove();
+      this.#clear(item);
       item.texts = lines.map(line => create('text', line.id ? { id: line.id } : {}));
       group.append(...item.texts);
       item.names = names;
@@ -122,6 +132,7 @@ export class Board {
     lines.forEach((line, i) => {
       setText(item.texts[i], line.text);
       set(item.texts[i], 'font-size', line.size);
+      set(item.texts[i], 'class', line.over ? 'over' : null);
     });
     if (image && !item.image) {
       item.image = create('image', { id: image.id });

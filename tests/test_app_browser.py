@@ -98,11 +98,10 @@ def test_two_remotes(run_server, open_device):
 
     before = a.locator("#timer").text_content()
     b.click("#pause")
-    expect(a.locator("#count")).to_have_text("Dotknij, by wznowić")
     expect(a.locator("#finish")).to_be_visible()
     expect(a.locator("#undo")).to_be_hidden()
     a.wait_for_timeout(3000)
-    a.click("#big")
+    a.click("#pause")
     count(b, "1 element")
     after = a.locator("#timer").text_content()
     assert int(after[-2:]) - int(before[-2:]) <= 1  # the timer stood still
@@ -186,42 +185,58 @@ def test_game_works_without_websocket(run_server, open_device):
     count(a, "6 elementów")
 
 
-def test_display_with_space_bar(run_server, open_device):
+def test_keyboard_of_a_computer(run_server, open_device):
     port = run_server()
-    phone, laptop = open_device(port), open_device(port, 1200, 800)
-    start(phone)
-    join(laptop, "display")
+    laptop, watching = open_device(port, 1200, 800), open_device(port, 1200, 800)
+    start(laptop)
+    expect(laptop.locator("#keys")).to_have_text("Spacja liczy element")
     laptop.keyboard.press("Space")
     laptop.keyboard.press("Space")
-    count(phone, "2 elementy")
-    laptop.click("#display-undo")
-    count(phone, "1 element")
+    count(laptop, "2 elementy")
+    expect(laptop.locator("#keys")).to_have_count(0)  # it has served its purpose
+    laptop.keyboard.press("Backspace")
+    count(laptop, "1 element")
+    laptop.click("#undo")
+    count(laptop, "0 elementów")
     laptop.keyboard.press("Space")  # the focus is still on "Cofnij"
-    count(phone, "2 elementy")
-    laptop.click("#display-pause")
-    expect(laptop.locator("#display-notice")).to_have_text("Pauza")
-    laptop.keyboard.press("Space")
-    expect(laptop.locator("#display-notice")).to_be_hidden()
-    count(phone, "2 elementy")
+    count(laptop, "1 element")
+    laptop.click("#pause")
+    expect(laptop.locator("#finish")).to_be_visible()
+    laptop.keyboard.press("Backspace")  # does nothing in a pause
+    laptop.keyboard.press("Space")  # only resumes
+    expect(laptop.locator("#finish")).to_be_hidden()
+    count(laptop, "1 element")
+
+    join(watching, "display")  # only for watching, so the keyboard does nothing
+    watching.keyboard.press("Space")
+    watching.keyboard.press("Backspace")
+    watching.wait_for_timeout(300)
+    count(laptop, "1 element")
 
 
 def test_computer_asks_for_the_address_once(run_server, open_device):
     port = run_server()
     laptop = open_device(port, 1200, 800)
     start(laptop)
-    laptop.go_back()
+    laptop.click("#pause")
+    expect(laptop.locator("#big")).to_have_attribute("aria-label", "Podaj adres komputera")
+    laptop.click("#role")
     join(laptop, "display")
-    panel = laptop.locator("[data-invitation]")
+    laptop.click("#show-code")
+    laptop.click("#watch")
+    expect(laptop.locator("h1")).to_have_text("Adres komputera")
     for wrong in ("localhost", "example.com", "8.8.8.8"):
-        panel.locator("input").fill(wrong)
-        panel.locator("button").click()
-        expect(panel.locator("[role=alert]")).to_have_text("To nie wygląda na adres w sieci domowej.")
-    panel.locator("input").fill("192.168.1.20")
-    panel.locator("button").click()
-    expect(panel.locator(".invitation p")).to_contain_text(f"https://192.168.1.20:{port}")
-    laptop.wait_for_function("document.querySelector('.invitation img').naturalWidth > 0")
-    laptop.reload()
-    expect(panel.locator(".invitation p")).to_contain_text("192.168.1.20")
+        laptop.fill("#address", wrong)
+        laptop.click("#form button")
+        expect(laptop.locator("#problem")).to_have_text("To nie wygląda na adres w sieci domowej.")
+    laptop.fill("#address", "192.168.1.20")
+    laptop.click("#form button")
+    view(laptop, "display")
+    laptop.click("#show-code")
+    expect(laptop.locator("#watch-code")).to_be_visible()
+    expect(laptop.locator("#watch")).to_contain_text(f"192.168.1.20:{port}")
+    laptop.click("#watch")  # the way to correct it
+    expect(laptop.locator("#address")).to_have_value("192.168.1.20")
 
 
 def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
@@ -330,8 +345,10 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
     check("big", "undo", "pause")
 
 
-@pytest.mark.parametrize(("width", "height"), [(390, 797), (320, 568), (844, 390)])
-def test_texts_fit_on_their_pieces_on_every_mobile_screen(run_server, open_device, width, height):
+@pytest.mark.parametrize(
+    ("width", "height"), [(390, 797), (320, 568), (844, 390), (768, 1024), (982, 804)]
+)
+def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, width, height):
     port = run_server()
     a, b = open_device(port, width, height), open_device(port, width, height)
     scale = min(width / 360, height / 640)
@@ -358,7 +375,7 @@ def test_texts_fit_on_their_pieces_on_every_mobile_screen(run_server, open_devic
     view(b, "join")
     check(b, "join-remote", "join-camera", "join-display")
     join(b, "camera")
-    check(b, "camera", "role", "finish")
+    check(b, "camera", "role", "finish", "photos", "pause")
     b.click("#role")
     join(b, "display")
     a.click("#big")
@@ -414,7 +431,10 @@ def test_buttons_keep_their_places_on_every_screen(run_server, open_device):
 
     start(a)
     join(b, "camera")
-    seen = {"finish": ("top", "left"), "role": ("top", "right"), "photos": ("bottom", "left")}
+    seen = {
+        "finish": ("top", "left"), "role": ("top", "right"),
+        "photos": ("bottom", "left"), "pause": ("bottom", "right"),
+    }  # fmt: skip
     assert places(b) == seen
     b.click("#role")
     join(b, "display")
@@ -564,7 +584,7 @@ def test_photos_wait_on_the_phone_until_they_can_be_sent(run_server, open_device
     join(camera, "camera")
     remote.click("#big")
     camera.wait_for_timeout(2500)
-    expect(camera.locator("#queue-count")).to_have_text("2")
+    expect(camera.locator("#photos-note")).to_have_text("2 w kolejce")
     assert photo_files(tmp_path) == []
     camera.unroute("**/photos/**")
     camera.reload()  # the waiting photos survive it
@@ -577,17 +597,23 @@ def test_laptop_is_a_camera_a_display_and_a_space_bar_remote(run_server, open_de
     laptop = open_device(port, 1200, 800)
     start(laptop)
     laptop.go_back()
-    join(laptop, "display")
-    laptop.click("#display-camera")
-    expect(laptop.locator("#display-camera")).to_have_text("Wyłącz kamerę")
+    join(laptop, "camera")
     assert wait_for_photos(laptop, tmp_path, 1, 5)
     laptop.keyboard.press("Space")
-    expect(laptop.locator("#display-count")).to_have_text("1 element")
+    laptop.keyboard.press("Space")
+    laptop.keyboard.press("Backspace")
+    count(laptop, "1 element")
     assert wait_for_photos(laptop, tmp_path, 2, 5)[-1] == "0001_z0002_kamera-1.jpg"
-    laptop.reload()  # it remembers that it is also a camera
-    expect(laptop.locator("#display-camera")).to_have_text("Wyłącz kamerę")
+    laptop.reload()  # it is still a camera
+    view(laptop, "camera")
+    expect(laptop.locator("body")).to_have_attribute("data-camera", "live")
     laptop.keyboard.press("Space")
     assert len(wait_for_photos(laptop, tmp_path, 3, 6)) >= 3
+    laptop.click("#pause")
+    expect(laptop.locator("#pause")).to_have_attribute("aria-label", "Wznów")
+    laptop.keyboard.press("Space")
+    expect(laptop.locator("#pause")).to_have_attribute("aria-label", "Pauza")
+    count(laptop, "2 elementy")
 
 
 def test_device_without_a_camera_says_so(run_server, open_device):

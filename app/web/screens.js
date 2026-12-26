@@ -41,13 +41,11 @@ function warnings({ view, connected }, place) {
 }
 
 /* A number with a word below it, not a button. */
-function counter(id, place, text) {
-  const [number, ...words] = text.split(' ');
-  const word = words.join(' ');
-  return {
-    id, place, tone: 'none',
-    lines: [{ id: `${id}-count`, text: number, size: 40, dy: 8 }, { id: `${id}-word`, text: word, size: 18, dy: 32 }],
-  };
+function counter(id, place, text, note) {
+  const [number, word] = text.split(' ');
+  const lines = [{ id: `${id}-count`, text: number, size: 40, dy: 8 }, { id: `${id}-word`, text: word, size: 18, dy: 32 }];
+  if (note) lines.push({ id: `${id}-note`, text: note, size: 16, dy: 52 });
+  return { id, place, tone: 'none', lines };
 }
 
 export function connecting() {
@@ -97,7 +95,8 @@ export function join({ view, connected, onRole }) {
   ];
 }
 
-export function remote({ view, connected, onPiece, onUndo, onPause }) {
+/* `keys`: tell about the space bar, on a computer where nobody has used it yet. */
+export function remote({ view, connected, keys, onPiece, onUndo, onPause }) {
   const time = duration(view.piece_ms);
   return [
     {
@@ -105,6 +104,7 @@ export function remote({ view, connected, onPiece, onUndo, onPause }) {
       lines: [
         { id: 'timer', text: time, size: { 4: 100, 5: 88 }[time.length] ?? 62, dy: 22 },
         { id: 'count', text: pieces(view.count), size: 20, dy: 58 },
+        ...(keys ? [{ id: 'keys', text: t('remote.space'), size: 17, dy: 84 }] : []),
       ],
     },
     corner('undo', 'topLeft', t('remote.undo'), onUndo),
@@ -113,11 +113,18 @@ export function remote({ view, connected, onPiece, onUndo, onPause }) {
   ];
 }
 
+/* Only the computer with the container may not know its address. Without it there is no QR code. */
+function askForAddress(onAddress) {
+  const text = t('guest.missing');
+  return { label: text, press: onAddress, lines: halves(text).map((part, i) => ({ text: part, size: 26, dy: i * 34 - 8 })) };
+}
+
 /* The back of the board. `code` is the picture with the QR code for guests. They cannot join
    while the brain is out of reach, so without a connection there is only a hint. */
-export function paused({ view, connected, code, sure, onRole, onFinish, onPause }) {
+export function paused({ view, connected, invitation: { code, editable }, sure, onRole, onFinish, onPause, onAddress }) {
   const hint = t('remote.tapToResume');
-  const middle = connected && code
+  const needsAddress = connected && editable && !code;
+  const middle = needsAddress ? askForAddress(onAddress) : connected && code
     ? {
       label: t('guest.qr'),
       image: { id: 'code', href: code, size: 204, dy: -118 },
@@ -158,15 +165,18 @@ function statistics(stats) {
 }
 
 /* Only for watching: nothing here changes the game. `mode` is 'time', 'stats' or 'code'. */
-export function display({ view, connected, code, mode, onRole, onMode }) {
+export function display({ view, connected, invitation: { url, code, editable }, mode, onRole, onMode, onAddress }) {
   const tone = view.paused ? 'back' : 'yellow';
   const middle = { id: 'watch', place: 'big', tone: view.paused ? 'back' : 'blue' };
   if (mode === 'code' && code && connected) {
     middle.label = t('guest.qr');
     middle.image = { id: 'watch-code', href: code, size: 204, dy: -118 };
-    middle.lines = [{ text: t('remote.scan'), size: 19, dy: 112 }];
+    middle.lines = [{ text: editable ? new URL(url).host : t('remote.scan'), size: 19, dy: 112 }];
+    if (editable) Object.assign(middle, { label: t('guest.change'), press: onAddress });
+  } else if (mode === 'code' && connected && editable) {
+    Object.assign(middle, askForAddress(onAddress));
   } else if (mode === 'code') {
-    middle.lines = [{ text: t('app.noConnection'), size: 24, dy: 8 }];
+    middle.lines = [{ text: t('app.noConnection'), size: 26, dy: 9 }];
   } else if (mode === 'stats') {
     middle.lines = statistics(view.stats);
   } else if (view.paused) {
@@ -194,10 +204,15 @@ export function display({ view, connected, code, mode, onRole, onMode }) {
   ];
 }
 
-/* `camera` is { working, problem }, `waiting` is the number of photos not sent yet. */
-export function camera({ view, connected, sure, camera: { working, problem }, waiting, onRole, onFinish, onRetry }) {
+/* `camera` is { working, problem }, `waiting` is the number of photos not sent yet. The piece
+   count is here too, so that a laptop alone can be a camera and a remote with its space bar. */
+export function camera({ view, connected, sure, keys, camera: { working, problem }, waiting, onRole, onFinish, onPause, onRetry }) {
   const tone = view.paused ? 'back' : 'yellow';
-  const middle = { id: 'camera', place: 'big', tone: 'window', label: t('camera.live') };
+  const middle = {
+    id: 'camera', place: 'big', tone: 'window', label: t('camera.live'),
+    lines: [{ id: 'count', text: pieces(view.count), size: 22, dy: keys ? 84 : 110, over: true }],
+  };
+  if (keys) middle.lines.push({ id: 'keys', text: t('remote.space'), size: 18, dy: 110, over: true });
   if (!working) {
     Object.assign(middle, {
       tone: 'blue', label: undefined, press: problem ? onRetry : undefined,
@@ -208,15 +223,13 @@ export function camera({ view, connected, sure, camera: { working, problem }, wa
       ],
     });
   }
-  const screen = [
+  return [
     middle,
     finishButton(sure, onFinish, tone),
     corner('role', 'topRight', t('role.change'), onRole, { tone }),
-    counter('photos', 'bottomLeft', photos(view.photos)),
+    connected
+      ? counter('photos', 'bottomLeft', photos(view.photos), waiting > 1 ? t('camera.queue', { n: waiting }) : '')
+      : missing('offline', 'bottomLeft', t('app.noConnection')),
+    pauseButton(view.paused, onPause),
   ];
-  if (!connected) screen.push(missing('offline', 'bottomRight', t('app.noConnection')));
-  else if (view.paused) {
-    screen.push({ id: 'camera-pause', place: 'bottomRight', tone: 'none', lines: [{ text: t('display.paused'), size: 24, dy: 8 }] });
-  } else if (waiting > 1) screen.push(counter('queue', 'bottomRight', t('camera.queue', { n: waiting })));
-  return screen;
 }

@@ -1,7 +1,7 @@
-/* The jigsaw fills the screen and never scrolls. */
+/* The jigsaw is the same on every device: it scales to the screen and never scrolls. */
 body[data-surface=front] { background: var(--orange); }
 body[data-surface=back] { background: var(--board-back); }
-body:not([data-surface=page]) { overflow: hidden; overscroll-behavior: none; }
+body { overflow: hidden; overscroll-behavior: none; }
 main { position: relative; }
 #jigsaw { position: relative; display: block; width: 100%; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .board { fill: var(--orange); }
@@ -14,7 +14,9 @@ main { position: relative; }
 #jigsaw g:focus-visible .face { stroke: var(--ink); }
 #jigsaw text { text-anchor: middle; pointer-events: none; }
 #jigsaw image { pointer-events: none; clip-path: inset(0 round 12px); }
-#jigsaw :is(.tone-blue, .tone-red, .tone-none, .tone-hole) { fill: #fff; }
+#jigsaw :is(.tone-blue, .tone-red, .tone-none, .tone-hole, .tone-window) { fill: #fff; }
+/* Text over the live picture has an outline, because the picture may have any colour. */
+#jigsaw .over { paint-order: stroke; stroke: var(--ink); stroke-width: 5px; stroke-linejoin: round; }
 .tone-blue .face { fill: var(--blue); }
 .tone-yellow .face { fill: var(--yellow); }
 .tone-red .face { fill: var(--red); }
@@ -27,23 +29,4 @@ main { position: relative; }
    from the page, because a phone would stop playing it. */
 #preview { position: absolute; left: 50%; top: 50dvh; width: calc(min(100vw / 360, 100dvh / 640) * 360); aspect-ratio: 1; transform: translate(-50%, -50%); object-fit: cover; visibility: hidden; }
 body[data-camera=live] #preview { visibility: visible; }
-body[data-surface=page] #preview { position: fixed; inset: auto 1rem 1rem auto; width: 14rem; transform: none; border-radius: 1rem; }
 .disabled text { opacity: .6; }
-
-/* The display on a big screen. */
-body[data-surface=page] { background: var(--page); padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
-.page { max-width: 44rem; margin: 0 auto; }
-.page .control { font-size: 1.25rem; min-height: 4rem; }
-.notice { margin: .5rem 0; padding: .6rem 1rem; border-radius: 1rem; background: var(--yellow); color: var(--ink); text-align: center; }
-.figures { text-align: center; }
-.figures p { margin: .4rem 0; }
-.figures .label { display: block; }
-#display-total { font-size: 9rem; line-height: 1; font-variant-numeric: tabular-nums; }
-#display-count { font-size: 3.5rem; }
-#display-piece { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
-.invitation { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; align-items: center; }
-.invitation img { width: 8rem; height: 8rem; border-radius: .75rem; background: #fff; }
-.invitation p { margin: 0; overflow-wrap: anywhere; }
-.address input { width: 100%; padding: 0 1rem; border: 2px solid var(--line); background: transparent; color: inherit; font-family: inherit; }
-.address label { display: block; margin-bottom: .4rem; }
-.offline { position: fixed; inset: auto 0 0; margin: 0; padding: .6rem 1rem max(.6rem, env(safe-area-inset-bottom)); background: var(--ink); color: #fff; text-align: center; font-size: .95rem; }

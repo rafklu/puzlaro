@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#7d766c">
+<title data-i18n="guest.title">Puzlaro</title>
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/help.css">
+<script type="module" src="/sheet.js"></script>
+<script type="module" src="/address.js"></script>
+</head>
+<body>
+<svg id="backdrop" aria-hidden="true">
+  <defs>
+    <linearGradient id="fade-left" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-right" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-top" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-bottom" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path id="cut"/>
+  <path class="face" id="face"/>
+  <path class="seams" id="seams-left" stroke="url(#fade-left)"/>
+  <path class="seams" id="seams-right" stroke="url(#fade-right)"/>
+  <path class="seams" id="seams-top" stroke="url(#fade-top)"/>
+  <path class="seams" id="seams-bottom" stroke="url(#fade-bottom)"/>
+</svg>
+<main>
+<div id="text">
+  <h1 data-i18n="guest.title"></h1>
+  <p data-i18n="guest.where"></p>
+  <form class="address" id="form">
+    <label><span data-i18n="guest.address"></span><input id="address" inputmode="decimal" autocomplete="off" required></label>
+    <button class="main" data-i18n="guest.save"></button>
+    <p id="problem" role="alert"></p>
+  </form>
+  <a class="button control" href="/" data-i18n="trust.back"></a>
+</div>
+</main>
+</body>
+</html>
