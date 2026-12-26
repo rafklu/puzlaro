@@ -24,7 +24,7 @@ function corner(id, place, text, press, tone = 'yellow') {
   const parts = halves(text);
   const longest = Math.max(...parts.map(part => part.length));
   // The tabs of the neighbours leave less room for longer words.
-  const size = /^\d+$/.test(text) ? 29 : longest > 7 ? 17 : 21;
+  const size = /^\d+$/.test(text) ? 29 : longest > 10 ? 15 : longest > 7 ? 17 : 21;
   const lines = parts.map((part, i) => ({
     text: part, size, dy: parts.length === 1 ? 8 : i * 27 - 5,
   }));
@@ -225,7 +225,8 @@ function cornersOfPuzzle({ puzzle, view, nextPuzzle, connected, onBack, onPlay, 
 export function card(state) {
   const { puzzle, view, onDetails, onResult } = state;
   // What we made, after at least one game with it.
-  const result = puzzle.games.length && !isOn(puzzle, view) ? corner('result', 'topRight', t('result.open'), onResult) : undefined;
+  const taken = puzzle.games.some(game => game.result);
+  const result = puzzle.games.length && !isOn(puzzle, view) ? corner('result', 'topRight', wayToResult(taken), onResult) : undefined;
   return [
     { id: 'big', place: 'big', tone: 'picture', cover: coverOf(puzzle), label: `${nameOf(puzzle)}, ${stateOf(puzzle).text}`, press: onDetails },
     ...cornersOfPuzzle(state, corner('details', 'bottomLeft', t('puzzle.details'), onDetails), result),
@@ -327,6 +328,9 @@ export function size({ draft, failed, busy, onBack, onSize }) {
 
 // What we made, after a game
 
+/* The button says what it does: takes the photo, or shows the one that is there. */
+const wayToResult = taken => t(taken ? 'result.see' : 'result.take');
+
 /* From any device, because the one in the hand is the best for it. */
 export function shot({ camera: { working, problem }, onBack, onTake, onRetry }) {
   const middle = working ? {
@@ -338,14 +342,14 @@ export function shot({ camera: { working, problem }, onBack, onTake, onRetry }) 
 
 /* `made`: { game, count, total_ms, result }, `fresh`: the photo taken here a moment ago. */
 export function result({ made, puzzle, fresh, connected, onBack, onAgain }) {
-  const title = puzzle ? nameOf(puzzle) : t('result.open');
+  const title = puzzle ? nameOf(puzzle) : t('result.title');
   const lines = [fitted(title, 25, WIDE), ...(made ? [fitted(t('start.result', { count: pieces(made.count), time: duration(made.total_ms) }), 19, WIDE)] : [])];
   const href = fresh ?? resultOf(made);
   const middle = href ? { tone: 'picture', cover: { href, tone: 'blue', lines } }
     : { tone: 'blue', lines: lines.map((line, i) => ({ ...line, dy: i * 40 - 6 })) };
   return [
     { id: 'big', place: 'big', label: lines.map(({ text }) => text).join(', '), ...middle },
-    back(onBack), ...warnings({ connected }), corner('again', 'bottomRight', t('form.box'), onAgain),
+    back(onBack), ...warnings({ connected }), corner('again', 'bottomRight', t('result.again'), onAgain),
   ];
 }
 
@@ -412,11 +416,11 @@ const behindResult = view => (view?.result
   ? { tone: 'picture', cover: { href: resultOf(view), tone: 'blue', lines: [] } } : { tone: 'blue', cover: undefined });
 
 /* `recent`: the last game ended today, so what we made is probably still on the table. */
-function cornersBefore({ view, recent, connected, nextPuzzle, assigned, starting, onRole, onReturn, onWhich, onUnassign, onProbe, onShelf, onResult }, watching) {
+function cornersBefore({ view, recent, photographed, connected, nextPuzzle, assigned, starting, onRole, onReturn, onWhich, onUnassign, onProbe, onShelf, onResult }, watching) {
   const screen = [
     corner('role', 'topLeft', t('role.change'), onRole, 'back'),
     ...orWarning(corner('shelf', 'topRight', t('shelf.open'), onShelf), { connected }),
-    recent && view?.count ? corner('result', 'bottomLeft', t('result.open'), onResult)
+    recent && view?.count ? corner('result', 'bottomLeft', wayToResult(photographed), onResult)
       : corner('probe', 'bottomLeft', t('app.probe'), onProbe),
   ];
   const last = (id, text, press) => screen.push({ ...corner(id, 'bottomRight', text, press), disabled: !connected || starting });

@@ -19,9 +19,9 @@ Nothing here may add a step before the first click. Whoever does not care about 
 
 - The collection, the card, the details.
 - Adding: a photo of the box, then the number of pieces. Two taps for 500, 1000 and 1500 pieces.
-- "To układamy" on the card chooses the puzzle for the next game. "Co to było?" after a game says what it was. An unfinished puzzle is chosen by itself.
+- "Wybierz do gry" on the card chooses the puzzle for the next game. "Które to puzzle?" after a game says what it was. An unfinished puzzle is chosen by itself.
 - A page with a form: name, number of pieces, missing pieces, the barcode, a note, solved earlier, given away.
-- "Zdjęcie efektu": after a game, from any device, and later on the card of the puzzle.
+- "Sfotografuj puzzle": after a game, from any device, and later on the card of the puzzle.
 - "Wyzeruj wynik": counting from zero after a game started by mistake.
 
 ### C. Barcodes

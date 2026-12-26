@@ -184,7 +184,7 @@ def test_unfinished_puzzle_goes_on_by_itself(tmp_path):
     assert restarted.next_puzzle == CAT
     assert puzzles.describe(CAT)["placed"] == 1
     assert one_game(1) == CAT
-    brain.next_puzzle = None  # "Jednak nie"
+    brain.next_puzzle = None  # "Cofnij wybór"
     assert brain.next_puzzle is None
     assert one_game(2) is None
     assert brain.next_puzzle is None  # the last game was about something else

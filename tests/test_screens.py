@@ -39,6 +39,7 @@ STATES = {
     "before the start": {**BEFORE, "view": None},
     "before the start, puzzle chosen": {**BEFORE, "view": None, "nextPuzzle": PUZZLE},
     "before the start, ended game": {**BEFORE, "status": "finished"},
+    "before the start, ended game with a photo": {**BEFORE, "status": "finished", "photographed": True},
     "before the start, game of another day": {**BEFORE, "status": "finished", "recent": False},
     "before the start, ended game with a puzzle": {**BEFORE, "status": "finished", "puzzle": PUZZLE},
     "before the start, puzzle just named": {**BEFORE, "status": "finished", "puzzle": PUZZLE, "assigned": "g"},
@@ -56,6 +57,7 @@ STATES = {
     "known": {"view": None},
     "already chosen": {"view": None, "nextPuzzle": PUZZLE},
     "not started yet": {"view": None, "changes": {"state": "todo", "placed": 0, "times": 0, "games": []}},
+    "no photo of the result": {"view": None, "changes": {"games": [{**PUZZLE["games"][0], "result": None}]}},
     "asked once more": {"view": None, "sure": True},
     "results": {"view": None},
     "question about sounds": {"view": None, "asking": True},
@@ -69,7 +71,9 @@ EXPECTED = {
         WAITING | PLAYING | {"pause", "pause, no connection"},
     ),
     "shelf": {"puzzles", "no puzzles", "no connection"},
-    "card of a puzzle": {"no game", "not started yet", "already chosen", "game", "game with this puzzle", "no connection"},
+    "card of a puzzle": {
+        "no game", "not started yet", "no photo of the result", "already chosen", "game", "game with this puzzle", "no connection",
+    },  # fmt: skip
     "details of a puzzle": {
         "no game", "already chosen", "game", "game with this puzzle", "no connection", "not started yet",
         "asked once more",
@@ -103,7 +107,7 @@ PIECES = """(screens, name, given, state) => {
         connected: state.connected ?? true, mode: 'time', waiting: 0, sure: state.sure ?? false, keys: false,
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
         camera: { working: true, problem: null }, starting: false, nextPuzzle: state.nextPuzzle ?? null,
-        assigned: state.assigned ?? null, recent: state.recent ?? false,
+        assigned: state.assigned ?? null, recent: state.recent ?? false, photographed: state.photographed ?? false,
         made: ONE_PUZZLE.games[0], fresh: null,
         puzzle: { ...ONE_PUZZLE, ...state.changes }, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
         draft: { id: 'draft', blob: null, url: '/icon-192.png', name: ONE_PUZZLE.name, size: 1000 }, asking: state.asking ?? false,

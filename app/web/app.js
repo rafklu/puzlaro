@@ -173,7 +173,7 @@ const leaveShelf = () => goUp(page.base ?? 0, { role: role?.name });
 
 const added = new Set(); // photos of boxes that already became puzzles
 
-/* From the collection: either the card of the puzzle, or the answer to "Co to było?". */
+/* From the collection: either the card of the puzzle, or the answer to "Które to puzzle?". */
 async function choosePuzzle(id) {
   if (!page.choosing) openPage({ name: 'card', id });
   else if (await answerWhich(id)) leaveShelf();
@@ -186,7 +186,7 @@ async function answerWhich(id) {
   return worked;
 }
 
-/* "To układamy". When a game is on, it gets this puzzle, otherwise the next one. */
+/* "Wybierz do gry". When a game is on, it gets this puzzle, otherwise the next one. */
 async function playPuzzle(id) {
   const view = table.view();
   if (await (view?.status === 'open' ? shelf.assign(view.game, id) : shelf.choose(id))) leaveShelf();
@@ -380,6 +380,7 @@ function piecesFor(name, view) {
     onWhich: () => openPage({ name: 'shelf', choosing: view.game }),
     onUnassign: () => shelf.assign(view.game, null),
     recent: view?.ended_at && table.link.now() - view.ended_at < ROLE_LASTS,
+    photographed: Boolean(view?.result) || (fresh && fresh.game === view?.game),
     onResult: () => openResult(view),
     onPiece: pressPiece,
     onUndo: () => act('undo'),

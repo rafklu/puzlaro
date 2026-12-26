@@ -39,14 +39,16 @@ def test_any_device_takes_the_photo(run_server, open_device, tmp_path, role):
     other.click(f"#join-{role}")
     play(player)
     view(other, "ready")
+    expect(other.locator("#result")).to_have_attribute("aria-label", "Sfotografuj puzzle")
     other.click("#result")
     take(other)
     view(other, "result")
-    expect(other.locator("#big")).to_have_attribute("aria-label", re.compile("^Zdjęcie efektu, 1 element, "))
+    expect(other.locator("#big")).to_have_attribute("aria-label", re.compile("^Ułożone puzzle, 1 element, "))
     expect(other.locator("#big image")).to_have_attribute("href", re.compile("efekt-1"))
     assert photos(tmp_path) == ["efekt-1.jpg"]
     # Everybody sees it behind the result.
     expect(player.locator("#big image")).to_have_attribute("href", re.compile("efekt-1"))
+    expect(player.locator("#result")).to_have_attribute("aria-label", "Zobacz ułożone")
     player.click("#result")
     view(player, "result")
     other.click("#back")
