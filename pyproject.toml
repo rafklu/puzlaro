@@ -1,0 +1,25 @@
+[project]
+name = "puzlaro"
+version = "0.1.0"
+description = "Kronika puzzli i aplikacja do układania ich drużyną"
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=44",
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+    "websockets>=14",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "playwright>=1.49",
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
