@@ -26,6 +26,7 @@ class Puzzles:
     def __init__(self, brain: Brain, clock: Callable[[], int]):
         self.brain = brain
         self.clock = clock
+        brain.to_continue = self.unfinished
         self._details: dict[str, dict] = {}
         for folder in brain.storage.all_puzzles():
             if (details := folder.read()) is not None:
@@ -47,8 +48,28 @@ class Puzzles:
         details = self._details.get(puzzle_id)
         if details is None:
             return None
-        box = self._folder(puzzle_id).box_version
-        return {"id": puzzle_id, "name": details["name"], "size": details["size"], "box": box}
+        return {
+            "id": puzzle_id,
+            "name": details["name"],
+            "size": details["size"],
+            "box": self._folder(puzzle_id).box_version,
+            "placed": self._progress(puzzle_id)["placed"],
+        }
+
+    def unfinished(self) -> str | None:
+        """The puzzle that waits on the table: it was in the last game and is not finished."""
+        last = self.brain.current
+        if last is None or last.discarded or last.game.status == "open":
+            return None
+        details = self._details.get(last.puzzle)
+        if details is None or details["given"] or self._progress(last.puzzle)["state"] != "now":
+            return None
+        return last.puzzle
+
+    def _progress(self, puzzle_id: str) -> dict:
+        details = self._details[puzzle_id]
+        games = self.brain.sessions(self.clock()).get(puzzle_id, [])
+        return progress(details["size"], details["solved_at"], games)
 
     def shelf(self) -> list[dict]:
         sessions = self.brain.sessions(self.clock())

@@ -83,7 +83,7 @@ def test_games_make_the_progress(tmp_path):
     puzzles.save(CAT, {"size": 4, "name": "Kot"})
     puzzles.save(DOG, {"size": 100})
     brain.next_puzzle = CAT
-    assert puzzles.describe(CAT) == {"id": CAT, "name": "Kot", "size": 4, "box": None}
+    assert puzzles.describe(CAT) == {"id": CAT, "name": "Kot", "size": 4, "box": None, "placed": 0}
     brain.start("start-01", "phone-a", now)
     game = brain.current.game.id
     for number in range(4):
@@ -153,3 +153,47 @@ def test_reset_over_http(web):
     assert (shelf(web)[CAT]["state"], shelf(web)[CAT]["ean"]) == ("done", "0036000291452")
     assert web.post(f"/puzzles/{CAT}/reset").status_code == 204
     assert (shelf(web)[CAT]["state"], shelf(web)[CAT]["ean"]) == ("todo", "0036000291452")
+
+
+def test_unfinished_puzzle_goes_on_by_itself(tmp_path):
+    now = START
+    brain = Brain(Storage(tmp_path))
+    puzzles = Puzzles(brain, lambda: now)
+    puzzles.save(CAT, {"size": 4})
+    puzzles.save(DOG, {"size": 4})
+
+    def one_game(clicks, puzzle=None):
+        nonlocal now
+        now += MINUTE
+        if puzzle:
+            brain.next_puzzle = puzzle
+        brain.start(f"start-{now}", "phone-a", now)
+        game = brain.current.game.id
+        for number in range(clicks):
+            brain.act(game, "click", f"click-{now}-{number}", "phone-a", now, now)
+        assert brain.next_puzzle is None  # while a game is on
+        now += MINUTE
+        brain.act(game, "finish", f"finish-{now}", "phone-a", now, now)
+        return brain.current.puzzle
+
+    assert brain.next_puzzle is None
+    assert one_game(1, CAT) == CAT
+    restarted = Brain(Storage(tmp_path))
+    assert (brain.next_puzzle, restarted.next_puzzle) == (CAT, None)
+    Puzzles(restarted, lambda: now)
+    assert restarted.next_puzzle == CAT
+    assert puzzles.describe(CAT)["placed"] == 1
+    assert one_game(1) == CAT
+    brain.next_puzzle = None  # "Jednak nie"
+    assert brain.next_puzzle is None
+    assert one_game(2) is None
+    assert brain.next_puzzle is None  # the last game was about something else
+    assert one_game(2, CAT) == CAT
+    assert brain.next_puzzle is None  # solved
+    assert one_game(1, DOG) == DOG
+    puzzles.save(DOG, {"given": True})
+    assert brain.next_puzzle is None
+    puzzles.save(DOG, {"given": False})
+    assert brain.next_puzzle == DOG
+    puzzles.reset(DOG)
+    assert brain.next_puzzle is None

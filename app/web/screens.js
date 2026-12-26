@@ -59,9 +59,15 @@ const back = onBack => ({
 const background = puzzle => (puzzle.box
   ? { tone: 'picture', cover: { href: boxOf(puzzle), tone: 'blue', lines: [] } } : { tone: 'blue', cover: undefined });
 
+/* How much is done, otherwise how much there is to do. */
+function howMuch({ name, size, placed }) {
+  if (placed) return size ? t('puzzle.now', { n: placed, size }) : t('puzzle.nowUnknown', { count: pieces(placed) });
+  return name && size ? pieces(size) : '';
+}
+
 /* The middle of every screen before a game when the puzzle is known. The small line says what a
    tap does or what we wait for, the big one is the name. */
-function aboutPuzzle(puzzle, action, note = puzzle.name && puzzle.size ? pieces(puzzle.size) : '') {
+function aboutPuzzle(puzzle, action, note = howMuch(puzzle)) {
   const name = nameOf(puzzle);
   const whole = fitted(name, 50, WIDE, 30);
   const rows = whole.text === name ? [whole] : halves(name).map(part => fitted(part, 34, WIDE, 20));
@@ -110,7 +116,7 @@ function orWarning(piece, state) {
 function lastResult(view) {
   if (!view) return [];
   const result = t('start.result', { count: pieces(view.count), time: duration(view.total_ms) });
-  const about = view.puzzle ? titleOf(view.puzzle) : t('start.last');
+  const about = view.puzzle ? `${t('start.last')} ${titleOf(view.puzzle)}` : t('start.last');
   return [{ id: 'about', ...fitted(about, 18, WIDE), dy: 58 }, { id: 'last', text: result, size: 18, dy: 82 }];
 }
 
@@ -333,13 +339,20 @@ function game(state, { counts = false, picture = false, watching = false, note }
 }
 
 /* Every role but the display can start the game. A camera shows its picture now, so there is time
-   to aim it. */
-function middleBefore({ view, connected, nextPuzzle, starting, onPlay }, watching) {
-  if (watching) {
-    const text = t('start.waiting');
-    if (nextPuzzle) return aboutPuzzle(nextPuzzle, text);
-    return { label: text, lines: halves(text).map((part, i) => ({ id: i ? undefined : 'waiting', text: part, size: 40, dy: i * 46 - 8 })) };
-  }
+   to aim it. The number of cameras that are ready is a note, like the number of photos later. */
+function middleBefore(state, watching) {
+  const middle = watching ? middleOfWaiting(state) : middleOfStart(state);
+  if (state.cameras) middle.lines.push({ id: 'cameras', text: cameras(state.cameras), size: 18, dy: middle.lines.at(-1).dy + 26 });
+  return middle;
+}
+
+function middleOfWaiting({ nextPuzzle }) {
+  const text = t('start.waiting');
+  if (nextPuzzle) return aboutPuzzle(nextPuzzle, text);
+  return { label: text, lines: halves(text).map((part, i) => ({ id: i ? undefined : 'waiting', text: part, size: 40, dy: i * 46 - 8 })) };
+}
+
+function middleOfStart({ view, connected, nextPuzzle, starting, onPlay }) {
   const action = t('start.play');
   return {
     ...(nextPuzzle ? aboutPuzzle(nextPuzzle, action)
@@ -348,18 +361,19 @@ function middleBefore({ view, connected, nextPuzzle, starting, onPlay }, watchin
   };
 }
 
-function cornersBefore({ view, connected, nextPuzzle, starting, cameras: ready, onRole, onReturn, onChoose, onProbe }, watching) {
+function cornersBefore({ view, connected, nextPuzzle, assigned, starting, onRole, onReturn, onWhich, onUnassign, onProbe, onShelf }, watching) {
   const screen = [
     corner('role', 'topLeft', t('role.change'), onRole, 'back'),
-    ...orWarning(corner('probe', 'topRight', t('app.probe'), onProbe), { connected }),
+    ...orWarning(corner('shelf', 'topRight', t('shelf.open'), onShelf), { connected }),
+    corner('probe', 'bottomLeft', t('app.probe'), onProbe),
   ];
-  if (ready) screen.push(counter('cameras', cameras(ready)));
-  if (view?.status === 'idle' && !watching) {
-    screen.push({ ...corner('return', 'bottomRight', t('start.return'), onReturn), disabled: !connected || starting });
-  } else if (!watching && (nextPuzzle || (view?.status === 'finished' && view.count))) {
-    const text = t(nextPuzzle || view.puzzle ? 'shelf.other' : 'shelf.choose');
-    screen.push({ ...corner('choose', 'bottomRight', text, onChoose), disabled: !connected || starting });
-  }
+  const last = (id, text, press) => screen.push({ ...corner(id, 'bottomRight', text, press), disabled: !connected || starting });
+  if (watching) return screen;
+  if (view?.status === 'idle') last('return', t('start.return'), onReturn);
+  else if (view?.status !== 'finished' || !view.count) return screen;
+  // Only about the game that has just ended.
+  else if (assigned === view.game && view.puzzle) last('unassign', t('remote.undo'), onUnassign);
+  else if (!view.puzzle && !nextPuzzle) last('which', t('game.which'), onWhich);
   return screen;
 }
 

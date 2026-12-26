@@ -6,6 +6,7 @@ still recorded in that game's log.
 
 import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -76,7 +77,9 @@ class Brain:
         self.storage = storage
         self.current: Record | None = None
         self._earlier: dict[str, Record] = {}
-        self.next_puzzle: str | None = None  # chosen on the shelf for the game that will start next
+        self._chosen: str | None = None
+        self._decided = False  # somebody chose the next puzzle, or decided that there is none
+        self.to_continue: Callable[[], str | None] = lambda: None  # the shelf knows that
         records = [record for folder in storage.all() if (record := _load(folder))]
         if records:
             self.current = max(records, key=lambda record: record.game.started_at)
@@ -87,8 +90,19 @@ class Brain:
             if record is not self.current and not record.discarded
         }
 
+    @property
+    def next_puzzle(self) -> str | None:
+        """The puzzle of the game that will start next. Unless somebody has decided otherwise, it
+        is the one from the last game, when it is not finished yet."""
+        return self._chosen if self._decided else self.to_continue()
+
+    @next_puzzle.setter
+    def next_puzzle(self, puzzle: str | None) -> None:
+        self._chosen, self._decided = puzzle, True
+
     def start(self, id: str, device: str, now: int, utc_offset_minutes: int = 0) -> bool:
         """Start a game. Returns False if one is already open: the device joins it."""
+        next_puzzle = self.next_puzzle  # before this game becomes the last one
         if self.current:
             game = self.current.game
             if game.seen(id) or game.status == "open":
@@ -98,8 +112,8 @@ class Brain:
             self._earlier[game.id] = self.current
         folder = self.storage.create(now, utc_offset_minutes)
         self.current = Record(Game(folder.id), folder)
-        chosen = {"puzzle": self.next_puzzle} if self.next_puzzle else {}
-        self.next_puzzle = None
+        chosen = {"puzzle": next_puzzle} if next_puzzle else {}
+        self._chosen, self._decided = None, False
         self.current.add(Event("start", id, device, now, now), **chosen)
         return True
 

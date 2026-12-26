@@ -32,10 +32,11 @@ let codeScreen = ''; // the screen for which it was loaded last
 let shown = '';
 let meaning = ''; // what the buttons do now, see taps.js
 // A page of the shelf over the other screens, or null: { name, id, choosing }. `name` is 'shelf',
-// 'card', 'details', 'photo' or 'size'. `choosing` is the game that gets the chosen puzzle, or
-// 'next' for the one that will start. `up` and `base` are places in the history: of the screen
+// 'card', 'details', 'photo' or 'size'. `choosing` is the ended game that gets the chosen puzzle.
+// `up` and `base` are places in the history: of the screen
 // above, and of the one from which the shelf was opened.
 let page = null;
+let assigned = null; // the game that got its puzzle here a moment ago, so it can be taken back
 let scrolled = 0; // how far the collection was scrolled
 let mode = 'time'; // what the display on a phone shows: 'time', 'stats' or 'code'
 
@@ -160,19 +161,23 @@ const leaveShelf = () => goUp(page.base ?? 0, { role: role?.name });
 
 const added = new Set(); // photos of boxes that already became puzzles
 
-/* From the collection: either the card of the puzzle, or the answer to "which one is it". */
+/* From the collection: either the card of the puzzle, or the answer to "Co to było?". */
 async function choosePuzzle(id) {
-  const { choosing } = page;
-  if (!choosing) openPage({ name: 'card', id });
-  else if (await assignTo(choosing, id)) leaveShelf();
+  if (!page.choosing) openPage({ name: 'card', id });
+  else if (await answerWhich(id)) leaveShelf();
 }
 
-const assignTo = (game, id) => (game === 'next' ? shelf.choose(id) : shelf.assign(game, id));
+async function answerWhich(id) {
+  const { choosing } = page;
+  const worked = await shelf.assign(choosing, id);
+  if (worked) assigned = choosing;
+  return worked;
+}
 
-/* "To układamy". When a game is on, it gets this puzzle. */
+/* "To układamy". When a game is on, it gets this puzzle, otherwise the next one. */
 async function playPuzzle(id) {
   const view = table.view();
-  if (await assignTo(view?.status === 'open' ? view.game : 'next', id)) leaveShelf();
+  if (await (view?.status === 'open' ? shelf.assign(view.game, id) : shelf.choose(id))) leaveShelf();
 }
 
 async function photographBox() {
@@ -191,7 +196,7 @@ async function addPuzzle(count) {
   const { choosing } = page;
   const { id } = shelf.draft;
   if (!await shelf.add(count)) return;
-  if (choosing && !await assignTo(choosing, id)) return;
+  if (choosing && !await answerWhich(id)) return;
   shelf.forget();
   added.add(page.adding);
   if (choosing) { leaveShelf(); return; }
@@ -270,13 +275,14 @@ function piecesOfShelf(name, view) {
 function piecesFor(name, view) {
   if (page && name === page.name) return piecesOfShelf(name, view);
   const common = {
-    view, invitation, mode, starting, cameras: table.cameras, nextPuzzle: table.nextPuzzle, before: name === 'ready', camera, keys: computer.matches && !load('space', false),
+    view, invitation, mode, starting, assigned, cameras: table.cameras, nextPuzzle: table.nextPuzzle, before: name === 'ready', camera, keys: computer.matches && !load('space', false),
     counts: Boolean(role?.counts), sure: Boolean(sure), connected: table.connected, waiting: outbox.size,
     onPlay: startGame,
     onReturn: () => act('resume'),
     onProbe: () => { location.href = '/probe.html'; },
     onShelf: () => openPage({ name: 'shelf' }),
-    onChoose: () => openPage({ name: 'shelf', choosing: table.nextPuzzle ? 'next' : view.game }),
+    onWhich: () => openPage({ name: 'shelf', choosing: view.game }),
+    onUnassign: () => shelf.assign(view.game, null),
     onPiece: pressPiece,
     onUndo: () => act('undo'),
     onPause: togglePause,

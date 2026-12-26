@@ -37,6 +37,7 @@ STATES = {
     "before the start, puzzle chosen": {**BEFORE, "view": None, "nextPuzzle": PUZZLE},
     "before the start, ended game": {**BEFORE, "status": "finished"},
     "before the start, ended game with a puzzle": {**BEFORE, "status": "finished", "puzzle": PUZZLE},
+    "before the start, puzzle just named": {**BEFORE, "status": "finished", "puzzle": PUZZLE, "assigned": "g"},
     "before the start, waiting game": {**BEFORE, "status": "idle"},
     "before the start, no connection": {**BEFORE, "view": None, "connected": False},
     "game": {},
@@ -80,6 +81,7 @@ CONTENTS = {
     "last": "last result",
     "waiting": "waiting for the start",
     "next": "chosen puzzle",
+    "cameras": "ready cameras",
 }
 
 # The pieces of one screen: (screens, name, given, state) => pieces.
@@ -95,6 +97,7 @@ PIECES = """(screens, name, given, state) => {
         connected: state.connected ?? true, mode: 'time', waiting: 0, sure: state.sure ?? false, keys: false,
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
         camera: { working: true, problem: null }, starting: false, nextPuzzle: state.nextPuzzle ?? null,
+        assigned: state.assigned ?? null,
         puzzle: { ...ONE_PUZZLE, ...state.changes }, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
         draft: { id: 'draft', blob: null, url: '/icon-192.png' }, asking: state.asking ?? false,
         results: {
@@ -103,7 +106,7 @@ PIECES = """(screens, name, given, state) => {
             sound: { status: 'waiting', detail: '' },
         }, ...given,
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
-            'Retry', 'Address', 'Mode', 'Shelf', 'Choose', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Reset', 'Unchoose', 'Take',
+            'Retry', 'Address', 'Mode', 'Shelf', 'Which', 'Unassign', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Reset', 'Unchoose', 'Take',
             'Skip', 'Size', 'Trust', 'Camera', 'Sound', 'Heard'].map(action => [`on${action}`, nothing])),
     });
 }""".replace("ONE_PUZZLE", json.dumps(PUZZLE))
@@ -133,8 +136,6 @@ def corner(piece):
         return "empty"
     if piece["id"] == "status":
         return "piece count"
-    if piece["id"] == "cameras":
-        return "ready cameras"
     kind = "" if piece["button"] else "hole " if piece["tone"] == "hole" else "text "
     return f'{kind}"{piece["label"]}"'
 

@@ -375,7 +375,7 @@ def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, widt
     check(a, "join-remote", "join-camera", "join-display", "shelf")
     b.click("#join-camera")
     expect(b.locator("#cameras")).to_be_visible()  # a busy computer opens the camera slowly
-    check(b, "big", "role", "cameras", "probe")
+    check(b, "big", "role", "shelf", "probe")
     b.click("#role")
     start(a)
     a.click("#big")
@@ -686,7 +686,7 @@ def test_roles_first_and_then_everyone_starts_together(run_server, open_device, 
     # The camera can be aimed before the start, and the others see that it is ready.
     expect(camera.locator("body")).to_have_attribute("data-camera", "live")
     for page in (remote, camera, screen):
-        expect(page.locator("#cameras")).to_have_attribute("aria-label", "1 kamera")
+        expect(page.locator("#cameras")).to_have_text("1 kamera")
     screen.click("#big")  # only for watching, so it does not start the game
     remote.wait_for_timeout(500)
     assert not (tmp_path / "games").exists()

@@ -123,7 +123,8 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses the same three roles, "Układam", "Jestem kamerą" or "Tylko patrzę", and enters at once.
 - **The shelf is optional.** "Półka" is on the first screen, and whoever does not care about it plays as before. The collection is a jigsaw that scrolls: every puzzle lies on four joined pieces, first those in progress, then not solved, solved and given away.
 - A puzzle is added with a photo of the box and the number of pieces: 500, 1000 and 1500 with one tap, others on a form, after a tap on the photo. The name and the rest can be typed later. The phone makes the photo smaller before it sends it.
-- "Zaczynamy" always starts a game. "To układamy" on the card only says which puzzle it is: the one that is on, otherwise the next one, and every device shows its name and photo. On the card of the chosen puzzle the same place has "Jednak nie", and the next game is again without a puzzle. After a game "Wybierz puzzle" says what it was, and "Inne puzzle" corrects it.
+- "Zaczynamy" always starts a game. "To układamy" on the card only says which puzzle it is: the one that is on, otherwise the next one, and every device shows its name and photo. On the card of the chosen puzzle the same place has "Jednak nie", and the next game is again without a puzzle. After a game without a puzzle "Co to było?" says what it was, and "Cofnij" takes the answer back.
+- **A puzzle that is not finished waits on the table**, so it is chosen for the next game by itself, also after a restart. Its photo and name are on the screen before the start. "Jednak nie" on its card or another puzzle changes that.
 - A puzzle can take many games. Its pieces add up, and it becomes solved when an ended game brings them to 95% of the number on the box, because some clicks are always missed. "Ułożone wcześniej" on the form says the same by hand. The next game then counts from the beginning.
 - "Wyzeruj wynik" in the details counts from zero, for example after a game started by mistake. When the puzzle is in progress, only this attempt is forgotten and earlier results stay. Otherwise the whole history is. The middle says what will be gone before the second tap. The forgotten games get an entry `discard` in their logs and count nowhere, but the logs and the photos stay. A game that is on has to end first.
 - The barcode of the box can be typed on the form. A wrong digit shows at once, because the last one is calculated from the others.
@@ -169,18 +170,20 @@ What is on each screen in each state. A test reads this table and compares it wi
 | choice of roles | game | empty | "Półka" | "Układam" | "Jestem kamerą" | "Tylko patrzę" |
 | choice of roles | camera missing | empty | hole "Brak kamery" | "Układam" | "Jestem kamerą" | "Tylko patrzę" |
 | choice of roles | no connection | empty | hole "Bez połączenia" | "Układam" | "Jestem kamerą" | "Tylko patrzę" |
-| counts pieces, only photos | before the start | "Zmień rolę" | "Próba łączności" | "Zaczynamy" | ready cameras | empty |
-| counts pieces, only photos | before the start, puzzle chosen | "Zmień rolę" | "Próba łączności" | "Zaczynamy", chosen puzzle | ready cameras | "Inne puzzle" |
-| counts pieces, only photos | before the start, ended game | "Zmień rolę" | "Próba łączności" | "Zaczynamy", last result | ready cameras | "Wybierz puzzle" |
-| counts pieces, only photos | before the start, ended game with a puzzle | "Zmień rolę" | "Próba łączności" | "Zaczynamy", last result | ready cameras | "Inne puzzle" |
-| counts pieces, only photos | before the start, waiting game | "Zmień rolę" | "Próba łączności" | "Zaczynamy", last result | ready cameras | "Gramy dalej" |
-| counts pieces, only photos | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | "Zaczynamy" | ready cameras | empty |
-| display | before the start | "Zmień rolę" | "Próba łączności" | waiting for the start | ready cameras | empty |
-| display | before the start, puzzle chosen | "Zmień rolę" | "Próba łączności" | waiting for the start, chosen puzzle | ready cameras | empty |
-| display | before the start, ended game | "Zmień rolę" | "Próba łączności" | waiting for the start | ready cameras | empty |
-| display | before the start, ended game with a puzzle | "Zmień rolę" | "Próba łączności" | waiting for the start | ready cameras | empty |
-| display | before the start, waiting game | "Zmień rolę" | "Próba łączności" | waiting for the start | ready cameras | empty |
-| display | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | waiting for the start | ready cameras | empty |
+| counts pieces, only photos | before the start | "Zmień rolę" | "Półka" | "Zaczynamy", ready cameras | "Próba łączności" | empty |
+| counts pieces, only photos | before the start, puzzle chosen | "Zmień rolę" | "Półka" | "Zaczynamy", chosen puzzle, ready cameras | "Próba łączności" | empty |
+| counts pieces, only photos | before the start, ended game | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | "Co to było?" |
+| counts pieces, only photos | before the start, ended game with a puzzle | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | empty |
+| counts pieces, only photos | before the start, puzzle just named | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | "Cofnij" |
+| counts pieces, only photos | before the start, waiting game | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | "Gramy dalej" |
+| counts pieces, only photos | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | "Zaczynamy", ready cameras | "Próba łączności" | empty |
+| display | before the start | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
+| display | before the start, puzzle chosen | "Zmień rolę" | "Półka" | waiting for the start, chosen puzzle, ready cameras | "Próba łączności" | empty |
+| display | before the start, ended game | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
+| display | before the start, ended game with a puzzle | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
+| display | before the start, puzzle just named | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
+| display | before the start, waiting game | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
+| display | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | waiting for the start, ready cameras | "Próba łączności" | empty |
 | counts pieces | game | "Pauza" | empty | timer, piece count | empty | "Cofnij" |
 | counts pieces | camera missing | "Pauza" | hole "Brak kamery" | timer, piece count | empty | "Cofnij" |
 | counts pieces | no connection | "Pauza" | hole "Bez połączenia" | timer, piece count | empty | "Cofnij" |
@@ -216,7 +219,7 @@ What is on each screen in each state. A test reads this table and compares it wi
 | connectivity probe | results | "Wróć" | "Certyfikat" | results | "Sprawdź kamerę" | "Zagraj dwa dźwięki" |
 | connectivity probe | question about sounds | "Wróć" | "Dwa" | question | "Jeden" | "Żadnego" |
 
-"Ready cameras" is their number, and the place is empty when there are none. A waiting game is one that closed by itself after 30 minutes. An ended game without any pieces counts as no game for "Wybierz puzzle". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Zaczynamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address.
+"Ready cameras" is a note with their number, when there are any. A waiting game is one that closed by itself after 30 minutes. An ended game without any pieces counts as no game for "Co to było?". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Zaczynamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address.
 
 ### Look
 
@@ -228,9 +231,9 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
   | Place | Task | Examples |
   |---|---|---|
   | top left | one step out | "Wróć", "Zmień rolę", "Pauza" |
-  | top right | rare things and warnings | "Dodaj", "Półka", "Zakończ grę", "Brak kamery" |
+  | top right | things beside the game and warnings | "Półka", "Dodaj", "Zakończ grę", "Brak kamery" |
   | middle | the reason to be on this screen | "Układam", "Zaczynamy", the timer, a photo |
-  | bottom left | see more | "Szczegóły", "Pokaż statystyki", counters |
+  | bottom left | see more | "Szczegóły", "Pokaż statystyki", "Próba łączności", the piece count |
   | bottom right | the game, under the thumb | "Cofnij", "Wznów", "Gramy dalej", "To układamy" |
 
   When a screen asks a question, the answers take the free places, but never the top left one. On the first screen that place is empty, because there is nothing to go back to.

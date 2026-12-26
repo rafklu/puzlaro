@@ -108,9 +108,9 @@ def test_puzzle_without_a_photo_and_with_another_number(run_server, open_device)
         expect(page.locator("#big > text", has_text=text).first).to_be_visible()
 
 
-def test_puzzle_chosen_after_the_game(run_server, open_device, tmp_path):
+def test_puzzle_named_after_the_game(run_server, open_device, tmp_path):
     put(tmp_path, "cat", "Kot na oknie", 3)
-    put(tmp_path, "dog", "Pies", 3)
+    put(tmp_path, "dog", "Pies", 30)
     page = open_device(run_server())
     start(page)
     for number in range(3):
@@ -119,18 +119,35 @@ def test_puzzle_chosen_after_the_game(run_server, open_device, tmp_path):
     page.click("#pause")
     finish(page)
     view(page, "ready")
-    for button, puzzle, name in (("Wybierz puzzle", "dog", "Pies"), ("Inne puzzle", "cat", "Kot na oknie")):
-        expect(page.locator("#choose")).to_have_attribute("aria-label", button)
-        page.click("#choose")
-        view(page, "shelf")
-        page.click(f"#puzzle-puzzle-{puzzle}")
-        view(page, "ready")
-        expect(page.locator("#about")).to_have_text(name)
-    assert [e["puzzle"] for e in last_events(tmp_path) if e["type"] == "puzzle"] == ["puzzle-dog", "puzzle-cat"]
-    page.click("#role")
-    open_shelf(page)
+    page.click("#which")
+    view(page, "shelf")
+    page.click("#puzzle-puzzle-dog")  # by mistake
+    view(page, "ready")
+    expect(page.locator("#next")).to_have_text("Pies")  # not finished, so it goes on
+    page.click("#unassign")
+    expect(page.locator("#next")).to_be_hidden()
+    page.click("#which")
+    page.click("#puzzle-puzzle-cat")
+    view(page, "ready")
+    expect(page.locator("#about")).to_have_text("Ostatnia gra: Kot na oknie")
+    assert [e["puzzle"] for e in last_events(tmp_path) if e["type"] == "puzzle"] == ["puzzle-dog", None, "puzzle-cat"]
+    page.reload()
+    view(page, "ready")
+    expect(page.locator("#unassign")).to_be_hidden()  # it was a moment ago
+    page.click("#shelf")  # the same as on the first screen
+    view(page, "shelf")
     expect(page.locator("#puzzle-puzzle-cat")).to_have_attribute("aria-label", "Kot na oknie, 3 elementy, ułożone")
-    expect(page.locator("#puzzle-puzzle-dog")).to_have_attribute("aria-label", "Pies, 3 elementy")
+    expect(page.locator("#puzzle-puzzle-dog")).to_have_attribute("aria-label", "Pies, 30 elementów")
+
+
+def test_unfinished_puzzle_is_chosen_by_itself(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot", 500, placed=12)
+    page = open_device(run_server())
+    view(page, "join")
+    expect(page.locator("#next")).to_have_text("Kot")
+    expect(page.locator("#join-remote")).to_contain_text("12 z 500, w trakcie")
+    start(page)
+    assert last_events(tmp_path)[0]["puzzle"] == "puzzle-cat"
 
 
 def test_game_that_starts_takes_everyone_from_the_shelf(run_server, open_device, tmp_path):
@@ -143,7 +160,7 @@ def test_game_that_starts_takes_everyone_from_the_shelf(run_server, open_device,
     a.click("#pause")
     finish(a)
     view(b, "ready")
-    b.click("#choose")
+    b.click("#shelf")
     view(b, "shelf")
     a.click("#big")
     view(a, "remote")
