@@ -1,0 +1,169 @@
+"""Whole server over real sockets: one port, redirect, certificate, both channels."""
+
+import json
+import re
+import socket
+import ssl
+
+import httpx
+import pytest
+from websockets.sync.client import connect
+
+from app.certs import CertStore
+from app.gate import split_host
+from app.texts import WEB
+
+HOST = "192.168.1.20"
+CLIENT = "abcdef123456"
+
+
+def get(port, path="/", host=HOST, **kwargs):
+    return httpx.get(f"http://127.0.0.1:{port}{path}", headers={"Host": f"{host}:{port}"}, **kwargs)
+
+
+def trusted(tmp_path) -> ssl.SSLContext:
+    return ssl.create_default_context(cadata=CertStore(tmp_path / "certs").ca_der())
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        ("192.168.1.20:8080", ("192.168.1.20", ":8080")),
+        ("Puzlaro.Local", ("puzlaro.local", "")),
+        ("[fd00::1]:8080", ("fd00::1", ":8080")),
+    ],
+)
+def test_split_host(header, expected):
+    assert split_host(header) == expected
+
+
+@pytest.mark.parametrize("header", ["", "a b", "x/y", "1.2.3", "[zz]", "a..b", "x\r\ny", "a:b"])
+def test_split_host_refuses_garbage(header):
+    with pytest.raises(ValueError):
+        split_host(header)
+
+
+def test_first_visit_redirects_to_same_address_and_port(run_server):
+    port = run_server()
+    response = get(port, "/?a=1")
+    assert response.status_code == 307
+    assert response.headers["location"] == f"https://{HOST}:{port}/?a=1"
+
+
+def test_tls_before_first_visit_is_closed(run_server):
+    port = run_server()
+    with socket.create_connection(("127.0.0.1", port), 5) as raw, pytest.raises(OSError):
+        ssl.create_default_context().wrap_socket(raw, server_hostname="localhost")
+
+
+def test_https_on_the_same_port_with_valid_certificate(run_server, tmp_path):
+    port = run_server()
+    get(port)
+    context = trusted(tmp_path)
+    with (
+        socket.create_connection(("127.0.0.1", port), 5) as raw,
+        context.wrap_socket(raw, server_hostname=HOST) as tls,
+    ):
+        tls.sendall(f"GET / HTTP/1.1\r\nHost: {HOST}:{port}\r\nConnection: close\r\n\r\n".encode())
+        answer = b""
+        while chunk := tls.recv(4096):
+            answer += chunk
+    assert answer.startswith(b"HTTP/1.1 200")
+    assert b"/probe.js" in answer
+
+
+def test_certificate_page_works_without_https(run_server, tmp_path):
+    port = run_server()
+    assert get(port, "/trust.html").status_code == 200
+    response = get(port, "/puzlaro-ca.crt")
+    assert response.headers["content-type"] == "application/x-x509-ca-cert"
+    assert response.content == CertStore(tmp_path / "certs").ca_der()
+
+
+def test_private_keys_are_not_served(run_server):
+    port = run_server()
+    get(port)
+    for path in ("/certs/ca.pem", "/../data/certs/ca.pem", "/%2e%2e/%2e%2e/data/certs/ca.pem"):
+        response = get(port, path, host="localhost")
+        assert response.status_code == 404
+        assert b"PRIVATE" not in response.content
+
+
+def test_foreign_host_gets_a_page_with_working_address(run_server):
+    port = run_server()
+    get(port)
+    response = get(port, host="evil.example.com")
+    assert response.status_code == 400
+    assert f"https://{HOST}:{port}" in response.text
+
+
+def test_localhost_works_over_http(run_server):
+    port = run_server()
+    response = get(port, host="localhost")
+    assert response.status_code == 200
+
+
+def test_forwarded_header_does_not_bypass_https(run_server):
+    port = run_server()
+    response = httpx.get(
+        f"http://127.0.0.1:{port}/",
+        headers={"Host": f"{HOST}:{port}", "X-Forwarded-Proto": "https"},
+    )
+    assert response.status_code == 307
+
+
+def test_restart_keeps_the_authority(run_server, tmp_path):
+    first = get(run_server(), "/puzlaro-ca.crt").content
+    second = get(run_server(), "/puzlaro-ca.crt").content
+    assert first == second
+
+
+def test_websocket_over_tls(run_server, tmp_path):
+    port = run_server()
+    get(port)
+    raw = socket.create_connection(("127.0.0.1", port), 5)
+    with connect(
+        f"wss://{HOST}:{port}/ws", sock=raw, ssl=trusted(tmp_path), server_hostname=HOST
+    ) as ws:
+        ws.send("raz")
+        assert ws.recv(timeout=5) == "raz"
+
+
+def test_sse_and_post(run_server):
+    port = run_server()
+    local = {"Host": f"localhost:{port}"}
+    base = f"http://127.0.0.1:{port}"
+    with httpx.stream("GET", f"{base}/sse/{CLIENT}", headers=local, timeout=5) as stream:
+        assert stream.headers["content-type"].startswith("text/event-stream")
+        lines = stream.iter_lines()
+        assert next(lines) == ": ok"
+        assert httpx.post(f"{base}/send/{CLIENT}", headers=local, json={"id": 7}).status_code == 204
+        data = next(line for line in lines if line.startswith("data: "))
+    assert json.loads(data.removeprefix("data: ")) == {"id": 7}
+
+
+def test_post_without_stream_is_reported(run_server):
+    port = run_server()
+    response = httpx.post(
+        f"http://127.0.0.1:{port}/send/{CLIENT}", headers={"Host": "localhost"}, json={}
+    )
+    assert response.status_code == 404
+
+
+def test_large_report_is_refused(run_server):
+    port = run_server()
+    response = httpx.post(
+        f"http://127.0.0.1:{port}/report", headers={"Host": "localhost"}, json={"x": "a" * 20000}
+    )
+    assert response.status_code == 413
+
+
+def test_pages_use_only_existing_texts():
+    texts = json.loads((WEB / "i18n" / "pl.json").read_text(encoding="utf-8"))
+    used = set()
+    for file in WEB.glob("*.html"):
+        used |= set(re.findall(r'data-i18n="([^"]+)"', file.read_text(encoding="utf-8")))
+    for file in WEB.glob("*.js"):
+        used |= set(re.findall(r"'((?:probe|detail|trust)\.\w+)'", file.read_text(encoding="utf-8")))
+    assert used
+    assert used <= texts.keys()

@@ -4,15 +4,20 @@ version = "0.1.0"
 description = "Kronika puzzli i aplikacja do układania ich drużyną"
 requires-python = ">=3.12"
 dependencies = [
+    # urząd i certyfikat tworzone w kontenerze
     "cryptography>=44",
     "fastapi>=0.115",
+    # serwer dla FastAPI
     "uvicorn>=0.34",
+    # uvicorn sam nie obsługuje WebSocketów
     "websockets>=14",
 ]
 
 [dependency-groups]
 dev = [
+    # zapytania w testach serwera
     "httpx>=0.28",
+    # testy w przeglądarce ze sztuczną kamerą
     "playwright>=1.49",
     "pytest>=8",
 ]

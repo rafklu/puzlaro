@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Puzlaro">
+<title data-i18n="probe.title">Puzlaro</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/probe.js"></script>
+</head>
+<body>
+<main>
+  <h1 data-i18n="probe.title"></h1>
+  <p id="localhost" data-i18n="probe.localhost" hidden></p>
+  <ul class="results" id="results" aria-live="polite"></ul>
+  <button id="camera" data-i18n="probe.camera"></button>
+  <video id="preview" playsinline muted hidden></video>
+  <button id="sound" data-i18n="probe.sound"></button>
+  <fieldset id="heard" hidden>
+    <legend data-i18n="probe.soundQuestion"></legend>
+    <button data-heard="2" data-i18n="probe.sound2"></button>
+    <button data-heard="1" data-i18n="probe.sound1"></button>
+    <button data-heard="0" data-i18n="probe.sound0"></button>
+  </fieldset>
+  <button id="again" data-i18n="probe.again"></button>
+  <a class="button" href="/trust.html" data-i18n="probe.trust"></a>
+  <p class="small"><span data-i18n="probe.mode"></span> <span id="mode"></span></p>
+  <p class="small" id="agent"></p>
+</main>
+</body>
+</html>

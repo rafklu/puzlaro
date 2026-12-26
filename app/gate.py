@@ -1,0 +1,128 @@
+"""Decides what to do with a request based on the address it was opened with.
+
+The container does not know its own address, so it learns it from the Host
+header: prepares a certificate for it and redirects from HTTP to HTTPS.
+"""
+
+import html
+import ipaddress
+import logging
+import re
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from starlette.responses import HTMLResponse, RedirectResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app.certs import CertStore, HostNotAllowed
+from app.texts import text
+
+log = logging.getLogger("puzlaro")
+
+_HOST = re.compile(r"^(?:\[(?P<v6>[0-9a-fA-F:.]+)\]|(?P<name>[A-Za-z0-9.-]{1,253}))(?::(?P<port>\d{1,5}))?$")
+
+# Available over plain HTTP, so the certificate can be installed before the warning.
+OPEN_PATHS = {
+    "/trust.html",
+    "/trust.js",
+    "/i18n.js",
+    "/i18n/pl.json",
+    "/style.css",
+    "/puzlaro-ca.crt",
+}
+
+
+def split_host(header: str) -> tuple[str, str]:
+    """`Host` header -> (address, ":port" or ""). Raises ValueError when malformed."""
+    match = _HOST.match(header.strip())
+    if not match:
+        raise ValueError(header)
+    port = f":{match['port']}" if match["port"] else ""
+    if match["v6"]:
+        return str(ipaddress.IPv6Address(match["v6"])), port
+    name = match["name"].lower().rstrip(".")
+    if not name or any(not label or len(label) > 63 for label in name.split(".")):
+        raise ValueError(header)
+    if re.fullmatch(r"[\d.]+", name):
+        name = str(ipaddress.IPv4Address(name))
+    return name, port
+
+
+def is_loopback(host: str) -> bool:
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _link(host: str, port: str) -> str:
+    return f"https://[{host}]{port}" if ":" in host else f"https://{host}{port}"
+
+
+class Gate:
+    def __init__(
+        self,
+        app: ASGIApp,
+        certs: CertStore,
+        secure_port: Callable[[], int],
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ):
+        self.app = app
+        self.certs = certs
+        self.secure_port = secure_port
+        self.now = now
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+
+        secure = scope["server"][1] == self.secure_port()
+        is_http = scope["type"] == "http"
+        scope["scheme"] = ("https" if secure else "http") if is_http else ("wss" if secure else "ws")
+
+        header = dict(scope["headers"]).get(b"host", b"").decode("latin-1")
+        try:
+            host, port = split_host(header)
+        except ValueError:
+            await self._refuse(scope, receive, send, header, "")
+            return
+
+        if not is_loopback(host):
+            try:
+                if self.certs.ensure(host, self.now()):
+                    log.info(text("log.certificate", hosts=", ".join(self.certs.hosts)))
+            except HostNotAllowed:
+                await self._refuse(scope, receive, send, host, port)
+                return
+            if not secure and scope["path"] not in OPEN_PATHS:
+                if not is_http:
+                    await send({"type": "websocket.close", "code": 1008})
+                    return
+                target = _link(host, port) + scope["raw_path"].decode("latin-1")
+                if scope["query_string"]:
+                    target += "?" + scope["query_string"].decode("latin-1")
+                response = RedirectResponse(target, 307, {"Cache-Control": "no-store"})
+                await response(scope, receive, send)
+                return
+
+        await self.app(scope, receive, send)
+
+    async def _refuse(self, scope: Scope, receive: Receive, send: Send, host: str, port: str) -> None:
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        links = "".join(
+            f'<li><a href="{html.escape(_link(h, port))}">{html.escape(_link(h, port))}</a></li>'
+            for h in self.certs.hosts
+        )
+        page = (
+            '<!DOCTYPE html><html lang="pl"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f"<title>{html.escape(text('refused.title'))}</title>"
+            f"<h1>{html.escape(text('refused.title'))}</h1>"
+            f"<p>{html.escape(text('refused.body', host=host))}</p><ul>{links}</ul></html>"
+        )
+        await HTMLResponse(page, 400)(scope, receive, send)
