@@ -51,6 +51,10 @@ class Game:
     def count(self) -> int:
         return len(self._clicks)
 
+    def count_of(self, device: str) -> int:
+        """How many clicks this device can still undo."""
+        return sum(click.device == device for click in self._clicks)
+
     def seen(self, event_id: str) -> bool:
         return event_id in self._seen
 

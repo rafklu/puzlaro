@@ -56,6 +56,10 @@ class Brain:
         self.current.add(Event("start", id, device, now, now))
         return True
 
+    def knows(self, id: str) -> bool:
+        records = [self.current, *self._earlier.values()] if self.current else []
+        return any(record.game.seen(id) for record in records)
+
     def act(self, game_id: str, type: str, id: str, device: str, at: int, now: int) -> Outcome:
         """Carry out a player's action. `at` is the device's time, already corrected."""
         record = self._find(game_id)

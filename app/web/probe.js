@@ -34,7 +34,7 @@ function set(name, status, detail = '') {
   render();
   clearTimeout(reportTimer);
   reportTimer = setTimeout(() => {
-    fetch('/report', {
+    fetch('/probe/report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ standalone, results, agent: navigator.userAgent }),
@@ -64,7 +64,7 @@ function withTimeout(start) {
 const probeWebSocket = () => withTimeout((done, fail) => {
   const started = performance.now();
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-  const socket = new WebSocket(`${scheme}://${location.host}/ws`);
+  const socket = new WebSocket(`${scheme}://${location.host}/probe/ws`);
   socket.onopen = () => socket.send(clientId);
   socket.onmessage = event => {
     if (event.data === clientId) done(`${Math.round(performance.now() - started)} ms`);
@@ -75,10 +75,10 @@ const probeWebSocket = () => withTimeout((done, fail) => {
 
 const probeSse = () => withTimeout((done, fail) => {
   const started = performance.now();
-  const source = new EventSource(`/sse/${clientId}`);
+  const source = new EventSource(`/probe/sse/${clientId}`);
   source.onopen = async () => {
     try {
-      const response = await fetch(`/send/${clientId}`, {
+      const response = await fetch(`/probe/send/${clientId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: clientId }),

@@ -94,6 +94,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 ### Communication
 
 - WebSocket in both directions: clicks, state, commands, heartbeat.
+- The brain refuses messages sent by other websites open in the same browser.
 - Photos go separately, over HTTP POST, so that a large file does not block commands. Audio in voice mode also uses a separate connection.
 - Every click and every photo has its own identifier assigned on the device. Sending it again never creates a duplicate.
 
@@ -104,7 +105,8 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 | brain → device | `ack` | the action with the given identifier has been carried out; only then does the sound play |
 | brain → everyone | `state` | game identifier, piece count, timer, pause, camera status |
 | brain → cameras | `take_photo` | photo number and reason: `click` or `idle` |
-| device → brain | `hello`, `heartbeat` | role, permanent device identifier, heartbeat |
+| device → brain | `hello`, `heartbeat` | role, permanent device identifier, identifiers of unconfirmed actions, heartbeat |
+| device → brain | `start`, `finish` | starting and ending a game |
 
 ### Behaviour
 
@@ -118,8 +120,11 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - "Cofnij" removes the last click from this device, not someone else's. The photo stays.
 - "Pauza" works for everyone. Clicking the big piece during a pause only resumes the game and does not count a piece.
 - The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
-- "Zakończ grę" is on the display, and on the remote only during a pause.
-- After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". The puzzle stays on the shelf as "in progress" and can be continued another day.
+- "Zakończ grę" is on the display, and on the remote only during a pause. It asks once more, because an ended game cannot be resumed.
+- The display also has "Cofnij" and "Pauza", so that a laptop alone is enough to play. The space bar counts a piece wherever the focus is.
+- The system "back" gesture leads from a role to the choice of roles, so the remote needs no extra button.
+- A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.
+- After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
 - A game in which nobody has clicked yet does not close by itself. A button on the display or camera closes it.
 - When a camera stops responding, one of the neighbouring pieces disappears from the remote screen, and "Brak kamery" appears in its place. The display shows a message. There is no sound.
 - After a lost connection the device returns by itself, remembers its role and sends pending clicks and photos.
@@ -134,7 +139,7 @@ Model: `docs/remote-model.html`. It works when opened in a browser.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
 - During a pause the big piece slides slightly out of the jigsaw.
 - Flat colours, no gradients or shadows: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
-- Fonts: Fredoka for titles and numbers, Rubik for text. Both are in the image, with no download from the internet.
+- Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.
 - The shelf and settings are calm, and the box photo is the main element.
 - The difficulty map uses shades of one colour, from light (easy) to dark (hard).
 - Light and dark theme. Animations are off when the system asks for reduced motion.

@@ -62,6 +62,12 @@ def _permitted_names(first_host: str) -> list[x509.GeneralName]:
     return names
 
 
+def is_local(host: str) -> bool:
+    """Whether the address belongs to a home network, judging by itself alone."""
+    names = [x509.IPAddress(n) for n in LOCAL_NETWORKS] + [x509.DNSName(s) for s in LOCAL_SUFFIXES]
+    return _permits(names, host)
+
+
 def _permits(names: list[x509.GeneralName], host: str) -> bool:
     wanted = _general_name(host)
     for name in names:

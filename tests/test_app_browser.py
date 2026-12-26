@@ -1,0 +1,236 @@
+"""The game in Chromium with several devices. Says nothing about real phones."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect
+
+COUNT_SOUNDS = """
+window.tones = 0;
+const original = AudioContext.prototype.createOscillator;
+AudioContext.prototype.createOscillator = function () { window.tones++; return original.call(this); };
+"""
+
+
+@pytest.fixture
+def open_device(browser):
+    """Every device has its own storage, like a separate phone."""
+    errors = []
+
+    def open_page(port, width=390, height=760, script=""):
+        context = browser.new_context(viewport={"width": width, "height": height})
+        context.add_init_script(COUNT_SOUNDS + script)
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"http://localhost:{port}/")
+        return page
+
+    yield open_page
+    assert errors == []
+
+
+def view(page, name):
+    expect(page.locator("body")).to_have_attribute("data-view", name)
+
+
+def count(page, text):
+    expect(page.locator("#count")).to_have_text(text)
+
+
+def shape(page):
+    page.wait_for_timeout(400)  # the animation takes 0.3 s
+    return page.locator("#big path").get_attribute("d")
+
+
+def start(page):
+    page.click("#play")
+    view(page, "remote")
+
+
+def join(page, role):
+    view(page, "join")
+    page.click(f"[data-role={role}]")
+    view(page, role)
+
+
+def events(tmp_path):
+    [log] = (tmp_path / "games").glob("*/events.jsonl")
+    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+
+def test_two_remotes(run_server, open_device):
+    port = run_server()
+    a, b = open_device(port), open_device(port)
+    start(a)
+    join(b, "remote")
+    count(a, "0 elementów")
+    empty = shape(a)
+
+    a.click("#big")
+    count(a, "1 element")
+    count(b, "1 element")
+    assert shape(a) == shape(b) != empty
+    assert a.evaluate("tones") > 0
+    assert b.evaluate("tones") == 0
+
+    b.click("#big")
+    count(a, "2 elementy")
+    second = shape(a)
+    a.click("#undo")  # removes the click of A, not the later one of B
+    count(b, "1 element")
+    assert shape(b) != second
+    a.click("#undo")
+    a.wait_for_timeout(300)
+    count(a, "1 element")
+
+    b.click("#pause")
+    expect(a.locator("#count")).to_have_text("Dotknij, by wznowić")
+    expect(a.locator("#paused-panel")).to_be_visible()
+    stopped = a.locator("#timer").text_content()
+    a.wait_for_timeout(1300)
+    assert a.locator("#timer").text_content() == stopped
+    a.click("#big")
+    count(b, "1 element")
+    expect(b.locator("#paused-panel")).to_be_hidden()
+
+    sounds = {page.evaluate("localStorage['puzlaro.sound']") for page in (a, b)}
+    assert len(sounds) == 2
+
+
+def test_clicks_from_two_remotes_at_the_same_time(run_server, open_device):
+    port = run_server()
+    a, b = open_device(port), open_device(port)
+    start(a)
+    join(b, "remote")
+    burst = "for (let i = 0; i < 20; i++) setTimeout(() => document.getElementById('big').dispatchEvent(new MouseEvent('click', {bubbles: true})), i * 15)"
+    a.evaluate(burst)
+    b.evaluate(burst)
+    count(a, "40 elementów")
+    count(b, "40 elementów")
+
+
+def test_clicks_without_the_brain_arrive_after_a_restart(run_server, open_device, tmp_path):
+    first = run_server()
+    page = open_device(first)
+    start(page)
+    page.click("#big")
+    count(page, "1 element")
+    run_server.stop()
+    expect(page.locator("#count")).to_have_text("1 element, bez sieci", timeout=15000)
+    tones = page.evaluate("tones")
+    for _ in range(3):
+        page.click("#big")
+    expect(page.locator("#count")).to_have_text("4 elementy, bez sieci")
+    offline_shape = shape(page)
+    page.wait_for_timeout(2500)
+
+    run_server(first)
+    expect(page.locator("#count")).to_have_text("4 elementy", timeout=15000)
+    assert shape(page) == offline_shape
+    assert page.evaluate("tones") == tones  # late confirmations are silent
+    expect(page.locator("body")).to_have_attribute("data-view", "remote")
+    clicks = [e for e in events(tmp_path) if e["type"] == "click"]
+    assert len(clicks) == 4
+    assert all(e["received"] - e["at"] > 1500 for e in clicks[1:])
+
+
+def test_game_works_without_websocket(run_server, open_device):
+    port = run_server()
+    broken = "window.WebSocket = class { constructor() { setTimeout(() => this.onclose?.()); } close() {} };"
+    a, b = open_device(port, script=broken), open_device(port)
+    start(a)
+    join(b, "remote")
+    for _ in range(5):
+        a.click("#big")
+    count(b, "5 elementów")
+    b.click("#big")
+    count(a, "6 elementów")
+
+
+def test_display_with_space_bar(run_server, open_device):
+    port = run_server()
+    phone, laptop = open_device(port), open_device(port, 1200, 800)
+    start(phone)
+    join(laptop, "display")
+    laptop.keyboard.press("Space")
+    laptop.keyboard.press("Space")
+    count(phone, "2 elementy")
+    laptop.click("#display-undo")
+    count(phone, "1 element")
+    laptop.keyboard.press("Space")  # the focus is still on "Cofnij"
+    count(phone, "2 elementy")
+    laptop.click("#display-pause")
+    expect(laptop.locator("#display-notice")).to_have_text("Pauza")
+    laptop.keyboard.press("Space")
+    expect(laptop.locator("#display-notice")).to_be_hidden()
+    count(phone, "2 elementy")
+
+
+def test_computer_asks_for_the_address_once(run_server, open_device):
+    port = run_server()
+    laptop = open_device(port, 1200, 800)
+    start(laptop)
+    laptop.go_back()
+    join(laptop, "display")
+    panel = laptop.locator("[data-for=display] [data-invitation]")
+    for wrong in ("localhost", "example.com", "8.8.8.8"):
+        panel.locator("input").fill(wrong)
+        panel.locator("button").click()
+        expect(panel.locator("[role=alert]")).to_have_text("To nie wygląda na adres w sieci domowej.")
+    panel.locator("input").fill("192.168.1.20")
+    panel.locator("button").click()
+    expect(panel.locator(".invitation p")).to_contain_text(f"https://192.168.1.20:{port}")
+    laptop.wait_for_function("document.querySelector('.invitation img').naturalWidth > 0")
+    laptop.reload()
+    expect(panel.locator(".invitation p")).to_contain_text("192.168.1.20")
+
+
+def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
+    port = run_server()
+    a, b = open_device(port), open_device(port)
+    start(a)
+    join(b, "camera")
+    a.click("#big")
+    expect(a.locator("[data-for=remote] [data-finish]")).to_be_hidden()
+    a.click("#pause")
+    finish = a.locator("[data-for=remote] [data-finish]")
+    expect(finish).to_be_in_viewport(ratio=1)
+    finish.click()
+    expect(finish).to_have_text("Na pewno zakończyć?")
+    view(b, "camera")
+    finish.click()
+    view(a, "start")
+    view(b, "start")
+    expect(b.locator("#last")).to_have_text(re.compile(r"^Ostatnia gra: 1 element, 0:0\d$"))
+    expect(b.locator("#return")).to_be_hidden()
+
+
+def test_role_survives_a_reload_and_back_leads_to_the_choice(run_server, open_device):
+    port = run_server()
+    page = open_device(port)
+    start(page)
+    page.reload()
+    view(page, "remote")
+    page.go_back()
+    view(page, "join")
+
+
+def test_shape_matches_the_model(run_server, open_device, browser):
+    model = browser.new_page()
+    model.route("https://**", lambda route: route.abort())
+    model.goto((Path(__file__).parent.parent / "docs" / "remote-model.html").as_uri())
+    for _ in range(3):
+        model.click("#big")
+    model.wait_for_timeout(500)
+    expected = [model.locator(f"#{id} path").get_attribute("d") for id in ("big", "un", "pa")]
+    page = open_device(run_server())
+    ours = page.evaluate(
+        """async () => {
+            const { outlines, shapesOf } = await import('/shape.js');
+            const d = outlines(shapesOf('przyklad')(40));
+            return [d.big, d.undo, d.pause];
+        }"""
+    )
+    assert ours == expected

@@ -8,6 +8,8 @@ dependencies = [
     "cryptography>=44",
     "fastapi>=0.115",
     # server for FastAPI
+    # QR code for guests, pure Python without dependencies
+    "segno>=1.6",
     "uvicorn>=0.34",
     # uvicorn needs it to handle WebSockets
     "websockets>=14",

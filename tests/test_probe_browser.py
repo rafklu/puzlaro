@@ -2,32 +2,9 @@
 
 import logging
 
-import pytest
-from playwright.sync_api import Error, expect, sync_playwright
+from playwright.sync_api import expect
 
 NAME = "puzlaro.local"
-
-
-@pytest.fixture
-def browser():
-    with sync_playwright() as playwright:
-        for channel in (None, "chrome", "msedge"):
-            try:
-                browser = playwright.chromium.launch(
-                    channel=channel,
-                    args=[
-                        "--use-fake-device-for-media-stream",
-                        "--use-fake-ui-for-media-stream",
-                        f"--host-resolver-rules=MAP {NAME} 127.0.0.1",
-                    ],
-                )
-                break
-            except Error:
-                continue
-        else:
-            pytest.skip("no Chromium, Chrome or Edge")
-        yield browser
-        browser.close()
 
 
 def test_all_four_probes_pass_over_https(run_server, browser, caplog):
@@ -37,8 +14,8 @@ def test_all_four_probes_pass_over_https(run_server, browser, caplog):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
 
-    page.goto(f"http://{NAME}:{port}/")
-    assert page.url == f"https://{NAME}:{port}/"
+    page.goto(f"http://{NAME}:{port}/probe.html")
+    assert page.url == f"https://{NAME}:{port}/probe.html"
 
     def probe(name):
         return page.locator(f"[data-probe={name}]")
@@ -69,7 +46,7 @@ def test_failed_websocket_does_not_stop_the_other_channel(run_server, browser):
     """What iPhone is expected to do: no WebSocket, SSE works."""
     port = run_server()
     page = browser.new_context(ignore_https_errors=True).new_page()
-    page.route_web_socket("**/ws", lambda socket: socket.close())
-    page.goto(f"http://{NAME}:{port}/")
+    page.route_web_socket("**/probe/ws", lambda socket: socket.close())
+    page.goto(f"http://{NAME}:{port}/probe.html")
     expect(page.locator("[data-probe=websocket]")).to_have_attribute("data-status", "failed")
     expect(page.locator("[data-probe=sse]")).to_have_attribute("data-status", "ok")

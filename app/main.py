@@ -1,16 +1,26 @@
-"""The web application. Stage A: connectivity probe, no game yet."""
+"""The web application: pages, both device channels and the invitation."""
 
 import asyncio
+import io
 import json
 import logging
 import mimetypes
-from typing import Annotated
+import time
+from collections.abc import Callable
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
-from fastapi import FastAPI, HTTPException, Path, Request, Response, WebSocket, WebSocketDisconnect
+import segno
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.certs import CertStore
+from app import probe
+from app.brain import Brain
+from app.certs import CertStore, HostNotAllowed, is_local
+from app.gate import is_loopback, link, split_host
+from app.hub import Connection, Hub, TooManyConnections
+from app.requests import SSE_HEADERS, ClientId, small_json
 from app.texts import WEB
 
 log = logging.getLogger("puzlaro")
@@ -20,14 +30,11 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
-SSE_KEEPALIVE = 15
-MAX_STREAMS = 50
-MAX_BODY = 8 * 1024
+SSE_KEEPALIVE = 10
 
 # After an update the browser must not mix old and new files.
 REVALIDATE = {"Cache-Control": "no-cache"}
-
-ClientId = Annotated[str, Path(pattern=r"^[A-Za-z0-9-]{8,64}$")]
+NO_STORE = {"Cache-Control": "no-store"}
 
 
 class WebFiles(StaticFiles):
@@ -37,28 +44,37 @@ class WebFiles(StaticFiles):
         return response
 
 
-async def _small_json(request: Request) -> dict:
-    body = b""
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > MAX_BODY:
-            raise HTTPException(413)
-    try:
-        data = json.loads(body)
-    except ValueError:
-        raise HTTPException(400) from None
-    if not isinstance(data, dict):
-        raise HTTPException(400)
-    return data
+def wall_clock() -> int:
+    return time.time_ns() // 1_000_000
 
 
-def create_app(certs: CertStore) -> FastAPI:
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    streams: dict[str, asyncio.Queue[str]] = {}
+def create_app(
+    certs: CertStore, brain: Brain, last_host: Callable[[], str | None] = lambda: None
+) -> FastAPI:
+    hub = Hub(brain, wall_clock)
+    streams: dict[str, Connection] = {}
+    typed_host: str | None = None  # given by hand on the computer with the container
+
+    async def keep_ticking() -> None:
+        while True:
+            await asyncio.sleep(1)
+            try:
+                hub.tick()
+            except Exception:
+                log.exception("Tick failed")
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        ticking = asyncio.create_task(keep_ticking())
+        yield
+        ticking.cancel()
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.include_router(probe.create_router())
 
     @app.get("/")
     async def start() -> FileResponse:
-        return FileResponse(WEB / "probe.html", headers=REVALIDATE)
+        return FileResponse(WEB / "index.html", headers=REVALIDATE)
 
     @app.get("/puzlaro-ca.crt")
     async def ca_certificate() -> Response:
@@ -67,53 +83,109 @@ def create_app(certs: CertStore) -> FastAPI:
         return Response(certs.ca_der(), media_type="application/x-x509-ca-cert")
 
     @app.websocket("/ws")
-    async def echo_socket(socket: WebSocket) -> None:
+    async def device_socket(socket: WebSocket) -> None:
+        try:
+            connection = hub.connect()
+        except TooManyConnections:
+            await socket.close(1013)
+            return
         await socket.accept()
+
+        async def deliver() -> None:
+            while (message := await connection.next()) is not None:
+                await socket.send_text(json.dumps(message))
+            await socket.close()
+
+        delivering = asyncio.create_task(deliver())
         try:
             while True:
-                await socket.send_text(await socket.receive_text())
-        except WebSocketDisconnect:
+                hub.receive(connection, json.loads(await socket.receive_text()))
+        except (WebSocketDisconnect, ValueError, KeyError, RuntimeError):
             pass
+        finally:
+            hub.disconnect(connection)
+            delivering.cancel()
 
     @app.get("/sse/{client}")
-    async def events(client: ClientId) -> StreamingResponse:
-        if len(streams) >= MAX_STREAMS and client not in streams:
-            raise HTTPException(503)
-        queue: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
-        streams[client] = queue
+    async def device_stream(client: ClientId) -> StreamingResponse:
+        if client in streams:
+            hub.disconnect(streams.pop(client))
+        try:
+            connection = hub.connect()
+        except TooManyConnections:
+            raise HTTPException(503) from None
+        streams[client] = connection
 
         async def stream():
             try:
                 yield ": ok\n\n"
                 while True:
                     try:
-                        message = await asyncio.wait_for(queue.get(), SSE_KEEPALIVE)
-                        yield f"data: {message}\n\n"
+                        message = await connection.next(SSE_KEEPALIVE)
                     except TimeoutError:
                         yield ": ok\n\n"
+                        continue
+                    if message is None:
+                        return
+                    yield f"data: {json.dumps(message)}\n\n"
             finally:
-                if streams.get(client) is queue:
+                hub.disconnect(connection)
+                if streams.get(client) is connection:
                     del streams[client]
 
-        return StreamingResponse(
-            stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
-        )
+        return StreamingResponse(stream(), headers=SSE_HEADERS)
 
     @app.post("/send/{client}", status_code=204)
-    async def send(client: ClientId, request: Request) -> None:
-        message = await _small_json(request)
-        queue = streams.get(client)
-        if queue is None:
+    async def device_message(client: ClientId, request: Request) -> None:
+        message = await small_json(request)
+        connection = streams.get(client)
+        if connection is None:
             raise HTTPException(404)
-        try:
-            queue.put_nowait(json.dumps(message))
-        except asyncio.QueueFull:
-            raise HTTPException(429) from None
+        hub.receive(connection, message)
 
-    @app.post("/report", status_code=204)
-    async def report(request: Request) -> None:
-        # json.dumps escapes line breaks, so a report cannot forge log lines.
-        log.info("PROBE %s", json.dumps(await _small_json(request), ensure_ascii=True))
+    def invitation(request: Request) -> str | None:
+        """Address for guests. A phone cannot open `localhost`, so use a known one instead."""
+        host, port = split_host(request.headers["host"])
+        if not is_loopback(host):
+            return link(host, port)
+        known = typed_host or last_host() or (certs.hosts[-1] if certs.hosts else None)
+        return link(known, port) if known else None
+
+    @app.get("/invitation")
+    async def invitation_address(request: Request, response: Response) -> dict:
+        response.headers.update(NO_STORE)
+        host, _ = split_host(request.headers["host"])
+        return {"url": invitation(request), "editable": is_loopback(host)}
+
+    @app.post("/invitation")
+    async def set_invitation_address(request: Request) -> dict:
+        nonlocal typed_host
+        own_host, port = split_host(request.headers["host"])
+        if not is_loopback(own_host):
+            raise HTTPException(403)
+        try:
+            host, _ = split_host(str((await small_json(request)).get("address", "")))
+            if is_loopback(host) or not (is_local(host) or host in certs.hosts):
+                raise ValueError
+            certs.ensure(host, datetime.now(UTC))
+        except (ValueError, HostNotAllowed):
+            raise HTTPException(422) from None
+        typed_host = host
+        return {"url": link(host, port), "editable": True}
+
+    @app.get("/invitation.svg")
+    async def invitation_code(request: Request, url: str = "") -> Response:
+        # `url` only picks one of our own addresses, it never becomes arbitrary text.
+        _, port = split_host(request.headers["host"])
+        allowed = {link(host, port) for host in certs.hosts}
+        target = url if url in allowed else invitation(request)
+        if target is None:
+            raise HTTPException(404)
+        picture = io.BytesIO()
+        segno.make(target + "/", error="m", micro=False).save(
+            picture, kind="svg", border=4, light="#fff", omitsize=True, xmldecl=False
+        )
+        return Response(picture.getvalue(), media_type="image/svg+xml", headers=NO_STORE)
 
     app.mount("/", WebFiles(directory=WEB))
     return app

@@ -1,0 +1,119 @@
+/* The game as this device sees it: the last state from the brain plus its own
+   actions that the brain has not confirmed yet. */
+import { device, load, newId, save } from '/store.js';
+import { Link } from '/link.js';
+
+const LATE = 2000; // after this time a confirmation comes without a sound
+
+/* Applies pending actions to a state and moves the timers to `now`. Mirrors app/game.py. */
+export function predict(state, receivedAt, pending, now) {
+  if (!state) return null;
+  const view = { ...state };
+  const earlier = [];
+  let clock = receivedAt;
+  const advance = moment => {
+    if (moment <= clock) return;
+    if (view.status === 'open' && !view.paused) {
+      view.piece_ms += moment - clock;
+      view.total_ms += moment - clock;
+    }
+    clock = moment;
+  };
+  for (const action of pending) {
+    if (action.game !== view.game || view.status === 'finished') continue;
+    advance(action.at);
+    if (action.type === 'click') {
+      earlier.push(view.piece_ms);
+      view.piece_ms = 0;
+      view.count += 1;
+      view.mine += 1;
+      if (view.status === 'idle' && !view.paused) view.status = 'open';
+    } else if (action.type === 'undo' && view.mine > 0) {
+      view.piece_ms += earlier.pop() ?? 0;
+      view.count -= 1;
+      view.mine -= 1;
+    } else if (action.type === 'pause' && view.status === 'open') {
+      view.paused = true;
+    } else if (action.type === 'resume') {
+      view.paused = false;
+      view.status = 'open';
+    } else if (action.type === 'finish') {
+      view.status = 'finished';
+    }
+  }
+  advance(now);
+  return view;
+}
+
+export class Table extends EventTarget {
+  #state = null;
+  #receivedAt = 0;
+  #pending = load('pending', []);
+
+  constructor(roles) {
+    super();
+    this.roles = roles;
+    this.ready = false; // true after the first welcome
+    this.sound = load('sound', null);
+    this.link = new Link({
+      hello: () => ({
+        device,
+        roles: this.roles(),
+        sound: this.sound,
+        pending: this.#pending.map(action => action.id),
+      }),
+      onMessage: message => this.#receive(message),
+      onStatus: () => this.#changed(),
+    });
+  }
+
+  get connected() { return this.link.connected; }
+
+  view() { return predict(this.#state, this.#receivedAt, this.#pending, this.link.now()); }
+
+  start() {
+    this.link.send({ type: 'start', id: newId(), utc_offset: -new Date().getTimezoneOffset() });
+  }
+
+  act(type) {
+    const view = this.view();
+    if (!view || view.status === 'finished') return;
+    const action = { type, id: newId(), game: view.game, at: this.link.now() };
+    this.#keep([...this.#pending, action]);
+    this.link.send(action);
+    this.#changed();
+  }
+
+  #receive(message) {
+    if (message.type === 'welcome') {
+      this.sound = message.sound;
+      save('sound', message.sound);
+      this.#keep(this.#pending.filter(action => !message.known.includes(action.id)));
+      this.#accept(message);
+      this.ready = true;
+      for (const action of this.#pending) this.link.send(action);
+    } else if (message.type === 'ack') {
+      const action = this.#pending.find(({ id }) => id === message.id);
+      this.#keep(this.#pending.filter(({ id }) => id !== message.id));
+      this.#accept(message);
+      if (action && message.outcome === 'done' && this.link.now() - action.at < LATE) {
+        this.dispatchEvent(new CustomEvent('confirmed', { detail: action.type }));
+      }
+    } else if (message.type === 'state') {
+      this.#accept(message);
+    }
+    if (message.type !== 'pong') this.#changed();
+  }
+
+  #accept({ state }) {
+    this.#state = state;
+    this.#receivedAt = this.link.now();
+  }
+
+  #keep(pending) {
+    this.#pending = pending;
+    save('pending', pending);
+  }
+
+  #changed() { this.dispatchEvent(new Event('change')); }
+}

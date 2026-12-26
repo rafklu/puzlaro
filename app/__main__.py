@@ -10,10 +10,13 @@ from pathlib import Path
 
 import uvicorn
 
+from app.brain import Brain
 from app.certs import CertStore
 from app.front import start_front
 from app.gate import Gate
 from app.main import create_app
+from app.requests import MAX_BODY
+from app.storage import Storage
 from app.texts import text
 
 
@@ -28,9 +31,12 @@ async def serve(data: Path, host: str | None, port: int, started=None) -> None:
     certs = CertStore(data / "certs")
     plain, secure = _local_socket(), _local_socket()
     plain_port, secure_port = plain.getsockname()[1], secure.getsockname()[1]
+    app = create_app(certs, Brain(Storage(data)), lambda: gate.last_host)
+    gate = Gate(app, certs, lambda: secure_port)
     server = uvicorn.Server(
         uvicorn.Config(
-            Gate(create_app(certs), certs, lambda: secure_port),
+            gate,
+            ws_max_size=MAX_BODY,
             log_level="warning",
             # Every connection comes from the front port, so forwarded headers
             # would be taken from the client, not from a trusted proxy.

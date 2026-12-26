@@ -2,16 +2,21 @@ import asyncio
 import threading
 
 import pytest
+from playwright.sync_api import Error, sync_playwright
 
 from app.__main__ import serve
 
+NAME = "puzlaro.local"
 
-@pytest.fixture
-def run_server(tmp_path):
-    """Starts the real server on a free port and returns the port number."""
-    running = []
 
-    def start() -> int:
+class Runner:
+    """Starts and stops the real server. Calling it returns the port number."""
+
+    def __init__(self, data):
+        self.data = data
+        self.running = []
+
+    def __call__(self, port: int = 0) -> int:
         ready = threading.Event()
         info = {}
 
@@ -20,15 +25,45 @@ def run_server(tmp_path):
             ready.set()
 
         thread = threading.Thread(
-            target=lambda: asyncio.run(serve(tmp_path, "127.0.0.1", 0, started)), daemon=True
+            target=lambda: asyncio.run(serve(self.data, "127.0.0.1", port, started)), daemon=True
         )
         thread.start()
         assert ready.wait(10), "server did not start"
-        running.append((info["server"], thread))
+        self.running.append((info["server"], thread))
         return info["port"]
 
-    yield start
-    for server, thread in running:
-        server.should_exit = True
-        thread.join(10)
-        assert not thread.is_alive(), "server did not stop"
+    def stop(self) -> None:
+        for server, thread in self.running:
+            server.should_exit = True
+            thread.join(10)
+            assert not thread.is_alive(), "server did not stop"
+        self.running.clear()
+
+
+@pytest.fixture
+def run_server(tmp_path):
+    runner = Runner(tmp_path)
+    yield runner
+    runner.stop()
+
+
+@pytest.fixture(scope="session")
+def browser():
+    with sync_playwright() as playwright:
+        for channel in (None, "chrome", "msedge"):
+            try:
+                browser = playwright.chromium.launch(
+                    channel=channel,
+                    args=[
+                        "--use-fake-device-for-media-stream",
+                        "--use-fake-ui-for-media-stream",
+                        f"--host-resolver-rules=MAP {NAME} 127.0.0.1",
+                    ],
+                )
+                break
+            except Error:
+                continue
+        else:
+            pytest.skip("no Chromium, Chrome or Edge")
+        yield browser
+        browser.close()

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Puzlaro">
+<meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17161a" media="(prefers-color-scheme: dark)">
+<title data-i18n="app.title">Puzlaro</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body data-view="connecting">
+<main>
+  <section data-for="connecting">
+    <h1 data-i18n="app.title"></h1>
+    <p id="connecting" role="status"></p>
+  </section>
+
+  <section data-for="start" hidden>
+    <h1 data-i18n="app.title"></h1>
+    <button class="main" id="play" data-i18n="start.play"></button>
+    <button class="control" id="return" data-i18n="start.return" hidden></button>
+    <p id="last" hidden></p>
+    <p class="links">
+      <a href="/trust.html" data-i18n="trust.title"></a>
+      <a href="/probe.html" data-i18n="app.probe"></a>
+    </p>
+  </section>
+
+  <section data-for="join" hidden>
+    <h1 data-i18n="join.title"></h1>
+    <p data-count></p>
+    <button class="main" data-role="remote" data-i18n="join.remote"></button>
+    <button class="control" data-role="camera" data-i18n="join.camera"></button>
+    <button class="control" data-role="display" data-i18n="join.display"></button>
+  </section>
+
+  <section data-for="remote" hidden>
+    <svg id="jigsaw" viewBox="0 0 360 520">
+      <rect width="360" height="520" fill="#f47230"/>
+      <path id="cut" fill="none" stroke="#fff" stroke-width="3"/>
+      <g id="undo" role="button" tabindex="0"><path fill="#f2a600" stroke="#fff" stroke-width="3"/><text x="86" y="474" font-size="22" fill="#17161a"></text></g>
+      <g id="pause" role="button" tabindex="0"><path fill="#f2a600" stroke="#fff" stroke-width="3"/><text x="274" y="474" font-size="22" fill="#17161a"></text></g>
+      <g id="big" role="button" tabindex="0"><path fill="#1f6fd0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text id="timer" x="180" y="236" font-size="88" fill="#fff"></text><text id="count" x="180" y="270" font-size="20" fill="#fff"></text></g>
+    </svg>
+    <div class="paused-panel" id="paused-panel" hidden>
+      <div data-invitation></div>
+      <button class="plain" data-finish></button>
+    </div>
+  </section>
+
+  <section data-for="display" hidden>
+    <p class="notice" id="display-notice" role="status" hidden></p>
+    <div class="figures">
+      <p><span class="label" data-i18n="display.total"></span><strong id="display-total"></strong></p>
+      <p class="figure-count"><strong data-count></strong></p>
+      <p><span class="label" data-i18n="display.piece"></span><span id="display-piece"></span></p>
+    </div>
+    <div class="row">
+      <button class="control" id="display-undo" data-i18n="remote.undo"></button>
+      <button class="control" id="display-pause"></button>
+    </div>
+    <p class="hint" data-i18n="display.space"></p>
+    <div data-invitation></div>
+    <div class="row">
+      <button class="plain" data-change-role data-i18n="role.change"></button>
+      <button class="plain" data-finish></button>
+    </div>
+  </section>
+
+  <section data-for="camera" hidden>
+    <h1 data-i18n="join.camera"></h1>
+    <p data-i18n="camera.soon"></p>
+    <p data-count></p>
+    <div class="row">
+      <button class="plain" data-change-role data-i18n="role.change"></button>
+      <button class="plain" data-finish></button>
+    </div>
+  </section>
+</main>
+<p class="offline" id="offline" role="status" data-i18n="app.offline" hidden></p>
+<p class="sr-only" id="say" aria-live="polite" aria-atomic="true"></p>
+</body>
+</html>

@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from starlette.responses import HTMLResponse, RedirectResponse
+from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.certs import CertStore, HostNotAllowed
@@ -57,7 +57,7 @@ def is_loopback(host: str) -> bool:
         return False
 
 
-def _link(host: str, port: str) -> str:
+def link(host: str, port: str) -> str:
     return f"https://[{host}]{port}" if ":" in host else f"https://{host}{port}"
 
 
@@ -73,6 +73,7 @@ class Gate:
         self.certs = certs
         self.secure_port = secure_port
         self.now = now
+        self.last_host: str | None = None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
@@ -90,10 +91,19 @@ class Gate:
             await self._refuse(scope, receive, send, header, "")
             return
 
+        if self._is_foreign_origin(scope, host, port):
+            # Another website open in the same browser must not play our game.
+            if is_http:
+                await PlainTextResponse("", 403)(scope, receive, send)
+            else:
+                await send({"type": "websocket.close", "code": 1008})
+            return
+
         if not is_loopback(host):
             try:
                 if self.certs.ensure(host, self.now()):
                     log.info(text("log.certificate", hosts=", ".join(self.certs.hosts)))
+                self.last_host = host
             except HostNotAllowed:
                 await self._refuse(scope, receive, send, host, port)
                 return
@@ -101,7 +111,7 @@ class Gate:
                 if not is_http:
                     await send({"type": "websocket.close", "code": 1008})
                     return
-                target = _link(host, port) + scope["raw_path"].decode("latin-1")
+                target = link(host, port) + scope["raw_path"].decode("latin-1")
                 if scope["query_string"]:
                     target += "?" + scope["query_string"].decode("latin-1")
                 response = RedirectResponse(target, 307, {"Cache-Control": "no-store"})
@@ -110,12 +120,25 @@ class Gate:
 
         await self.app(scope, receive, send)
 
+    @staticmethod
+    def _is_foreign_origin(scope: Scope, host: str, port: str) -> bool:
+        if scope["type"] == "http" and scope["method"] in ("GET", "HEAD"):
+            return False
+        origin = dict(scope["headers"]).get(b"origin")
+        if origin is None:
+            return False
+        try:
+            _, separator, address = origin.decode("latin-1").partition("://")
+            return not separator or split_host(address) != (host, port)
+        except ValueError:
+            return True
+
     async def _refuse(self, scope: Scope, receive: Receive, send: Send, host: str, port: str) -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return
         links = "".join(
-            f'<li><a href="{html.escape(_link(h, port))}">{html.escape(_link(h, port))}</a></li>'
+            f'<li><a href="{html.escape(link(h, port))}">{html.escape(link(h, port))}</a></li>'
             for h in self.certs.hosts
         )
         page = (

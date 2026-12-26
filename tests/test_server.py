@@ -7,6 +7,7 @@ import ssl
 
 import httpx
 import pytest
+from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
 from app.certs import CertStore
@@ -69,7 +70,7 @@ def test_https_on_the_same_port_with_valid_certificate(run_server, tmp_path):
         while chunk := tls.recv(4096):
             answer += chunk
     assert answer.startswith(b"HTTP/1.1 200")
-    assert b"/probe.js" in answer
+    assert b"/app.js" in answer
 
 
 def test_certificate_page_works_without_https(run_server, tmp_path):
@@ -123,7 +124,7 @@ def test_websocket_over_tls(run_server, tmp_path):
     get(port)
     raw = socket.create_connection(("127.0.0.1", port), 5)
     with connect(
-        f"wss://{HOST}:{port}/ws", sock=raw, ssl=trusted(tmp_path), server_hostname=HOST
+        f"wss://{HOST}:{port}/probe/ws", sock=raw, ssl=trusted(tmp_path), server_hostname=HOST
     ) as ws:
         ws.send("raz")
         assert ws.recv(timeout=5) == "raz"
@@ -133,11 +134,11 @@ def test_sse_and_post(run_server):
     port = run_server()
     local = {"Host": f"localhost:{port}"}
     base = f"http://127.0.0.1:{port}"
-    with httpx.stream("GET", f"{base}/sse/{CLIENT}", headers=local, timeout=5) as stream:
+    with httpx.stream("GET", f"{base}/probe/sse/{CLIENT}", headers=local, timeout=5) as stream:
         assert stream.headers["content-type"].startswith("text/event-stream")
         lines = stream.iter_lines()
         assert next(lines) == ": ok"
-        assert httpx.post(f"{base}/send/{CLIENT}", headers=local, json={"id": 7}).status_code == 204
+        assert httpx.post(f"{base}/probe/send/{CLIENT}", headers=local, json={"id": 7}).status_code == 204
         data = next(line for line in lines if line.startswith("data: "))
     assert json.loads(data.removeprefix("data: ")) == {"id": 7}
 
@@ -145,7 +146,7 @@ def test_sse_and_post(run_server):
 def test_post_without_stream_is_reported(run_server):
     port = run_server()
     response = httpx.post(
-        f"http://127.0.0.1:{port}/send/{CLIENT}", headers={"Host": "localhost"}, json={}
+        f"http://127.0.0.1:{port}/probe/send/{CLIENT}", headers={"Host": "localhost"}, json={}
     )
     assert response.status_code == 404
 
@@ -153,9 +154,38 @@ def test_post_without_stream_is_reported(run_server):
 def test_large_report_is_refused(run_server):
     port = run_server()
     response = httpx.post(
-        f"http://127.0.0.1:{port}/report", headers={"Host": "localhost"}, json={"x": "a" * 20000}
+        f"http://127.0.0.1:{port}/probe/report", headers={"Host": "localhost"}, json={"x": "a" * 70000}
     )
     assert response.status_code == 413
+
+
+def test_foreign_website_cannot_play(run_server):
+    port = run_server()
+    base = f"127.0.0.1:{port}"
+    local = {"Host": f"localhost:{port}"}
+    for origin in ("https://evil.example.com", "null", f"http://localhost:{port + 1}"):
+        response = httpx.post(
+            f"http://{base}/probe/send/{CLIENT}", headers={**local, "Origin": origin}, json={}
+        )
+        assert response.status_code == 403
+        with pytest.raises(InvalidStatus):
+            connect(f"ws://{base}/ws", origin=origin)
+    with connect(f"ws://{base}/ws", origin=f"http://{base}") as ws:
+        ws.send(json.dumps({"type": "hello", "device": CLIENT, "sent": 5}))
+        welcome = json.loads(ws.recv(timeout=5))
+    assert (welcome["type"], welcome["sent"], welcome["state"]) == ("welcome", 5, None)
+
+
+def test_invitation_uses_the_address_of_the_visitor(run_server):
+    port = run_server()
+    get(port)
+    assert get(port, "/invitation", host="localhost").json() == {
+        "url": f"https://{HOST}:{port}",
+        "editable": True,
+    }
+    code = get(port, "/invitation.svg?url=https://evil.example.com", host="localhost")
+    assert code.content.startswith(b"<svg")
+    assert code.content == get(port, "/invitation.svg", host="localhost").content
 
 
 def test_pages_use_only_existing_texts():
@@ -164,6 +194,6 @@ def test_pages_use_only_existing_texts():
     for file in WEB.glob("*.html"):
         used |= set(re.findall(r'data-i18n="([^"]+)"', file.read_text(encoding="utf-8")))
     for file in WEB.glob("*.js"):
-        used |= set(re.findall(r"'((?:probe|detail|trust)\.\w+)'", file.read_text(encoding="utf-8")))
+        used |= set(re.findall(r"'((?:probe|detail|trust|app|start|join|remote|say|guest|game|display|role|camera)\.\w+)'", file.read_text(encoding="utf-8")))
     assert used
     assert used <= texts.keys()
