@@ -1,0 +1,185 @@
+import json
+import random
+
+import pytest
+
+from app.brain import Brain
+from app.game import IDLE_LIMIT, Outcome
+from app.storage import Storage
+
+START = 1_798_313_400_000  # 2026-12-26 19:30 UTC
+SECOND = 1000
+MINUTE = 60 * SECOND
+A, B = "phone-a", "phone-b"
+
+
+@pytest.fixture
+def brain(tmp_path):
+    return Brain(Storage(tmp_path))
+
+
+def lines(tmp_path, game_id):
+    text = (tmp_path / "games" / game_id / "events.jsonl").read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines()]
+
+
+def act(brain, type, id, at, device=A, now=None):
+    return brain.act(brain.current.game.id, type, id, device, at, now or at)
+
+
+def test_start_creates_a_folder_in_the_time_zone_of_the_device(brain, tmp_path):
+    assert brain.start("s", A, START, 60)
+    assert brain.current.game.id == "2026-12-26_2030"
+    assert [e["type"] for e in lines(tmp_path, "2026-12-26_2030")] == ["start"]
+
+
+def test_second_start_joins_the_open_game(brain):
+    brain.start("s1", A, START)
+    first = brain.current.game.id
+    assert brain.start("s2", B, START + 100) is False
+    assert brain.current.game.id == first
+
+
+def test_two_games_in_one_minute_have_separate_folders(brain):
+    brain.start("s1", A, START)
+    act(brain, "finish", "f", START + SECOND)
+    assert brain.start("s2", A, START + 2 * SECOND)
+    assert brain.current.game.id == "2026-12-26_1930-2"
+
+
+def test_repeated_start_does_not_open_another_game(brain):
+    brain.start("s1", A, START)
+    act(brain, "finish", "f", START + SECOND)
+    assert brain.start("s1", A, START) is False
+
+
+def test_restart_keeps_the_state(brain, tmp_path):
+    brain.start("s", A, START)
+    act(brain, "click", "c1", START + SECOND)
+    act(brain, "click", "c2", START + 2 * SECOND, B)
+    act(brain, "undo", "u", START + 3 * SECOND)
+    act(brain, "pause", "p", START + 4 * SECOND)
+    now = START + MINUTE
+    again = Brain(Storage(tmp_path))
+    assert again.state(now) == brain.state(now)
+    assert act(again, "click", "c2", now, B) is Outcome.DUPLICATE
+
+
+def test_duplicate_is_not_written(brain, tmp_path):
+    brain.start("s", A, START)
+    act(brain, "click", "c", START + SECOND)
+    act(brain, "click", "c", START + SECOND, now=START + MINUTE)
+    assert len(lines(tmp_path, brain.current.game.id)) == 2
+
+
+def test_time_from_the_device_is_kept_within_the_game(brain, tmp_path):
+    brain.start("s", A, START)
+    act(brain, "click", "early", START - MINUTE, now=START + SECOND)
+    act(brain, "click", "future", START + 9 * MINUTE, now=START + 2 * SECOND)
+    assert [e["at"] for e in lines(tmp_path, brain.current.game.id)[1:]] == [
+        START,
+        START + 2 * SECOND,
+    ]
+
+
+def test_forgotten_game_closes_at_its_deadline_even_after_a_restart(brain, tmp_path):
+    brain.start("s", A, START)
+    act(brain, "click", "c", START + MINUTE)
+    assert not brain.tick(START + MINUTE + IDLE_LIMIT - 1)
+    again = Brain(Storage(tmp_path))
+    assert again.tick(START + 500 * MINUTE)
+    assert not again.tick(START + 501 * MINUTE)
+    assert again.state(START + 501 * MINUTE)["total_ms"] == MINUTE
+    assert lines(tmp_path, again.current.game.id)[-1]["at"] == START + MINUTE + IDLE_LIMIT
+
+
+def test_new_game_replaces_an_idle_one_and_late_clicks_reach_the_old(brain, tmp_path):
+    brain.start("s1", A, START)
+    old = brain.current.game.id
+    act(brain, "click", "c1", START + MINUTE)
+    brain.tick(START + 40 * MINUTE)
+    assert brain.start("s2", B, START + 50 * MINUTE)
+    new = brain.current.game.id
+    later = START + 51 * MINUTE
+    assert brain.act(old, "click", "c2", A, START + 2 * MINUTE, later) is Outcome.DONE
+    assert brain.current.game.id == new
+    assert brain.state(later)["count"] == 0
+    assert [e["type"] for e in lines(tmp_path, old)] == [
+        "start", "click", "idle", "finish", "click",
+    ]  # fmt: skip
+
+
+def test_newest_game_is_current_after_a_restart(brain, tmp_path):
+    for i in range(12):
+        brain.start(f"s{i}", A, START + i * SECOND)
+        act(brain, "finish", f"f{i}", START + i * SECOND + 500)
+    assert Brain(Storage(tmp_path)).current.game.id == "2026-12-26_1930-12"
+
+
+def test_torn_last_line_is_skipped_and_never_rewritten(brain, tmp_path):
+    brain.start("s", A, START)
+    act(brain, "click", "c1", START + SECOND)
+    path = tmp_path / "games" / brain.current.game.id / "events.jsonl"
+    torn = path.read_bytes() + b'{"type": "click", "id": "c2", "dev'
+    path.write_bytes(torn)
+    again = Brain(Storage(tmp_path))
+    assert again.state(START + MINUTE)["count"] == 1
+    act(again, "click", "c3", START + 2 * SECOND)
+    assert path.read_bytes().startswith(torn + b"\n")
+    assert Brain(Storage(tmp_path)).state(START + MINUTE)["count"] == 2
+
+
+@pytest.mark.parametrize("game", ["../secrets", "2026-12-26_1930/../..", "", "2020-01-01_0000"])
+def test_unknown_game_is_ignored(brain, game):
+    brain.start("s", A, START)
+    assert brain.act(game, "click", "c", A, START, START) is Outcome.IGNORED
+
+
+def test_players_cannot_send_internal_events(brain):
+    brain.start("s", A, START)
+    assert act(brain, "idle", "x", START + SECOND) is Outcome.IGNORED
+    assert brain.state(START + SECOND)["status"] == "open"
+
+
+def first_game():
+    """194 pieces in 38 minutes: every third gap under 5 s, the shortest 0.4 s."""
+    rng = random.Random(194)
+    short = [400] + [rng.randint(500, 4900) for _ in range(64)]
+    long = [rng.uniform(5, 60) ** 1.2 for _ in range(194 - 65)]
+    scale = (38 * MINUTE - sum(short) - 5000 * len(long)) / sum(long)
+    gaps = short + [round(5000 + value * scale) for value in long]
+    rng.shuffle(gaps)
+    gaps[-1] += 38 * MINUTE - sum(gaps)
+    moments, at = [], START
+    for gap in gaps:
+        at += gap
+        moments.append(at)
+    return moments
+
+
+def test_first_game(brain, tmp_path):
+    moments = first_game()
+    gaps = [b - a for a, b in zip([START, *moments], moments, strict=False)]
+    assert (len(moments), min(gaps), moments[-1] - START) == (194, 400, 38 * MINUTE)
+    assert sum(gap < 5000 for gap in gaps) >= 194 // 3
+
+    rng = random.Random(4)
+    people = ["ola", "jan", "ewa", "adam"]
+    brain.start("s", people[0], START)
+    waiting = []  # one phone keeps losing the network and sends its clicks later, some twice
+    for number, at in enumerate(moments, 1):
+        person = rng.choice(people)
+        if person == "adam" and number < 190:
+            waiting.append((f"c{number}", at))
+        else:
+            assert act(brain, "click", f"c{number}", at, person) is Outcome.DONE
+        if len(waiting) == 3 or number == 194:
+            for id, late in waiting:
+                assert act(brain, "click", id, late, "adam", now=at) is Outcome.DONE
+                assert act(brain, "click", id, late, "adam", now=at) is Outcome.DUPLICATE
+            waiting = []
+
+    end = brain.state(moments[-1])
+    assert (end["count"], end["piece_ms"], end["total_ms"]) == (194, 0, 38 * MINUTE)
+    assert len(lines(tmp_path, brain.current.game.id)) == 195
+    assert Brain(Storage(tmp_path)).state(moments[-1] + 7000) == brain.state(moments[-1] + 7000)

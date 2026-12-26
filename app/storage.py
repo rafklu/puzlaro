@@ -1,0 +1,95 @@
+"""Games on disk: one folder per game, with an append-only event log."""
+
+import json
+import logging
+import os
+import re
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from app.game import Event
+
+log = logging.getLogger("puzlaro")
+
+FORMAT = 1
+GAME_ID = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?$")
+
+
+class GameFolder:
+    def __init__(self, path: Path):
+        self.path = path
+        self.id = path.name
+        self._events = path / "events.jsonl"
+
+    def append(self, event: Event, **details) -> None:
+        """Write the event to disk before anyone hears that it was accepted."""
+        record = {
+            "type": event.type,
+            "id": event.id,
+            "device": event.device,
+            "at": event.at,
+            "received": event.received,
+            **details,
+        }
+        line = json.dumps(record, ensure_ascii=False).encode() + b"\n"
+        with self._events.open("ab+") as file:
+            if file.tell() > 0:
+                file.seek(-1, os.SEEK_END)
+                if file.read(1) != b"\n":
+                    # Power was lost in the middle of a write. Keep the torn line, start a new one.
+                    line = b"\n" + line
+            file.write(line)
+            file.flush()
+            os.fsync(file.fileno())
+
+    def events(self) -> Iterator[Event]:
+        if not self._events.exists():
+            return
+        for number, line in enumerate(self._events.read_bytes().split(b"\n"), 1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                yield Event(
+                    str(record["type"]),
+                    str(record["id"]),
+                    str(record["device"]),
+                    int(record["at"]),
+                    int(record["received"]),
+                )
+            except (ValueError, KeyError, TypeError):
+                log.warning("Skipping damaged line %d in %s", number, self._events)
+
+
+class Storage:
+    def __init__(self, data: Path):
+        self.games = data / "games"
+
+    def create(self, now: int, utc_offset_minutes: int) -> GameFolder:
+        """New game folder, named in the local time of the device that starts the game."""
+        moment = datetime.fromtimestamp(now / 1000, UTC) + timedelta(minutes=utc_offset_minutes)
+        base = moment.strftime("%Y-%m-%d_%H%M")
+        self.games.mkdir(parents=True, exist_ok=True)
+        number = 1
+        while True:
+            path = self.games / (base if number == 1 else f"{base}-{number}")
+            try:
+                path.mkdir()
+                break
+            except FileExistsError:
+                number += 1
+        info = {"format": FORMAT, "utc_offset_minutes": utc_offset_minutes}
+        (path / "game.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+        return GameFolder(path)
+
+    def open(self, game_id: str) -> GameFolder | None:
+        if not GAME_ID.match(game_id):
+            return None
+        path = self.games / game_id
+        return GameFolder(path) if path.is_dir() else None
+
+    def all(self) -> list[GameFolder]:
+        if not self.games.is_dir():
+            return []
+        return [GameFolder(p) for p in self.games.iterdir() if p.is_dir() and GAME_ID.match(p.name)]
