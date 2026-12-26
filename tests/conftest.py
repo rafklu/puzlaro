@@ -91,7 +91,9 @@ def press_like_a_person(page):
     click, last = page.click, {}
 
     def careful(selector, **options):
-        box = page.locator(selector).first.bounding_box() or {"x": 0, "y": 0, "width": 0, "height": 0}
+        target = page.locator(selector).first
+        target.wait_for()  # a button that is not there yet has no place
+        box = target.bounding_box()
         place = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         buttons = page.evaluate(BUTTONS)
         if last and math.dist(place, last["place"]) < 60 and buttons != last["buttons"]:

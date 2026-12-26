@@ -4,7 +4,7 @@ import { t, translatePage } from '/i18n.js';
 import { boxOf, loadPuzzles, remove, saveBox, saveDetails } from '/shelf.js';
 import { screenChanged } from '/taps.js';
 
-const SURE_TIME = 4000;
+const SURE_TIME = 10000; // there is a sentence to read before the second tap
 const $ = id => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id');
 
