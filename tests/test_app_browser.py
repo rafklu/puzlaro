@@ -235,9 +235,15 @@ def test_remote_fills_the_screen_and_extras_need_scrolling(run_server, open_devi
         return page.locator("#jigsaw").bounding_box()
 
     whole = {"x": 0, "y": 0, "width": width, "height": height}
+    for piece in ("big", "undo", "pause"):
+        shape_box = page.locator(f"#{piece} path").bounding_box()
+        for label in page.locator(f"#{piece} text").all():
+            box = label.bounding_box()
+            assert box["x"] > shape_box["x"]
+            assert box["x"] + box["width"] < shape_box["x"] + shape_box["width"]
     page.mouse.move(width / 2, height / 2)
     page.mouse.wheel(0, 500)  # nothing to scroll to during the game
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(700)  # until the wheel animation ends
     assert jigsaw() == whole
     page.click("#pause")
     expect(panel).to_be_visible()
@@ -250,6 +256,19 @@ def test_remote_fills_the_screen_and_extras_need_scrolling(run_server, open_devi
     page.evaluate("document.getElementById('big').dispatchEvent(new MouseEvent('click'))")
     expect(panel).to_be_hidden()
     assert jigsaw() == whole
+
+
+@pytest.mark.parametrize("size", [(360, 520), (390, 844), (320, 568), (768, 1024), (844, 390)])
+def test_pieces_keep_their_proportions(run_server, open_device, size):
+    page = open_device(run_server())
+    layout = page.evaluate(
+        "async size => (await import('/shape.js')).layoutFor(...size)", list(size)
+    )
+    assert layout["right"] - layout["left"] == pytest.approx(252)
+    assert layout["bottom"] - layout["top"] == pytest.approx(330)
+    assert layout["width"] / layout["height"] == pytest.approx(size[0] / size[1])
+    assert layout["controls"] - layout["bottom"] == pytest.approx(170)
+    assert 136 <= layout["height"] - layout["controls"] <= 190
 
 
 def test_every_screen_has_its_own_way_back(run_server, open_device):
@@ -288,19 +307,19 @@ def test_role_survives_a_reload_and_back_leads_to_the_choice(run_server, open_de
 
 
 def test_shape_matches_the_model(run_server, open_device, browser):
+    """Top and sides of the big piece. Its bottom differs: the model has no orange piece there."""
     model = browser.new_page()
     model.route("https://**", lambda route: route.abort())
     model.goto((Path(__file__).parent.parent / "docs" / "remote-model.html").as_uri())
     for _ in range(3):
         model.click("#big")
     model.wait_for_timeout(500)
-    expected = [model.locator(f"#{id} path").get_attribute("d") for id in ("big", "un", "pa")]
+    expected = model.locator("#cut").get_attribute("d")
     page = open_device(run_server())
     ours = page.evaluate(
         """async () => {
-            const { outlines, shapesOf } = await import('/shape.js');
-            const d = outlines(shapesOf('przyklad')(40));
-            return [d.big, d.undo, d.pause];
+            const { layoutFor, outlines, shapesOf } = await import('/shape.js');
+            return outlines(shapesOf('przyklad')(40), layoutFor(360, 690)).sockets;
         }"""
     )
-    assert ours == expected
+    assert ours == expected[expected.index("M54 54") :]

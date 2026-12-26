@@ -138,7 +138,7 @@ Model: `docs/remote-model.html`. It works when opened in a browser.
 - **The remote screen is a jigsaw.** The big piece counts a placed piece, and "Cofnij" and "Pauza" are the pieces below it. The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
-- The jigsaw fills the screen of any proportions: the pieces get longer, while the tabs keep their size and place along the edge.
+- The jigsaw fills a screen of any proportions, but the big piece keeps the proportions from the model. Unlike in the model, there is an orange piece between it and the controls. The rest of the screen is filled with neighbouring orange pieces that run off its edges.
 - During a pause a small arrow at the bottom shows that there is something below.
 - During a pause the big piece slides slightly out of the jigsaw.
 - Flat colours, no gradients or shadows: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.

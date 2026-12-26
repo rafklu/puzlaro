@@ -1,6 +1,6 @@
 /* The remote screen: three jigsaw pieces. Look and motion as in docs/remote-model.html. */
 import { duration, pieces, t } from '/i18n.js';
-import { blend, layoutFor, outlines, shapesOf } from '/shape.js';
+import { blend, layoutFor, neighboursOf, outlines, shapesOf } from '/shape.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,10 +13,11 @@ export function setText(element, text) {
 export class Remote {
   #game = null;
   #shapes = null;
+  #neighbours = null;
   #count = -1;
   #drawn = null;
   #frame = 0;
-  #layout = layoutFor(360, 520);
+  #layout = layoutFor(360, 690);
 
   constructor({ onPiece, onUndo, onPause }) {
     for (const [id, action] of [['big', onPiece], ['undo', onUndo], ['pause', onPause]]) {
@@ -34,6 +35,7 @@ export class Remote {
     if (view.game !== this.#game) {
       this.#game = view.game;
       this.#shapes = shapesOf(view.game);
+      this.#neighbours = neighboursOf(view.game);
       this.#count = -1;
       this.#drawn = null;
     }
@@ -55,14 +57,14 @@ export class Remote {
     const { clientWidth, clientHeight } = $('jigsaw');
     if (!clientWidth || !clientHeight) return;
     const layout = this.#layout = layoutFor(clientWidth, clientHeight);
-    const { width, height, middle, centre, bottom } = layout;
+    const { width, height, middle, centre, controls } = layout;
     $('jigsaw').setAttribute('viewBox', `0 0 ${width} ${height}`);
     const place = (element, x, y) => { element.setAttribute('x', x); element.setAttribute('y', y); };
     place($('timer'), middle, centre + 17);
     place($('count'), middle, centre + 51);
-    const labels = (bottom + height) / 2 + 22;
-    place($('undo').lastChild, width / 4 - 4, labels);
-    place($('pause').lastChild, width * 3 / 4 + 4, labels);
+    const labels = (controls + height) / 2 + 12;
+    place($('undo').lastChild, middle - 94, labels);
+    place($('pause').lastChild, middle + 94, labels);
     $('big').style.transformOrigin = `${middle}px ${centre}px`;
     if (this.#drawn) this.#draw(this.#drawn);
   }
@@ -82,8 +84,8 @@ export class Remote {
 
   #draw(shape) {
     this.#drawn = shape;
-    const d = outlines(shape, this.#layout);
+    const d = outlines(shape, this.#layout, this.#neighbours);
     for (const id of ['big', 'undo', 'pause']) $(id).firstChild.setAttribute('d', d[id]);
-    $('cut').setAttribute('d', d.cut);
+    $('cut').setAttribute('d', d.around + d.sockets);
   }
 }
