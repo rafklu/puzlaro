@@ -25,7 +25,7 @@ const remote = new Remote({
   pause: togglePause,
   role: leaveRole,
   finish: confirmed(text => remote.label('finish', text)),
-}, () => render());
+});
 let codeScreen = ''; // the screen for which the QR code was loaded last
 const displayInvitation = new Invitation(document.querySelector('[data-for=display] [data-invitation]'));
 
