@@ -407,6 +407,10 @@ def create() -> None:
         return call
 
     template = "debian-13-standard_13.10-1_amd64.tar.zst"
+    latest = "https://github.com/rafklu/puzlaro/releases/latest/download/proxmox.sh"
+    for command in (f'bash -c "$(curl -fsSL {latest})"', f"curl -fsSLO {latest}",
+                    "pct exec 105 -- /usr/bin/puzlaro-update"):  # fmt: skip
+        assert command in container.README, f"not in README: {command}"
     with GitHub("create") as github, Machine("create") as machine, tempfile.TemporaryDirectory() as folder:
         machine.sh("apt-get -qq update; apt-get -qq -y install --no-install-recommends curl ca-certificates")
         machine.write("/usr/local/bin/pct", PROXMOX.encode())

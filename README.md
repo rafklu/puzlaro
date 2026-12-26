@@ -72,6 +72,38 @@ docker run -d --name puzlaro --restart unless-stopped -p 8080:8080 -v puzlaro:/d
 
 To update it, run `docker pull ghcr.io/rafklu/puzlaro`, `docker rm -f puzlaro` and the command above again. `docker cp puzlaro:/data/games games` copies the games to an ordinary folder.
 
+## On Proxmox VE
+
+A server with Proxmox VE 8.4 or 9 and an Intel or AMD processor does not need Docker. One command makes a small container with Debian and installs Puzlaro in it.
+
+> This works from the first release on. While the [list of releases](https://github.com/rafklu/puzlaro/releases) is empty, the command ends with the error 404.
+
+In the Proxmox panel choose your server, open "Shell" and paste this:
+
+```
+bash -c "$(curl -fsSL https://github.com/rafklu/puzlaro/releases/latest/download/proxmox.sh)"
+```
+
+The script shows the settings, asks for a yes and at the end prints the address to open on a phone. From there follow step 3 above. The container has 1 processor core, 512 MB of memory and a 20 GB disk, and it starts together with the server.
+
+The script runs as root on your server. To read it first, and to see the settings that you can change:
+
+```
+curl -fsSLO https://github.com/rafklu/puzlaro/releases/latest/download/proxmox.sh
+less proxmox.sh
+PUZLARO_DISK=50 bash proxmox.sh
+```
+
+Run the commands below in the same "Shell", with the number of your container in place of 105.
+
+- **Update:** `pct exec 105 -- /usr/bin/puzlaro-update`, when nobody is playing. It also updates Debian. If the new version does not start, the previous one comes back. Your games, photos and the certificate stay.
+- **Backup:** an ordinary Proxmox backup of the container has everything. The key of the certificate is in it too, so do not give it to anyone else.
+- **More space:** `pct resize 105 rootfs +20G`.
+- **Logs:** `pct exec 105 -- journalctl -u puzlaro`. They need the option "nesting", which the script turns on, so leave it on.
+- **Removal, together with all games and photos:** `pct stop 105` and then `pct destroy 105`.
+
+Give the container a fixed address in your router, so that the phones find it every time. There are no passwords, so **do not expose it to the internet**.
+
 ## When something does not work
 
 - **The phone does not open the address.** Check that it is in the same Wi-Fi as the computer, and not in the guest network, which often separates devices from each other. On Windows allow Docker through the firewall when the system asks.
@@ -98,7 +130,7 @@ uv run python -m app
 uv run pytest
 ```
 
-Read `CLAUDE.md` for the rules of the project and `docs/SPEC.md` for the design. To try the image: `docker build -t ghcr.io/rafklu/puzlaro .` and `uv run python tests/container.py`. The trial clones the last commit and follows this README.
+Read `CLAUDE.md` for the rules of the project and `docs/SPEC.md` for the design. To try the image: `docker build -t ghcr.io/rafklu/puzlaro .` and `uv run python tests/container.py`. The trial clones the last commit and follows this README. `uv run python tests/lxc.py` tries out the installation for Proxmox, also with Docker.
 
 ## About the name
 
