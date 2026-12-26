@@ -54,6 +54,12 @@ function choose(name) {
   history.pushState({ role: name }, '');
 }
 
+/* An app opened from the home screen icon has no "back", so every role has a button for this. */
+function leaveRole() {
+  history.replaceState(null, '');
+  setRole(null);
+}
+
 function viewName(view) {
   if (!table.ready) return 'connecting';
   if (!view || view.status === 'finished') return 'start';
@@ -117,7 +123,7 @@ $('return').addEventListener('click', () => { act('resume'); choose('remote'); }
 $('display-undo').addEventListener('click', () => act('undo'));
 $('display-pause').addEventListener('click', togglePause);
 for (const button of all('button[data-role]')) button.addEventListener('click', () => choose(button.dataset.role));
-for (const button of all('[data-change-role]')) button.addEventListener('click', () => history.back());
+for (const button of all('[data-change-role]')) button.addEventListener('click', leaveRole);
 
 /* Ending cannot be undone, so the button asks once more. */
 for (const button of all('[data-finish]')) {

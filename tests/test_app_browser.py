@@ -224,6 +224,32 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
     expect(code).to_be_hidden()
 
 
+def test_every_screen_has_its_own_way_back(run_server, open_device):
+    """An app opened from the home screen icon on an iPhone has no back button."""
+    port = run_server()
+    page = open_device(port, height=664)
+    start(page)
+    change = page.locator("[data-for=remote] [data-change-role]")
+    expect(change).to_be_hidden()
+    page.click("#pause")
+    expect(change).to_be_in_viewport(ratio=1)
+    change.click()
+    for role in ("camera", "display"):
+        join(page, role)
+        page.locator(f"[data-for={role}] [data-change-role]").click()
+    view(page, "join")
+    page.click("[data-role=remote]")
+    page.reload()  # the role is remembered, the way back must still work
+    view(page, "remote")
+    change.click()
+    view(page, "join")
+
+    for path in ("probe.html", "trust.html"):
+        page.goto(f"http://localhost:{port}/{path}")
+        page.click("text=Wróć do aplikacji")
+        view(page, "join")
+
+
 def test_role_survives_a_reload_and_back_leads_to_the_choice(run_server, open_device):
     port = run_server()
     page = open_device(port)

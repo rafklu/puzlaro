@@ -12,6 +12,7 @@ The interface is in Polish, so this document quotes its labels in Polish:
 | "Cofnij" | undo |
 | "Pauza" | pause |
 | "Zakończ grę" | end the game |
+| "Zmień rolę" | change the role of this device |
 | "Wróć do gry" | return to the game |
 | "Trwa gra" | a game is in progress |
 | "Klikam" | I'm clicking: join as a remote |
@@ -33,7 +34,7 @@ Each click means that a piece has been placed and triggers a photo of the table.
 - **The game belongs to the brain, not to a device.** A phone may run out of battery and the game goes on.
 - **No device is mandatory.** One phone is enough to play. Each additional device only adds data.
 - **We work as a team.** No scores, buttons or rankings for individuals.
-- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. Only during a pause are the QR code and "Zakończ grę" added.
+- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. Only during a pause are the QR code, "Zmień rolę" and "Zakończ grę" added.
 - **Data stays at home.** Photos do not leave the home network and do not go into git.
 - **Raw photos and events are kept forever.** The analysis can always be recomputed.
 - **Anyone can run it at home.** A ready-made container image, one command, settings in the browser. No assumptions about the author's network, domain or hardware.
@@ -122,7 +123,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
 - "Zakończ grę" is on the display, and on the remote only during a pause. It asks once more, because an ended game cannot be resumed.
 - The display also has "Cofnij" and "Pauza", so that a laptop alone is enough to play. The space bar counts a piece wherever the focus is.
-- The system "back" gesture leads from a role to the choice of roles, so the remote needs no extra button.
+- "Zmień rolę" leads from a role to the choice of roles. It is on the display and the camera, and on the remote only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
 - A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.
 - After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
 - A game in which nobody has clicked yet does not close by itself. A button on the display or camera closes it.

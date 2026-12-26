@@ -81,5 +81,5 @@
   "trust.android2": "Otwórz Ustawienia, wyszukaj \"certyfikat CA\" i wybierz instalację z pamięci telefonu.",
   "trust.android3": "Potwierdź ostrzeżenie i wskaż plik puzlaro-ca.crt.",
   "trust.names": "Nazwy w ustawieniach mogą się trochę różnić między wersjami systemu.",
-  "trust.back": "Wróć do prób"
+  "trust.back": "Wróć do aplikacji"
 }

@@ -22,7 +22,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .control { background: var(--yellow); color: var(--ink); font-size: 1.25rem; min-height: 4rem; }
 .plain { background: transparent; color: var(--text); border: 2px solid var(--line); }
 .row { display: flex; gap: .75rem; }
-.row > * { flex: 1; }
+.row > * { flex: 1; min-width: 0; }
 .links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: 2.5rem; font-size: .9rem; }
 a { color: inherit; }
 .hint, .label { color: var(--quiet); font-size: .95rem; }
@@ -36,10 +36,11 @@ a { color: inherit; }
 #big { transition: transform .25s ease-out; transform-origin: 180px 219px; }
 #big.out { transform: translateY(-7px) rotate(-2.5deg) scale(.96); }
 
-.paused-panel { display: grid; grid-template-columns: 8rem 1fr; gap: .5rem 1rem; align-items: center; max-width: 26rem; margin: .75rem auto 0; }
+.paused-panel { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: .5rem 1rem; align-items: center; max-width: 26rem; margin: .75rem auto 0; }
 .paused-panel [data-invitation], .paused-panel .invitation { display: contents; }
 .paused-panel img { grid-row: span 2; }
-.paused-panel button { margin: 0; }
+.paused-panel .row { gap: .5rem; }
+.paused-panel .row button { margin: 0; padding: .4rem .2rem; font-size: 1rem; line-height: 1.2; }
 .paused-panel form, .paused-panel [data-invitation] > button { grid-column: 1 / -1; }
 .paused-panel form button { margin: .75rem 0; }
 .invitation { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; align-items: center; }
