@@ -120,7 +120,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
 - When idle, a photo is taken every 20 s, even if there is no remote. During a pause, none are taken.
 - "Cofnij" removes the last click from this device, not someone else's. The photo stays.
-- "Pauza" works for everyone. Clicking the big piece during a pause only resumes the game and does not count a piece.
+- "Pauza" works for everyone. "Wznów" and the space bar resume the game and do not count a piece.
 - The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
 - "Zakończ grę" is on the display, and on the remote only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
 - The display also has "Cofnij" and "Pauza", so that a laptop alone is enough to play. The space bar counts a piece wherever the focus is.
@@ -141,7 +141,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
-- **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. On that side the big piece shows a large QR code for guests, and around it are "Zmień rolę" at the top left, the stopped timer with the piece count at the top right (not a button), "Zakończ grę" at the bottom left and "Wznów" at the bottom right. "Wznów" stays yellow, because it leads back to the game. A tap on the big piece also resumes the game.
+- **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. On that side the big piece shows a large QR code for guests, and around it are "Zmień rolę" at the top left, the stopped timer with the piece count at the top right (not a button), "Zakończ grę" at the bottom left and "Wznów" at the bottom right. "Wznów" stays yellow, because it leads back to the game. A tap on the QR code does nothing. Only when there is no code to show does the big piece keep the timer and resume the game.
 - Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.
 - The shelf and settings are calm, and the box photo is the main element.

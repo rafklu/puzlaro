@@ -237,7 +237,10 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
         "none",
         "matrix(1, 0, 0, 1, 0, 0)",
     )  # not tilted
-    page.click("#big")
+    page.locator("#big").dispatch_event("click")
+    page.wait_for_timeout(500)
+    expect(code).to_be_visible()  # a tap on the code changes nothing
+    page.click("#pause")
     expect(code).to_be_hidden()
     expect(page.locator("#status")).to_be_hidden()
     count(page, "1 element")

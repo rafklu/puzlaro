@@ -21,6 +21,7 @@ export class Remote {
   #drawn = null;
   #frame = 0;
   #code = null; // address of the QR code picture
+  showsCode = false;
   #layout = layoutFor(360, 640);
 
   /* `actions`: what to do for each piece, by its identifier. */
@@ -59,9 +60,11 @@ export class Remote {
     const label = view.paused ? t('remote.tapToResume') : pieces(view.count);
     setText($('count'), connected ? label : `${label}, ${t('remote.offline')}`);
     this.label('pause', t(view.paused ? 'remote.resume' : 'remote.pause'));
-    $('big').setAttribute('aria-label', t(view.paused ? 'remote.tapToResume' : 'remote.piece'));
     // Guests cannot join while the brain is out of reach, so then the timer stays in the middle.
-    const showsCode = view.paused && connected && Boolean(this.#code);
+    const showsCode = this.showsCode = view.paused && connected && Boolean(this.#code);
+    const role = showsCode ? 'guest.qr' : view.paused ? 'remote.tapToResume' : 'remote.piece';
+    $('big').setAttribute('aria-label', t(role));
+    $('big').setAttribute('aria-disabled', showsCode);
     const [number, word] = pieces(view.count).split(' ');
     setText($('status-time'), time);
     setText($('status-count'), number);

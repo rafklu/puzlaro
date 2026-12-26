@@ -51,6 +51,7 @@ body[data-view=remote]:has(#jigsaw.back) { background: var(--board-back); }
 #jigsaw.back #finish.sure > .control-piece { fill: var(--red); }
 #jigsaw #finish.sure .label { fill: #fff; }
 .plain.sure { background: var(--red); border-color: var(--red); color: #fff; }
+#jigsaw #big[aria-disabled=true] { cursor: default; }
 #jigsaw #status { fill: var(--ink); cursor: default; }
 
 .invitation { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; align-items: center; }

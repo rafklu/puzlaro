@@ -20,7 +20,8 @@ let greeted = false;
 const rolesNow = () => ({ remote: ['remote'], camera: ['camera'], display: ['display', 'remote'] })[role?.name] ?? [];
 const table = new Table(rolesNow);
 const remote = new Remote({
-  big: pressPiece,
+  // The QR code is only for scanning: a tap on it must not start the game.
+  big: () => { if (!remote.showsCode) pressPiece(); },
   undo: () => act('undo'),
   pause: togglePause,
   role: leaveRole,
