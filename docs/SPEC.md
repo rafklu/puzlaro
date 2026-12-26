@@ -89,6 +89,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 - **A clone is enough.** The repository is public. Whoever clones it runs `docker compose up -d` and plays: `compose.yml` builds the image from the cloned files, so it needs no registry, account or settings. The data is in the folder `data` of the clone, which Git ignores, so `git pull` and `docker compose up -d --build` update the app and leave the games.
 - Every release is also a public image for `amd64` and `arm64`, with version numbers, for those who prefer one `docker run` command without cloning.
+- `puzlaro-update` in that container prepares the new version next to the old one, switches to it and checks if it answers. If not, the previous version comes back, and after an interrupted update the next run brings it back first. It never writes to the data folder.
 - GitHub builds the image on every push, clones the repository like a stranger and plays a short game against the real container on both platforms: first visit, certificate, pieces, a photo, a restart and an update. Only a version tag publishes it, under the version number and as `latest`.
 - The app in the container does not run as root. It takes over the owner of the data folder, so the photos belong to the person who made the folder.
 - First opening: the address and certificate set themselves up, and then "Układamy" is available right away. No mandatory fields or accounts.

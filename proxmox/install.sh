@@ -71,6 +71,8 @@ activate() {
     ln -sfn "$release" "$ROOT/next"
     mv -T "$ROOT/next" "$ROOT/current" # one step: there is always a version to start
     install -m 644 "$release/proxmox/puzlaro.service" /etc/systemd/system/puzlaro.service
+    chmod 755 "$release/proxmox/update.sh"
+    ln -sf "$ROOT/current/proxmox/update.sh" /usr/bin/puzlaro-update
     systemctl daemon-reload
     systemctl enable --quiet puzlaro
     systemctl restart puzlaro

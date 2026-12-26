@@ -12,6 +12,7 @@ Not a pytest file: GitHub runs it, see .github/workflows/ci.yml.
 """
 
 import asyncio
+import hashlib
 import io
 import os
 import re
@@ -38,6 +39,32 @@ UNPACK = """
     folder=/opt/puzlaro/releases/{version}
     mkdir -p "$folder"
     tar -xzf /root/puzlaro.tar.gz -C "$folder" --strip-components=1 --no-same-owner
+"""
+
+
+# The addresses of GitHub releases that the scripts use. The newest version is in the file "latest".
+GITHUB = """
+import http.server, pathlib, time
+class Releases(http.server.SimpleHTTPRequestHandler):
+    def do_HEAD(self):
+        latest = pathlib.Path("latest")
+        if self.path == "/releases/latest":
+            self.send_response(302)
+            tag = f"/tag/{latest.read_text()}" if latest.exists() else ""
+            self.send_header("Location", "/releases" + tag)
+            self.end_headers()
+        elif self.path.startswith("/releases/tag/") or self.path == "/releases":
+            self.send_response(200)
+            self.end_headers()
+        else:
+            super().do_HEAD()
+    def do_GET(self):
+        silent = pathlib.Path("silent")
+        if silent.exists():
+            silent.unlink()
+            time.sleep(600)
+        super().do_GET()
+http.server.ThreadingHTTPServer(("", 80), Releases).serve_forever()
 """
 
 
@@ -135,6 +162,32 @@ class Machine:
         self.step(f"installed in {time.monotonic() - started:.0f} s")
 
 
+class GitHub:
+    """Serves releases under http://<name>/releases in the network of the test."""
+
+    def __init__(self, part: str):
+        self.name = f"{NETWORK}-{part}-github"
+        self.releases = f"http://{self.name}/releases"
+
+    def __enter__(self):
+        docker("run", "-d", "--name", self.name, "--network", NETWORK, "-w", "/srv",
+               "python:3.13-slim", "python", "-c", GITHUB)  # fmt: skip
+        return self
+
+    def __exit__(self, *_):
+        docker("rm", "-f", "-v", self.name, check=False)
+
+    def write(self, path: str, content: bytes) -> None:
+        docker("exec", "-i", self.name, "sh", "-c", f'mkdir -p "$(dirname {path})" && cat > {path}', data=content)
+
+    def publish(self, version: str, packed: bytes, checksum: str | None = None) -> None:
+        folder, name = f"releases/download/v{version}", f"puzlaro-{version}.tar.gz"
+        checksum = checksum or hashlib.sha256(packed).hexdigest()
+        self.write(f"{folder}/{name}", packed)
+        self.write(f"{folder}/SHA256SUMS", f"{'0' * 64}  proxmox.sh\n{checksum}  {name}\n".encode())
+        self.write("latest", f"v{version}".encode())
+
+
 def wait_until(check: Callable[[], bool], what: str, seconds=20) -> None:
     for _ in range(seconds * 4):
         if check():
@@ -197,7 +250,104 @@ def install() -> None:
         machine.step("PORT in /etc/puzlaro.env changes the port")
 
 
-PARTS = {"install": install}
+@contextmanager
+def installed(part: str):
+    """A container with some data and the releases that it can update to."""
+
+    def puzlaro_update(expected: str, works=True) -> None:
+        result = machine.run("env", f"PUZLARO_RELEASES={github.releases}", "/usr/bin/puzlaro-update", check=False)
+        assert (result.returncode == 0) == works and expected in text(result), text(result)
+        assert answers(machine), "the app does not answer"
+        assert machine.data() == data, "the update has changed the data"
+
+    def state() -> tuple[str, str]:
+        return machine.sh("basename $(readlink /opt/puzlaro/current)"), machine.pid()
+
+    def versions() -> list[str]:
+        return machine.sh("ls /opt/puzlaro/releases").split()
+
+    with GitHub(part) as github, Machine(part) as machine:
+        machine.install()
+        machine.sh("curl -fs -H 'Host: 192.168.1.20:8080' http://127.0.0.1:8080/puzlaro-ca.crt >/dev/null")
+        machine.sh("runuser -u puzlaro -- sh -c 'umask 077; mkdir -p ~/games/1; echo a photo > ~/games/1/1.jpg'")
+        data = machine.data()
+        assert "ca" in data and "1.jpg" in data, data
+        yield SimpleNamespace(
+            machine=machine, github=github, data=data, update=puzlaro_update, state=state, versions=versions
+        )
+
+
+def update() -> None:
+    with installed("update") as test:
+        machine, github, puzlaro_update = test.machine, test.github, test.update
+        state, versions = test.state, test.versions
+        puzlaro_update("there is no release yet", works=False)
+        github.publish(VERSION, package())
+        # The first update also brings new Debian packages, so the app may start again.
+        puzlaro_update(f"version {VERSION} is the newest one")
+        before = state()
+        puzlaro_update(f"version {VERSION} is the newest one")
+        assert state() == before, "a restart without a reason"
+        machine.step("no release or no new release: nothing changes")
+
+        github.publish("7.1", package("7.1"), checksum="1" * 64)
+        puzlaro_update("wrong checksum", works=False)
+        assert state() == before
+        machine.step("a wrong checksum stops the update, the game goes on")
+
+        github.publish("7.1", package("7.1"))
+        github.write("silent", b"")  # the first download never answers
+        puzlaro_update(f"updated from version {VERSION} to 7.1")
+        assert state()[0] == "7.1" and versions() == [VERSION, "7.1"]
+        machine.step("an update, also after a download that went silent, the data is the same")
+
+        before = state()
+        broken_lock = {"uv.lock": lambda old: re.sub(r"sha256:[0-9a-f]{8}", "sha256:00000000", old)}
+        github.publish("7.2", package("7.2", broken_lock))
+        puzlaro_update("the update to version 7.2 failed, version 7.1 stays", works=False)
+        assert state() == before and versions() == [VERSION, "7.1"]
+        machine.step("a library with a wrong checksum stops the update, the game goes on")
+
+        broken_app = {"app/__main__.py": lambda old: "raise SystemExit('broken')\n" + old}
+        github.publish("7.3", package("7.3", broken_app))
+        puzlaro_update("the update to version 7.3 failed, version 7.1 stays", works=False)
+        assert state()[0] == "7.1" and versions() == [VERSION, "7.1"]
+        machine.step("a version that does not start: the previous one comes back")
+
+
+def interrupted() -> None:
+    def killed(line: str) -> Callable[[str], str]:
+        """The whole update dies in the middle, like after a power cut, just before this line."""
+        return lambda old: old.replace(line, f"kill -9 $PPID $$\n{line}", 1)
+
+    with installed("interrupted") as test:
+        machine, github, puzlaro_update = test.machine, test.github, test.update
+        moments = {
+            "7.4": ('    say "installing Python libraries"', "before the switch"),
+            "7.5": ("    install -m 644", "after the switch, before the restart"),
+            "7.6": ('    say "version $version is running"', "after the restart"),
+        }
+        for version, (line, moment) in moments.items():
+            github.publish(version, package(version, {"proxmox/install.sh": killed(line)}))
+            result = machine.run(
+                "env", f"PUZLARO_RELEASES={github.releases}", "/usr/bin/puzlaro-update", check=False
+            )
+            assert result.returncode == 137, text(result)
+            assert answers(machine) and machine.data() == test.data
+            github.publish(VERSION, package())
+            puzlaro_update("the last update was interrupted")
+            assert test.state()[0] == VERSION
+            machine.step(f"an update killed {moment}: the next one returns to the previous version")
+
+        github.publish("8.0", package("8.0"))
+        puzlaro_update(f"updated from version {VERSION} to 8.0")
+        github.publish("8.1", package("8.1"))
+        puzlaro_update("updated from version 8.0 to 8.1")
+        assert test.versions() == ["8.0", "8.1"]
+        machine.step("good versions install after that, only the previous one is kept")
+
+
+PARTS = {"install": install, "update": update, "interrupted": interrupted}
 
 
 def report(parts: dict[str, Future]) -> None:
