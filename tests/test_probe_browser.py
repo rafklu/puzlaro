@@ -25,7 +25,7 @@ def browser():
             except Error:
                 continue
         else:
-            pytest.skip("brak Chromium, Chrome i Edge")
+            pytest.skip("no Chromium, Chrome or Edge")
         yield browser
         browser.close()
 

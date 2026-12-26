@@ -1,67 +1,69 @@
-# Krok 1: gra z dowolnego zestawu urządzeń
+# Step 1: a game on any set of devices
 
-**Cel:** zagrać prawdziwą partię i mieć na dysku komplet zdjęć i kliknięć.
+**Goal:** play a real game and end up with a complete set of photos and clicks on disk.
 
-**W zakresie:** obraz kontenera z automatycznym HTTPS, start gry z telefonu, piloty, kamery, podgląd z kodem QR, dźwięki urządzeń, zapis zdjęć i zdarzeń.
+**In scope:** a container image with automatic HTTPS, starting a game from a phone, remotes, cameras, a display with a QR code, device sounds, saving photos and events.
 
-**Poza zakresem:** tryb głosowy, półka i kod kreskowy, analiza obrazu, mapa na żywo. Komunikację zaprojektuj tak, żeby głos był później tylko kolejnym źródłem kliknięć.
+**Out of scope:** voice mode, the shelf and barcodes, image analysis, a live map. Design the communication so that voice can later be just another source of clicks.
 
-## Etapy
+The Polish interface labels quoted here are translated in `docs/SPEC.md`.
 
-Po każdym etapie: testy przechodzą, commit, lista do sprawdzenia na telefonie i stop.
+## Stages
 
-### A. Próba łączności
+After each stage: tests pass, commit, a list of things to check on a phone, and stop.
 
-Największe ryzyko, dlatego pierwsze. Minimalna strona bez gry i bez wyglądu.
+### A. Connectivity probe
 
-- Kontener odczytuje adres z pierwszego wejścia po HTTP, tworzy własny urząd i certyfikat, przekierowuje na HTTPS.
-- Strona pokazuje wynik czterech prób: WebSocket, SSE z POST, kamera, dźwięk po dotknięciu.
-- Użytkownik sprawdza ją na iPhonie i Androidzie, w przeglądarce i z ikony na ekranie głównym.
+The biggest risk, so it comes first. A minimal page with no game and no visual design.
 
-**Wynik:** decyzja, czy na iPhonie wystarczy zapasowy kanał, czy trzeba instalować certyfikat. Dopisz ją do `docs/SPEC.md`.
+- The container reads its address from the first HTTP visit, creates its own CA and certificate, and redirects to HTTPS.
+- The page shows the results of four probes: WebSocket, SSE with POST, camera, sound after a tap.
+- The user checks it on an iPhone and on Android, in the browser and from the home screen icon.
 
-### B. Silnik gry
+**Outcome:** a decision whether the fallback channel is enough on an iPhone or the certificate has to be installed. Add it to `docs/SPEC.md`.
 
-`app/game.py` i zapis zdarzeń, bez interfejsu.
+### B. Game engine
 
-- Kliknięcia, cofnięcie z danego urządzenia, pauza, automatyczne zamknięcie i wznowienie.
-- Odtworzenie stanu z `events.jsonl`, odporność na powtórzone i spóźnione zdarzenia.
-- Test na scenariuszu z pierwszej gry: 194 elementy w 38 minut, odstępy od 0,4 s.
+`app/game.py` and event storage, without an interface.
 
-### C. Pilot i podgląd
+- Clicks, undo from a given device, pause, automatic closing and resuming.
+- Restoring state from `events.jsonl`, resilience to repeated and late events.
+- A test based on the first game: 194 pieces in 38 minutes, intervals from 0.4 s.
 
-- Ekran pilota według `docs/pilot-wzor.html`, ten sam kształt na wszystkich pilotach.
-- Przydział dźwięków i granie po `ack`.
-- „Trwa gra”: „Klikam”, „Jestem kamerą”, „Tylko patrzę”.
-- Praca bez sieci i dosyłanie zaległych kliknięć.
+### C. Remote and display
 
-### D. Kamera
+- The remote screen follows `docs/pilot-wzor.html`, with the same shape on all remotes.
+- Assigning sounds and playing them after an `ack`.
+- "Trwa gra": "Klikam", "Jestem kamerą", "Tylko patrzę".
+- Working offline and sending pending clicks later.
 
-- Zdjęcie 1,5 s po kliknięciu, wspólne dla kliknięć z tego okna, i co 20 s w ciszy.
-- Najwyższa rozdzielczość, jaką daje przeglądarka. Zapisz ją w zdarzeniu.
-- Kolejka zdjęć na urządzeniu i ponawianie wysyłki.
+### D. Camera
 
-### E. Wydanie
+- A photo 1.5 s after a click, shared by all clicks within that window, and every 20 s when idle.
+- The highest resolution the browser provides. Record it in the event.
+- A photo queue on the device and upload retries.
 
-- Obraz dla `amd64` i `arm64`, `compose.yml`, README sprawdzone na czystym komputerze.
+### E. Release
 
-## Kryteria odbioru
+- An image for `amd64` and `arm64`, `compose.yml`, and a README checked on a clean computer.
 
-1. Telefon otwiera adres, raz akceptuje certyfikat i zaczyna grę jednym przyciskiem, na Androidzie i na iPhonie.
-2. Gra działa na jednym telefonie, bez kamery i bez laptopa.
-3. Gra działa z samą kamerą: zdjęcia powstają co 20 s.
-4. Drugi telefon otwiera ten sam adres, widzi trwającą grę i dołącza jako kamera.
-5. Laptop jest naraz kamerą, podglądem i pilotem pod spacją.
-6. Dwa piloty klikają naraz, a licznik się zgadza.
-7. Po kliknięciu kształt zmienia się na wszystkich pilotach, a dźwięk słychać tylko z tego naciśniętego.
-8. Dwa urządzenia mają różne dźwięki.
-9. Po kliknięciu plik zdjęcia pojawia się w folderze gry w ciągu 5 s.
-10. „Cofnij” na jednym telefonie nie usuwa kliknięcia z drugiego i przywraca poprzedni kształt.
-11. „Pauza” zatrzymuje stoper i zdjęcia na wszystkich urządzeniach.
-12. Pilot traci sieć, dostaje 3 kliknięcia i wraca: licznik rośnie dokładnie o 3.
-13. Po zamknięciu strony kamery pilot w ciągu 15 s pokazuje „Brak kamery”.
-14. Restart kontenera w trakcie gry nie gubi stanu.
-15. Osoba, która nie zna projektu, zaczyna grę w 5 minut według README, bez edytowania plików.
-16. Ten sam obraz działa na `amd64` i `arm64`.
+## Acceptance criteria
 
-Do testów automatycznych: Chromium ze sztuczną kamerą (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`).
+1. A phone opens the address, accepts the certificate once and starts a game with one button, on Android and on an iPhone.
+2. The game works on a single phone, without a camera and without a laptop.
+3. The game works with only a camera: photos are taken every 20 s.
+4. A second phone opens the same address, sees the game in progress and joins as a camera.
+5. A laptop is a camera, a display and a space bar remote at the same time.
+6. Two remotes click at the same time and the count is correct.
+7. After a click the shape changes on all remotes, and only the one that was pressed plays a sound.
+8. Two devices have different sounds.
+9. After a click the photo file appears in the game folder within 5 s.
+10. "Cofnij" on one phone does not remove a click from another, and it restores the previous shape.
+11. "Pauza" stops the timer and the photos on all devices.
+12. A remote loses the network, receives 3 clicks and reconnects: the count goes up by exactly 3.
+13. After the camera page is closed, the remote shows "Brak kamery" within 15 s.
+14. Restarting the container during a game does not lose state.
+15. A person who does not know the project starts a game within 5 minutes by following the README, without editing any files.
+16. The same image works on `amd64` and `arm64`.
+
+For automated tests: Chromium with a fake camera (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`).

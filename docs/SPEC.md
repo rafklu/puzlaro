@@ -1,245 +1,260 @@
-# Puzlaro: specyfikacja
+# Puzlaro: specification
 
-Ustalenia projektowe: co budujemy i dlaczego. Zakres bieżących prac jest w `docs/KROK-1.md`.
+Design decisions: what we are building and why. The scope of current work is in `docs/KROK-1.md`.
 
-„Mózg” to kontener, a „pilot”, „kamera” i „podgląd” to role urządzeń.
+The "brain" is the container. "Remote", "camera" and "display" are device roles.
 
-## Cel
+The interface is in Polish, so this document quotes its labels in Polish:
 
-Układamy puzzle drużyną. Chcemy zobaczyć, jaką strategię przyjęliśmy i które obszary obrazka były najtrudniejsze, a które najłatwiejsze. Docelowo ma to pomóc ocenić trudność nowych puzzli przed ułożeniem.
+| Label | Meaning |
+|---|---|
+| "Układamy" | let's play: starts a game |
+| "Cofnij" | undo |
+| "Pauza" | pause |
+| "Zakończ grę" | end the game |
+| "Wróć do gry" | return to the game |
+| "Trwa gra" | a game is in progress |
+| "Klikam" | I'm clicking: join as a remote |
+| "Jestem kamerą" | I'm a camera: join as a camera |
+| "Tylko patrzę" | just watching: join as a display |
+| "Brak kamery" | no camera |
 
-Drugi cel to kronika kolekcji: chcemy wiedzieć, jakie puzzle mamy, które już układaliśmy i co na nich było.
+## Goal
 
-Każde kliknięcie oznacza ułożony element i wyzwala zdjęcie stołu. Nie rozpoznajemy, który element ktoś położył. Z serii zdjęć odtwarzamy, kiedy wypełniło się każde miejsce obrazka.
+We solve jigsaw puzzles as a team. We want to see what strategy we used and which areas of the picture were the hardest and the easiest. In the long run this should help us judge how hard a new puzzle is before we solve it.
 
-## Zasady
+The second goal is a chronicle of the collection: we want to know which puzzles we have, which we have already solved and what was on them.
 
-- **Prostota i wygoda są najważniejsze.** Od wyjęcia telefonu do pierwszego elementu są trzy ruchy: otwórz aplikację, wybierz puzzle, naciśnij „Układamy”. Funkcja, która dodaje krok przed pierwszym kliknięciem, trafia na po grze albo dzieje się sama.
-- **Gra należy do mózgu, a nie do urządzenia.** Telefon może się rozładować, a gra trwa dalej.
-- **Żadne urządzenie nie jest obowiązkowe.** Jeden telefon wystarczy, żeby zagrać. Każde kolejne tylko dodaje dane.
-- **Działamy jako drużyna.** Bez wyników, przycisków i rankingów dla osób.
-- **Pilot ma trzy rzeczy:** duży przycisk, „Cofnij” i „Pauza”. Nic więcej. Tylko w pauzie dochodzą kod QR i „Zakończ grę”.
-- **Dane zostają w domu.** Zdjęcia nie wychodzą z sieci domowej i nie trafiają do gita.
-- **Surowe zdjęcia i zdarzenia zostają na zawsze.** Analizę zawsze da się policzyć od nowa.
-- **Każdy może to uruchomić u siebie.** Gotowy obraz kontenera, jedna komenda, ustawienia w przeglądarce. Żadnych założeń o sieci, domenie ani sprzęcie autora.
-- Interfejs po polsku, a teksty w jednym pliku, żeby dało się dodać angielski.
+Each click means that a piece has been placed and triggers a photo of the table. We do not detect which piece someone placed. From the series of photos we reconstruct when each spot in the picture was filled.
 
-## Architektura
+## Principles
 
-Kontener Dockera („mózg”) działa na dowolnej infrastrukturze użytkownika: serwerze domowym, NAS, mini PC, Raspberry Pi albo laptopie. Podaje jedną aplikację WWW, trzyma półkę z puzzlami i stan gry, zapisuje dane. Wszystkie urządzenia to zwykłe przeglądarki, które otwierają ten sam adres.
+- **Simplicity and convenience matter most.** There are three moves from taking out the phone to the first piece: open the app, choose a puzzle, press "Układamy". A feature that adds a step before the first click is moved to after the game or happens by itself.
+- **The game belongs to the brain, not to a device.** A phone may run out of battery and the game goes on.
+- **No device is mandatory.** One phone is enough to play. Each additional device only adds data.
+- **We work as a team.** No scores, buttons or rankings for individuals.
+- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. Only during a pause are the QR code and "Zakończ grę" added.
+- **Data stays at home.** Photos do not leave the home network and do not go into git.
+- **Raw photos and events are kept forever.** The analysis can always be recomputed.
+- **Anyone can run it at home.** A ready-made container image, one command, settings in the browser. No assumptions about the author's network, domain or hardware.
+- The interface is in Polish, with all texts in one file so that English can be added.
 
-Na każdym urządzeniu wybiera się, w czym pomaga:
+## Architecture
 
-| Rola | Co robi | Typowe urządzenie |
+A Docker container (the "brain") runs on any infrastructure the user has: a home server, NAS, mini PC, Raspberry Pi or laptop. It serves one web app, keeps the puzzle shelf and the game state, and stores the data. All devices are ordinary browsers that open the same address.
+
+On each device the user chooses what it helps with:
+
+| Role | What it does | Typical device |
 |---|---|---|
-| Pilot, dowolnie wiele | klik, cofnij, pauza | telefon, klawiatura laptopa |
-| Kamera, dowolnie wiele | robi zdjęcia na polecenie mózgu, opcjonalnie słucha komend głosowych | telefon na statywie, laptop, kamera USB |
-| Podgląd, dowolnie wiele | licznik, stoper, kod QR dla gości, ostrzeżenia | laptop, tablet |
+| Remote, any number | click, undo, pause | phone, laptop keyboard |
+| Camera, any number | takes photos when the brain asks, optionally listens for voice commands | phone on a tripod, laptop, USB camera |
+| Display, any number | piece count, timer, QR code for guests, warnings | laptop, tablet |
 
-Jedno urządzenie może być naraz kamerą, pilotem i podglądem, np. laptop z klawiszem spacji.
+One device can be a camera, a remote and a display at the same time, e.g. a laptop with its space bar.
 
-**Kontener nigdy nie sięga do kamery sam.** Każda kamera dołącza przez przeglądarkę.
+**The container never accesses a camera itself.** Every camera joins through a browser.
 
-### Konfiguracje, które mają działać
+### Configurations that must work
 
-| Zestaw | Co powstaje |
+| Set | Result |
 |---|---|
-| 1 telefon w ręku | czasy i tempo, bez mapy |
-| 1 telefon na statywie | pełne dane: kamera i komendy głosowe (krok 3). Do tego czasu same zdjęcia co 20 s |
-| 2 telefony | pełne dane: pilot i kamera |
-| laptop z kamerą i telefon | pełne dane oraz podgląd na dużym ekranie |
-| sam laptop | pełne dane: kamera i spacja jako klik |
-| wiele pilotów i kamer | pełne dane, mniej zasłoniętych miejsc |
+| 1 phone in the hand | times and pace, no map |
+| 1 phone on a tripod | full data: camera and voice commands (step 3). Until then, only photos every 20 s |
+| 2 phones | full data: remote and camera |
+| laptop with a camera and a phone | full data and a display on a large screen |
+| laptop alone | full data: camera and the space bar as a click |
+| many remotes and cameras | full data, fewer obscured spots |
 
-### Adres i HTTPS
+### Address and HTTPS
 
-HTTPS jest potrzebny od kroku 1. Bez niego przeglądarka nie daje kamery, mikrofonu ani blokady wygaszania ekranu.
+HTTPS is needed from step 1. Without it the browser provides no camera, no microphone and no screen wake lock.
 
-- **Domyślnie własny certyfikat.** Kontener tworzy go przy pierwszym uruchomieniu. Użytkownik raz na urządzenie akceptuje ostrzeżenie przeglądarki, tak jak w Synology. Dzięki temu aplikacja działa w każdej sieci bez domeny.
-- **Opcjonalnie import certyfikatu** w ustawieniach (klucz i certyfikat), np. z Let's Encrypt dla własnej domeny. Wtedy ostrzeżenia nie ma.
-- **iPhone wymaga sprawdzenia na początku.** Według starszych zgłoszeń Safari otwiera stronę po zaakceptowaniu ostrzeżenia, ale odrzuca WebSocket z takim certyfikatem. Klient ma więc mieć zapasowy kanał (SSE i zwykłe POST), a ekran „Zaufaj temu serwerowi” ma pozwalać pobrać i zainstalować certyfikat.
-- **Adres ustala się sam.** Kontener nie zna adresu gospodarza w sieci, ale pozna go z pierwszego wejścia. Strona startowa działa po HTTP, odczytuje adres, pod którym ją otwarto, tworzy dla niego certyfikat i przekierowuje na HTTPS. Ten sam adres trafia do kodu QR. Wyjątek: jeśli ktoś otworzy stronę na komputerze z kontenerem przez `localhost`, kod QR z takim adresem nie zadziała w telefonie. Aplikacja ma wtedy raz poprosić o adres komputera w sieci i pokazać, gdzie go znaleźć. Zmienna `HOST_ADDR` zostaje tylko jako wyjście awaryjne.
-- Certyfikat wystawia lokalny urząd (CA) utworzony w kontenerze, osobny w każdej instalacji. Klucza nigdy nie wbudowujemy w obraz.
-- **Urząd może podpisywać tylko adresy lokalne** (sieci prywatne, `.local`, `.lan` i podobne) oraz nazwę, pod którą otwarto aplikację pierwszy raz. Kto ukradnie klucz, nie podszyje się nim pod bank. Pod inną nazwą aplikacja się nie otworzy.
-- **Jeden port na HTTP i HTTPS.** Serwer rozpoznaje rodzaj połączenia po pierwszym bajcie. Kontener nie wie, na jaki port wystawił go użytkownik, więc przekierowuje na ten sam adres i port, zmieniając tylko `http` na `https`.
-- Nowy adres serwera dopisujemy do certyfikatu. Telefony bez zainstalowanego urzędu zobaczą wtedy ostrzeżenie jeszcze raz.
-- Przez `localhost` strona działa po HTTP, bo przeglądarka i tak uznaje ten adres za bezpieczny.
+- **Our own certificate by default.** The container creates it on first run. The user accepts the browser warning once per device, as with Synology. This lets the app work on any network without a domain.
+- **Optional certificate import** in the settings (key and certificate), e.g. from Let's Encrypt for the user's own domain. There is no warning then.
+- **The iPhone has to be checked at the start.** According to older reports, Safari opens the page after the warning is accepted but rejects a WebSocket with such a certificate. The client must therefore have a fallback channel (SSE and plain POST), and the "Zaufaj temu serwerowi" (trust this server) screen must let the user download and install the certificate.
+- **The address sets itself.** The container does not know the host's address on the network, but learns it from the first visit. The start page works over HTTP, reads the address it was opened under, creates a certificate for it and redirects to HTTPS. The same address goes into the QR code. Exception: if someone opens the page through `localhost` on the computer running the container, a QR code with that address will not work on a phone. The app must then ask once for the computer's network address and show where to find it. The `HOST_ADDR` variable remains only as an emergency option.
+- The certificate is issued by a local certificate authority (CA) created in the container, separate for each installation. We never build the key into the image.
+- **The CA can sign only local addresses** (private networks, `.local`, `.lan` and similar) and the name under which the app was first opened. Someone who steals the key cannot use it to impersonate a bank. The app will not open under any other name.
+- **One port for HTTP and HTTPS.** The server recognises the connection type by the first byte. The container does not know which port the user exposed it on, so it redirects to the same address and port, changing only `http` to `https`.
+- When the server gets a new address, we add it to the certificate. Phones without the CA installed will then see the warning once more.
+- Through `localhost` the page works over HTTP, because the browser treats that address as secure anyway.
 
-### Dystrybucja
+### Distribution
 
-- Publiczny obraz dla `amd64` i `arm64`, z numerami wersji. Uruchomienie: jedna komenda `docker run` albo krótki `compose.yml` z jednym wolumenem na dane.
-- Pierwsze otwarcie: adres i certyfikat ustalają się same, a potem od razu „Układamy”. Żadnych obowiązkowych pól ani kont.
-- Reszta ustawień w aplikacji: komendy głosowe, dźwięki, własny certyfikat, opcjonalny PIN.
-- Aktualizacja obrazu nie rusza danych. Format danych ma numer wersji i migracje.
-- Bez telemetrii. Jedyne połączenie na zewnątrz to wyszukiwanie kodu kreskowego i da się je wyłączyć.
-- Aplikacja jest przeznaczona do sieci lokalnej. README ma ostrzegać, żeby nie wystawiać jej do internetu.
-- Model mowy jest w obrazie, więc głos działa bez internetu. Przed publikacją trzeba sprawdzić licencje modelu i bibliotek.
+- A public image for `amd64` and `arm64`, with version numbers. To run it: one `docker run` command or a short `compose.yml` with one data volume.
+- First opening: the address and certificate set themselves up, and then "Układamy" is available right away. No mandatory fields or accounts.
+- Other settings are in the app: voice commands, sounds, own certificate, optional PIN.
+- Updating the image does not touch the data. The data format has a version number and migrations.
+- No telemetry. The only outside connection is the barcode lookup, and it can be turned off.
+- The app is meant for a local network. The README must warn against exposing it to the internet.
+- The speech model is in the image, so voice works without the internet. The licences of the model and libraries must be checked before publication.
 
-### Komunikacja
+### Communication
 
-- WebSocket w obie strony: kliknięcia, stan, polecenia, sygnał życia.
-- Zdjęcia osobno, przez HTTP POST, żeby duży plik nie blokował poleceń. Dźwięk w trybie głosowym też osobnym połączeniem.
-- Każde kliknięcie i każde zdjęcie ma własny identyfikator nadany na urządzeniu. Ponowne wysłanie niczego nie dubluje.
+- WebSocket in both directions: clicks, state, commands, heartbeat.
+- Photos go separately, over HTTP POST, so that a large file does not block commands. Audio in voice mode also uses a separate connection.
+- Every click and every photo has its own identifier assigned on the device. Sending it again never creates a duplicate.
 
-| Kierunek | Wiadomość | Znaczenie |
+| Direction | Message | Meaning |
 |---|---|---|
-| pilot → mózg | `click`, `undo`, `pause`, `resume` | działania gracza |
-| mózg → urządzenie | `welcome` | numer dźwięku urządzenia, poprawka zegara, bieżący stan |
-| mózg → urządzenie | `ack` | akcja o danym identyfikatorze została wykonana; dopiero wtedy gra dźwięk |
-| mózg → wszyscy | `state` | identyfikator gry, licznik, stoper, pauza, stan kamer |
-| mózg → kamery | `take_photo` | numer zdjęcia i powód: `click` albo `idle` |
-| urządzenie → mózg | `hello`, `heartbeat` | rola, stały identyfikator urządzenia, sygnał życia |
+| remote → brain | `click`, `undo`, `pause`, `resume` | player actions |
+| brain → device | `welcome` | the device's sound number, clock correction, current state |
+| brain → device | `ack` | the action with the given identifier has been carried out; only then does the sound play |
+| brain → everyone | `state` | game identifier, piece count, timer, pause, camera status |
+| brain → cameras | `take_photo` | photo number and reason: `click` or `idle` |
+| device → brain | `hello`, `heartbeat` | role, permanent device identifier, heartbeat |
 
-### Zachowanie
+### Behaviour
 
-- „Układamy” otwiera grę i uruchamia stoper. Urządzenie, które ją zaczęło, staje się pilotem.
-- Można zacząć bez wybierania puzzli i przypisać je później.
-- Naraz trwa jedna gra. Kto otworzy aplikację w jej trakcie, widzi „Trwa gra” i wybiera: „Klikam”, „Jestem kamerą” albo „Tylko patrzę”.
-- Goście dołączają kodem QR. Pokazuje go podgląd oraz pilot, ale tylko w pauzie.
-- Czas nadaje mózg. Kliknięcie wysłane po zerwaniu połączenia niesie czas z telefonu, poprawiony o różnicę zegarów ustaloną przy połączeniu.
-- Zdjęcie powstaje 1,5 s po kliknięciu, żeby ręka zniknęła z kadru. Kliknięcia, które padną w tym oknie, dzielą jedno zdjęcie.
-- W ciszy zdjęcie powstaje co 20 s, także gdy nie ma żadnego pilota. W pauzie żadne.
-- „Cofnij” usuwa ostatnie kliknięcie z tego urządzenia, a nie cudze. Zdjęcie zostaje.
-- „Pauza” działa dla wszystkich. Klik dużego kawałka w pauzie tylko wznawia grę i nie liczy elementu.
-- Duży stoper na pilocie pokazuje czas od ostatniego elementu, a „Cofnij” przywraca poprzedni. Czas całej gry jest na podglądzie.
-- „Zakończ grę” jest na podglądzie oraz na pilocie, ale tylko w pauzie.
-- Po 30 minutach bez kliknięcia gra się zamyka. Następny klik ją wznawia i liczy element. Ekran startowy pokazuje wtedy „Wróć do gry” obok „Układamy”. Puzzle zostają na półce ze stanem „w trakcie” i można do nich wrócić innego dnia.
-- Gra, w której nikt jeszcze nie kliknął, nie zamyka się sama. Zamyka ją przycisk na podglądzie lub kamerze.
-- Gdy kamera przestaje odpowiadać, z ekranu pilota znika jeden z sąsiednich kawałków, a w jego miejscu jest napis „Brak kamery”. Podgląd pokazuje komunikat. Dźwięku nie ma.
-- Po zerwaniu połączenia urządzenie wraca samo, pamięta rolę i dosyła zaległe kliknięcia i zdjęcia.
-- Bez połączenia licznik i kształt na pilocie zmieniają się od razu. Dźwięki spóźnionych potwierdzeń nie grają.
+- "Układamy" opens a game and starts the timer. The device that started it becomes a remote.
+- A game can start without choosing a puzzle, and the puzzle can be assigned later.
+- Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses "Klikam", "Jestem kamerą" or "Tylko patrzę".
+- Guests join with a QR code. It is shown on the display, and on the remote only during a pause.
+- The brain assigns the time. A click sent after a lost connection carries the phone's time, corrected by the clock difference established when connecting.
+- A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
+- When idle, a photo is taken every 20 s, even if there is no remote. During a pause, none are taken.
+- "Cofnij" removes the last click from this device, not someone else's. The photo stays.
+- "Pauza" works for everyone. Clicking the big piece during a pause only resumes the game and does not count a piece.
+- The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
+- "Zakończ grę" is on the display, and on the remote only during a pause.
+- After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". The puzzle stays on the shelf as "in progress" and can be continued another day.
+- A game in which nobody has clicked yet does not close by itself. A button on the display or camera closes it.
+- When a camera stops responding, one of the neighbouring pieces disappears from the remote screen, and "Brak kamery" appears in its place. The display shows a message. There is no sound.
+- After a lost connection the device returns by itself, remembers its role and sends pending clicks and photos.
+- Without a connection, the piece count and the shape on the remote change immediately. Sounds for late acknowledgements are not played.
 
-### Wygląd
+### Look
 
-Wzór: `docs/pilot-wzor.html`. Działa po otwarciu w przeglądarce.
+Model: `docs/pilot-wzor.html`. It works when opened in a browser.
 
-- **Ekran pilota to układanka.** Duży kawałek liczy element, a „Cofnij” i „Pauza” to kawałki pod nim. Stoper jest największym napisem, bo telefon leży na stole.
-- **Po akcji zmienia się kształt boków, a nie kolory.** Wypustki chowają się, wychodzą z drugiej strony i przesuwają.
-- Kształt zależy tylko od identyfikatora gry i numeru elementu. Jest więc taki sam na wszystkich pilotach, a „Cofnij” przywraca poprzedni.
-- W pauzie duży kawałek lekko wysuwa się z układanki.
-- Płaskie kolory, bez gradientów i cieni: niebieski `#1f6fd0` to nasz kawałek, żółty `#f2a600` to sterowanie, pomarańczowy `#f47230` to reszta układanki.
-- Czcionki: Fredoka do tytułów i liczb, Rubik do tekstu. Obie są w obrazie, bez pobierania z internetu.
-- Półka i ustawienia są spokojne, a bohaterem jest zdjęcie pudełka.
-- Mapa trudności w odcieniach jednego koloru, od jasnego (łatwo) do ciemnego (trudno).
-- Jasny i ciemny motyw. Animacje wyłączone, gdy system prosi o ograniczenie ruchu.
+- **The remote screen is a jigsaw.** The big piece counts a placed piece, and "Cofnij" and "Pauza" are the pieces below it. The timer is the largest text, because the phone lies on the table.
+- **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
+- The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
+- During a pause the big piece slides slightly out of the jigsaw.
+- Flat colours, no gradients or shadows: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
+- Fonts: Fredoka for titles and numbers, Rubik for text. Both are in the image, with no download from the internet.
+- The shelf and settings are calm, and the box photo is the main element.
+- The difficulty map uses shades of one colour, from light (easy) to dark (hard).
+- Light and dark theme. Animations are off when the system asks for reduced motion.
 
-### Dźwięki urządzeń
+### Device sounds
 
-- Mózg przydziela każdemu urządzeniu wolny dźwięk przy dołączeniu, bez pytania. Można go zmienić w ustawieniach. Od siódmego urządzenia dźwięki się powtarzają, w innej wysokości.
-- Gra **tylko urządzenie, na którym wykonano akcję**, i dopiero po `ack` z mózgu. Pozostałe zmieniają kształt po cichu.
-- Element, cofnięcie, pauza i wznowienie to ten sam dźwięk w innym układzie nut. Zestaw jest we wzorze pilota.
+- The brain assigns each device a free sound when it joins, without asking. It can be changed in the settings. From the seventh device on, the sounds repeat at a different pitch.
+- **Only the device where the action was made** plays a sound, and only after an `ack` from the brain. The others change shape silently.
+- Piece, undo, pause and resume are the same sound in different note patterns. The set is in the remote model.
 
-### Tryb głosowy
+### Voice mode
 
-Dla telefonu na statywie, którego nie da się wygodnie dotykać. Skoro nikt nie patrzy na ekran, telefon musi odpowiadać dźwiękiem.
+For a phone on a tripod, which is awkward to touch. Since nobody is looking at the screen, the phone has to answer with sound.
 
-**Komendy** (każdą można zmienić):
+**Commands** (each can be changed):
 
-| Domyślnie | Działanie |
+| Default | Action |
 |---|---|
-| „bingo” | element ułożony |
-| „cofnij” | cofnięcie ostatniego elementu z tego urządzenia |
-| „pauza” | pauza, a powiedziana drugi raz wznawia grę |
+| "bingo" | piece placed |
+| "cofnij" (undo) | undo the last piece from this device |
+| "pauza" (pause) | pause; said a second time, it resumes the game |
 
-**Odpowiedzi:**
+**Responses:**
 
-| Sytuacja | Co słychać |
+| Situation | What is heard |
 |---|---|
-| element policzony | dźwięk tego urządzenia |
-| co 50 elementów | liczba, np. „sto pięćdziesiąt” |
-| cofnięcie | dźwięk tego urządzenia i „Cofnięte, 149” |
-| pauza i wznowienie | „Pauza”, „Gramy” |
-| problem | np. „Nie widzę stołu” |
+| piece counted | this device's sound |
+| every 50 pieces | the number, e.g. "sto pięćdziesiąt" (one hundred and fifty) |
+| undo | this device's sound and "Cofnięte, 149" (undone, 149) |
+| pause and resume | "Pauza" (pause), "Gramy" (we're playing) |
+| problem | e.g. "Nie widzę stołu" (I can't see the table) |
 
-- **Brak dźwięku znaczy, że element nie został policzony.** Potwierdzenie ma przyjść w mniej niż sekundę, bo inaczej ludzie powtórzą słowo.
-- Element potwierdza dźwięk, a nie zdanie, bo elementy padają średnio co 12 s, a często szybciej.
-- W ustawieniach jest wybór: dźwięki i głos, same dźwięki, cisza.
-- Mikrofon nie słucha, gdy telefon sam mówi. Inaczej „Cofnięte” wywołałoby „cofnij”.
-- **Zmiana słowa:** użytkownik mówi nowe słowo trzy razy, a aplikacja pokazuje, ile razy je rozpoznała. Odrzuca słowa zbyt podobne do innych komend i takie, których model nie zna. Ustawienia zapisuje mózg, więc robi się to raz.
-- **Rozpoznawanie działa w mózgu, lokalnie.** Propozycja: Vosk z małym polskim modelem i słownikiem ograniczonym do komend. Telefon wysyła dźwięk razem z obrazem z tej samej zgody na kamerę i mikrofon. Nie używamy rozpoznawania mowy z przeglądarki, bo może wysyłać dźwięk do internetu i nie wiadomo, czy działa razem z kamerą.
-- Gdy kilka urządzeń usłyszy tę samą komendę w ciągu około 1 s, liczy się raz. Potwierdza ją to, które słyszało najgłośniej.
-- Dźwięku nie zapisujemy.
-- Rozpoznana komenda to zwykłe `click`, `undo` albo `pause` z tego urządzenia.
+- **No sound means that the piece was not counted.** The confirmation must come in less than a second, or people will repeat the word.
+- A piece is confirmed by a sound, not a sentence, because pieces are placed every 12 s on average, and often faster.
+- The settings offer a choice: sounds and voice, sounds only, silence.
+- The microphone does not listen while the phone itself is speaking. Otherwise "Cofnięte" would trigger "cofnij".
+- **Changing a word:** the user says the new word three times, and the app shows how many times it recognised it. It rejects words that are too similar to other commands and words the model does not know. The brain saves the settings, so this is done once.
+- **Recognition runs in the brain, locally.** Proposal: Vosk with a small Polish model and a vocabulary limited to the commands. The phone sends audio together with video, under the same camera and microphone permission. We do not use the browser's speech recognition, because it may send audio to the internet and it is not known whether it works together with the camera.
+- When several devices hear the same command within about 1 s, it counts once. The one that heard it loudest confirms it.
+- We do not record audio.
+- A recognised command is an ordinary `click`, `undo` or `pause` from this device.
 
-### Dane
+### Data
 
 ```
 data/
   puzzles/<id>/
-    puzzle.json      kod EAN, nazwa, liczba elementów, stan, brakujące
-                     elementy, notatka (wszystko opcjonalne)
+    puzzle.json      EAN code, name, number of pieces, status, missing
+                     pieces, note (all optional)
     box.jpg
-    finished.jpg     gotowa układanka
+    finished.jpg     the finished puzzle
   games/2026-12-26_1930/
-    game.json        id puzzli, jeśli znane
-    events.jsonl     dziennik zdarzeń, tylko dopisywanie
+    game.json        puzzle id, if known
+    events.jsonl     event log, append-only
     photos/
       0215_z0231_kamera-2.jpg
       0215_z0232_cisza_kamera-2.jpg
 ```
 
-Nazwa zdjęcia zaczyna się od licznika elementów, a `z0231` to numer kolejny zdjęcia w grze. Bez niego zdjęcie po cofnięciu nadpisałoby wcześniejsze. Datę w nazwie folderu gry liczymy w strefie czasowej urządzenia, które zaczęło grę.
+A photo's name starts with the piece count, and `z0231` is the photo's sequence number in the game. Without it, a photo taken after an undo would overwrite an earlier one. `cisza` marks an idle photo, and `kamera-2` is the camera. The date in the game folder name uses the time zone of the device that started the game.
 
-Stan gry da się odtworzyć z samego `events.jsonl`. Katalog `data/` jest poza kontenerem (wolumin) i w `.gitignore`. Grę zapisaną u znajomych można przenieść do domu, kopiując jej folder.
+Game state can be restored from `events.jsonl` alone. The `data/` directory is outside the container (a volume) and in `.gitignore`. A game recorded at a friend's place can be moved home by copying its folder.
 
-## Kroki
+## Steps
 
-**Krok 1, gra z dowolnego zestawu urządzeń.** Szczegóły w `docs/KROK-1.md`.
+**Step 1, a game on any set of devices.** Details in `docs/KROK-1.md`.
 
-**Krok 2, półka.** Ekran startowy z całą kolekcją.
+**Step 2, the shelf.** A start screen with the whole collection.
 
-- Stany: mam, w trakcie, ułożone, oddane.
-- Skanowanie kodu kreskowego telefonem dodaje puzzle na półkę. Kolejność szukania: własna półka, potem UPCitemdb, a na końcu zdjęcie pudełka i liczba elementów wpisana ręcznie.
-- Po zeskanowaniu od razu widać, czy już je mamy i czy były układane.
-- Puzzle można dodać jako ułożone wcześniej, bez żadnej gry. Wystarczy pudełko, a data jest opcjonalna.
-- Karta puzzli: zdjęcie pudełka i gotowej układanki, daty i czasy gier, brakujące elementy, notatka. Po kroku 4 także najtrudniejsze miejsca i animacja.
-- Nie ma kompletnej publicznej bazy kodów dla puzzli, więc ręczne uzupełnienie ma być szybkie i potrzebne tylko raz.
-- Nie każda przeglądarka ma wbudowany czytnik kodów, więc potrzebna jest biblioteka.
+- Statuses: owned, in progress, solved, given away.
+- Scanning a barcode with the phone adds a puzzle to the shelf. Search order: our own shelf, then UPCitemdb, and finally a photo of the box and the number of pieces entered by hand.
+- After scanning, the user sees right away whether we already have the puzzle and whether it has been solved.
+- A puzzle can be added as solved earlier, without any game. The box is enough, and the date is optional.
+- Puzzle card: a photo of the box and of the finished puzzle, dates and times of games, missing pieces, a note. After step 4, also the hardest spots and the animation.
+- There is no complete public barcode database for jigsaw puzzles, so filling in details by hand must be quick and needed only once.
+- Not every browser has a built-in barcode reader, so a library is needed.
 
-**Krok 3, tryb głosowy.** Według sekcji „Tryb głosowy”. Jeden telefon na statywie daje wtedy pełne dane.
+**Step 3, voice mode.** As described in "Voice mode". One phone on a tripod then gives full data.
 
-**Krok 4, analiza.** Osobny skrypt uruchamiany po grze.
+**Step 4, analysis.** A separate script run after the game.
 
-- Cztery znaczniki (np. ArUco) na rogach maty pozwalają przeliczyć każde zdjęcie na widok z góry, także z aparatu stojącego z boku.
-- Zdjęcie pudełka albo gotowej układanki dzielimy na siatkę pól, mniej więcej tyle, ile jest elementów.
-- Zdjęcia analizujemy od końca. Dla każdego pola szukamy pierwszego zdjęcia, od którego wygląda już jak na gotowym obrazku.
-- Każde pole dostaje czas i ocenę pewności: „widać” albo „domyślone, między zdjęciem A i B”.
-- Przy wielu kamerach dla każdego pola wybieramy ujęcie, na którym je widać.
-- Wynik: mapa kolejności, mapa trudności obszarów, animacja w przyspieszeniu.
-- Trudność liczymy dla obszarów, a nie pojedynczych elementów, bo kilka osób układa naraz. Trzeba uwzględnić, że końcówka idzie szybciej, bo zostaje mało elementów.
+- Four markers (e.g. ArUco) at the corners of the mat make it possible to convert each photo to a top view, even from a camera standing to the side.
+- We divide the photo of the box or of the finished puzzle into a grid with roughly as many cells as there are pieces.
+- We analyse the photos from the end. For each cell we look for the first photo from which it already looks like the finished picture.
+- Each cell gets a time and a confidence rating: "visible" or "inferred, between photos A and B".
+- With several cameras, for each cell we choose the shot in which it is visible.
+- Result: a map of the order, a map of area difficulty, a time-lapse animation.
+- We calculate difficulty for areas, not single pieces, because several people work at the same time. The calculation must account for the end of the game going faster, because few pieces are left.
 
-**Krok 5, wygoda.** Mapa postępu na żywo na podglądzie, porównanie kolejnych gier tymi samymi puzzlami.
+**Step 5, convenience.** A live progress map on the display, a comparison of successive games with the same puzzle.
 
-**Później.** Fizyczny przycisk Bluetooth to po prostu kolejne źródło `click`.
+**Later.** A physical Bluetooth button is just another source of `click`.
 
-## Znane pułapki
+## Known pitfalls
 
-- Przy własnej domenie router może blokować publiczną nazwę wskazującą na adres lokalny. Pomaga lokalny wpis DNS.
-- Telefon zaczyna odtwarzać dźwięk dopiero po dotknięciu ekranu, więc tryb głosowy włącza się przyciskiem.
-- Słowo komendy ma być prawdziwe, ale rzadko używane przy stole. „Pasuje” odpada, bo mówi się też „nie pasuje”.
-- Wyciszony iPhone może nie odtwarzać dźwięków ze strony. Do sprawdzenia na urządzeniu.
-- Wi-Fi dla gości często blokuje połączenia między urządzeniami.
-- Telefon jako kamera musi być podłączony do ładowania, a strona musi zostać na ekranie.
-- Trzeba sprawdzić, czy kamera działa, gdy aplikacja jest otwarta z ikony na ekranie głównym telefonu, a nie tylko w przeglądarce.
-- Dotknięcie telefonu, który jest kamerą, może przesunąć kadr. Znaczniki to wyrównają, bo każde zdjęcie przelicza się osobno.
-- Wyspy układane z boku i potem przenoszone oraz luźne elementy posortowane kolorami będą mylić analizę. Jednolite obszary, np. niebo, dadzą najmniej pewny wynik.
+- With the user's own domain, the router may block a public name that points to a local address. A local DNS entry helps.
+- A phone starts playing sound only after the screen is touched, so voice mode is turned on with a button.
+- A command word must be a real word that is rarely used at the table. "Pasuje" (it fits) is out, because people also say "nie pasuje" (it doesn't fit).
+- A muted iPhone may not play sounds from the page. To be checked on a device.
+- Guest Wi-Fi often blocks connections between devices.
+- A phone used as a camera must be connected to a charger, and the page must stay on the screen.
+- We need to check that the camera works when the app is opened from the phone's home screen icon, not only in the browser.
+- Touching a phone that is a camera may shift the frame. The markers will correct this, because each photo is converted separately.
+- Islands assembled to the side and moved later, and loose pieces sorted by colour, will confuse the analysis. Uniform areas, e.g. sky, will give the least certain result.
 
-## Liczby z pierwszej gry
+## Numbers from the first game
 
-Pochodzą z prostego stopera bez kamery. Nadają się na scenariusz testowy.
+They come from a simple timer without a camera. They are suitable as a test scenario.
 
-- 194 elementy w 38 minut, 4 osoby, średnio 11,9 s na element
-- co trzecie kliknięcie w mniej niż 5 s po poprzednim, najkrótszy odstęp 0,4 s
-- przerwy dłuższe niż 20 s to połowa czasu gry; zdjęcia w ciszy dodałyby 43 sztuki
-- duża gra to ponad 1200 zdjęć, po ok. 4 MB daje to blisko 5 GB
+- 194 pieces in 38 minutes, 4 people, 11.9 s per piece on average
+- every third click came less than 5 s after the previous one, and the shortest interval was 0.4 s
+- breaks longer than 20 s made up half of the game time; idle photos would have added 43 images
+- a large game is over 1200 photos, which at about 4 MB each gives nearly 5 GB
 
-## Decyzje
+## Decisions
 
-| Temat | Ustalenie |
+| Topic | Decision |
 |---|---|
-| Nazwa | Puzlaro, w esperanto „zbiór puzzli” |
-| Licencja | MIT |
-| Stos | Python z FastAPI, strony w czystym HTML, CSS i JS bez kroku budowania. Analiza i głos też będą w Pythonie |
-| Bezczynność | 30 minut przed automatycznym zamknięciem gry nie wlicza się do stopera |
+| Name | Puzlaro, Esperanto for "a collection of puzzles" |
+| Licence | MIT |
+| Stack | Python with FastAPI, pages in plain HTML, CSS and JS with no build step. Analysis and voice will also be in Python |
+| Inactivity | the 30 minutes before a game closes automatically do not count towards the timer |
 
-**Otwarte:** czy na iPhonie z własnym certyfikatem wystarczy zapasowy kanał, czy trzeba instalować certyfikat. Rozstrzyga to etap A kroku 1.
+**Open:** whether the fallback channel is enough on an iPhone with our own certificate, or the certificate has to be installed. Stage A of step 1 settles this.

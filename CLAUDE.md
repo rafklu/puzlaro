@@ -1,43 +1,46 @@
 # Puzlaro
 
-Kronika puzzli i aplikacja do układania ich drużyną. Pamięta, co mamy i co już układaliśmy, liczy ułożone elementy, robi zdjęcia stołu i pokazuje, które obszary były najtrudniejsze. Działa jako kontener, który każdy uruchamia u siebie.
+A jigsaw puzzle chronicle and an app for solving puzzles as a team. It remembers which puzzles we have and which we have already solved, counts placed pieces, takes photos of the table and shows which areas were the hardest. It runs as a container that anyone can host at home.
 
-## Zanim zaczniesz
+## Before you start
 
-- `docs/SPEC.md`: co budujemy i dlaczego. Przeczytaj przed projektowaniem nowej funkcji.
-- `docs/KROK-1.md`: bieżący zakres, etapy i kryteria odbioru. Nie wychodź poza niego.
-- `docs/pilot-wzor.html`: działający wzór ekranu pilota i dźwięków.
+- `docs/SPEC.md`: what we are building and why. Read it before designing a new feature.
+- `docs/KROK-1.md`: current scope (step 1), stages and acceptance criteria. Do not go beyond it.
+- `docs/pilot-wzor.html`: a working model of the remote screen and the sounds.
 
-Gdy ustalenie się zmienia, popraw `docs/SPEC.md` w tym samym commicie.
+When a decision changes, update `docs/SPEC.md` in the same commit.
 
-## Zasady produktu
+## Product rules
 
-1. Prostota wygrywa. Nic nie może dodać kroku przed pierwszym kliknięciem.
-2. Gramy jako drużyna: bez wyników i rankingów dla osób.
-3. Pilot ma tylko duży przycisk, „Cofnij” i „Pauza”.
-4. Po akcji zmienia się kształt kawałka, a nie kolor.
-5. Dźwięk gra tylko urządzenie, na którym wykonano akcję, po `ack` z mózgu.
-6. Żadnych założeń o sieci, domenie ani sprzęcie użytkownika.
-7. Zdjęcia nie opuszczają sieci domowej. Bez telemetrii.
+1. Simplicity wins. Nothing may add a step before the first click.
+2. We play as a team: no scores or rankings for individuals.
+3. The remote has only the big button, "Cofnij" (undo) and "Pauza" (pause).
+4. After an action the shape of the piece changes, not its colour.
+5. Only the device where the action was made plays a sound, after an `ack` from the brain.
+6. No assumptions about the user's network, domain or hardware.
+7. Photos never leave the home network. No telemetry.
 
-## Zasady techniczne
+## Technical rules
 
-- Python z FastAPI. Strony w czystym HTML, CSS i JS (moduły ES), bez kroku budowania i bez CDN.
-- Stan gry wynika z `events.jsonl`. Do tego pliku tylko dopisujemy, a cofnięcie to nowe zdarzenie.
-- Każda akcja i każde zdjęcie ma identyfikator nadany na urządzeniu. Ponowne wysłanie niczego nie dubluje.
-- Logika gry (`app/game.py`) nie zna sieci, plików ani zegara. Czas dostaje jako argument.
-- Kontener nigdy nie sięga do kamery. Robi to przeglądarka.
-- Teksty interfejsu tylko w `app/web/i18n/pl.json`.
-- Nazwy w kodzie po angielsku, dokumentacja i interfejs po polsku.
-- Nowa zależność wymaga uzasadnienia w opisie commita.
+- Python with FastAPI. Pages in plain HTML, CSS and JS (ES modules), with no build step and no CDN.
+- Game state is derived from `events.jsonl`. We only append to that file, and an undo is a new event.
+- Every action and every photo has an identifier assigned on the device. Sending it again never creates a duplicate.
+- Game logic (`app/game.py`) knows nothing about the network, files or the clock. It receives the time as an argument.
+- The container never accesses a camera. The browser does that.
+- Interface texts live only in `app/web/i18n/pl.json`.
+- Write code (names, comments, log and test messages) and documentation in English. The interface and commit messages are in Polish.
+- Write prose without filler and without typographic dashes, quotes or ellipses; for Polish texts, use the `stop-slop` skill.
+- A new dependency needs a justification in the commit message.
 
-## Praca
+## Workflow
 
-- Najpierw test, potem kod, przynajmniej dla `app/game.py`.
-- Małe commity, jeden temat na commit.
-- Po każdym etapie z `docs/KROK-1.md` zatrzymaj się i daj krótką listę do sprawdzenia na prawdziwym telefonie. Nie pisz, że coś działa na telefonie, jeśli sprawdziła to tylko przeglądarka testowa.
-- Nie commituj `data/`, certyfikatów ani kluczy.
+- Test first, then code, at least for `app/game.py`.
+- Small commits, one topic per commit.
+- After each stage in `docs/KROK-1.md`, stop and give a short list of things to check on a real phone. Do not say that something works on a phone if only a test browser has checked it.
+- Do not commit `data/`, certificates or keys.
 
-## Komendy
+## Commands
 
-Uzupełnij po etapie A: uruchomienie, testy, budowa obrazu.
+- Run: `uv run python -m app`, then open `http://COMPUTER-ADDRESS:8080` on the phone. `PORT` changes the port, `DATA_DIR` the data folder (`data/` by default).
+- Tests: `uv run pytest`. Browser tests use Chromium, Chrome or Edge, and are skipped if none is available.
+- Image: `docker build -t puzlaro .`, then `docker run -p 8080:8080 -v puzlaro:/data puzlaro`. Not verified yet, because stage A was built without Docker.

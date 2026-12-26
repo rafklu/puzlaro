@@ -132,7 +132,7 @@ def test_client_that_trusts_the_ca_accepts_ip_and_name(tmp_path):
 
 
 def test_ca_cannot_sign_for_foreign_names(tmp_path):
-    """Nawet z kluczem urzędu nie da się podszyć pod stronę spoza domu."""
+    """Even with the authority key, a site outside the home cannot be impersonated."""
     store = CertStore(tmp_path)
     now = datetime.now(UTC)
     store.ensure("192.168.1.20", now)

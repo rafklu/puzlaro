@@ -113,7 +113,7 @@ def create_app(certs: CertStore) -> FastAPI:
     @app.post("/report", status_code=204)
     async def report(request: Request) -> None:
         # json.dumps escapes line breaks, so a report cannot forge log lines.
-        log.info("PRÓBA %s", json.dumps(await _small_json(request), ensure_ascii=True))
+        log.info("PROBE %s", json.dumps(await _small_json(request), ensure_ascii=True))
 
     app.mount("/", WebFiles(directory=WEB))
     return app

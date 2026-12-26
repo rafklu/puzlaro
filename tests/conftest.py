@@ -23,7 +23,7 @@ def run_server(tmp_path):
             target=lambda: asyncio.run(serve(tmp_path, "127.0.0.1", 0, started)), daemon=True
         )
         thread.start()
-        assert ready.wait(10), "serwer nie wystartował"
+        assert ready.wait(10), "server did not start"
         running.append((info["server"], thread))
         return info["port"]
 
@@ -31,4 +31,4 @@ def run_server(tmp_path):
     for server, thread in running:
         server.should_exit = True
         thread.join(10)
-        assert not thread.is_alive(), "serwer się nie zatrzymał"
+        assert not thread.is_alive(), "server did not stop"
