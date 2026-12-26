@@ -264,11 +264,14 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
         return page.locator(selector).first.evaluate("element => getComputedStyle(element).fill")
 
     front = [colour(".board"), colour(".big-piece"), colour(".control-piece")]
+    resume = colour("#pause path")
     page.click("#pause")
+    assert page.locator("#pause").evaluate("g => getComputedStyle(g).transform") == "none"
     expect(page.locator("#finish")).to_be_visible()
     page.wait_for_timeout(500)  # the pieces turn over
     back = [colour(".board"), colour(".big-piece"), colour(".control-piece")]
     assert not set(front) & set(back)
+    assert colour("#pause path") == resume  # "Wznów" stays yellow
     check("big", "role", "finish", "pause")
     page.click("#finish")
     check("big", "role", "finish", "pause")

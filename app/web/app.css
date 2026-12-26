@@ -38,14 +38,15 @@ body[data-view=remote] main { max-width: none; }
 .big-piece { fill: var(--blue); }
 .control-piece { fill: var(--yellow); }
 #timer, #count { fill: #fff; }
-/* A pause turns the pieces over: the buttons spin around, the rest changes colour. */
+/* A pause turns the pieces over: the buttons spin around, the rest changes colour.
+   Only "Pauza" stays as it is, because it is also the way back to the game. */
 .board { transition: fill .26s; }
 #jigsaw.back .board { fill: var(--board-back); }
-#jigsaw.back :is(.big-piece, .control-piece) { fill: var(--piece-back); }
+#jigsaw.back g:not(#pause) > :is(.big-piece, .control-piece) { fill: var(--piece-back); }
 #jigsaw.back :is(#timer, #count, #scan) { fill: var(--ink); }
 body[data-view=remote]:has(#jigsaw.back) { background: var(--board-back); }
 #jigsaw g { transition: transform .13s ease-out; }
-#jigsaw.turning g { transform: scaleX(0); transition-timing-function: ease-in; }
+#jigsaw.turning g:not(#pause) { transform: scaleX(0); transition-timing-function: ease-in; }
 #jigsaw image { pointer-events: none; clip-path: inset(0 round 14px); }
 #jigsaw g { cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
 #jigsaw g:focus-visible path { stroke: var(--ink); }
