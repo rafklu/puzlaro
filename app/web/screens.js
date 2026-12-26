@@ -33,6 +33,7 @@ function corner(id, place, text, press, tone = 'yellow') {
 
 const WIDE = 240; // room for a text on the big piece, between the tabs, also with an outline
 const QUARTER = 122; // and on one of its four pieces
+const TALL = 222; // from the first to the last line
 
 const heading = text => ({ ...fitted(text, 22, WIDE), dy: -56 });
 
@@ -202,10 +203,11 @@ export function shelf({ puzzles, connected, onBack, onAdd, onPuzzle }) {
 }
 
 /* The way into the game is at the bottom right, as everywhere. */
-function cornersOfPuzzle({ puzzle, view, connected, onBack, onPlay }, deeper) {
-  const screen = [back(onBack), ...warnings({ connected }), deeper];
-  const running = view?.status === 'open';
-  if (running && view.puzzle?.id === puzzle.id) screen.push(corner('playing', 'bottomRight', t('puzzle.playing'), undefined, 'none'));
+const isOn = (puzzle, view) => view?.status === 'open' && view.puzzle?.id === puzzle.id;
+
+function cornersOfPuzzle({ puzzle, view, connected, onBack, onPlay }, deeper, rare) {
+  const screen = [back(onBack), deeper, ...(rare ? orWarning(rare, { connected }) : warnings({ connected }))];
+  if (isOn(puzzle, view)) screen.push(corner('playing', 'bottomRight', t('puzzle.playing'), undefined, 'none'));
   else screen.push({ ...corner('play', 'bottomRight', t('puzzle.this'), onPlay), disabled: !connected });
   return screen;
 }
@@ -218,9 +220,30 @@ export function card(state) {
   ];
 }
 
-/* The grey side of the same card. */
+/* What the card has no room for. */
 export function details(state) {
-  const { puzzle, connected, onEdit } = state;
+  const { puzzle, view, sure, connected, onEdit, onReset } = state;
+  // A game that is on has to end first, so that nobody loses it.
+  const reset = (puzzle.state !== 'todo' && !isOn(puzzle, view))
+    ? corner('reset', 'topRight', t(sure ? 'game.finishSure' : 'puzzle.reset'), onReset, sure ? 'red' : 'back') : undefined;
+  return [
+    { id: 'big', place: 'big', label: nameOf(puzzle), ...background(puzzle), lines: sure && reset ? questionOfReset(puzzle) : factsAbout(puzzle) },
+    ...cornersOfPuzzle(state, { ...corner('edit', 'bottomLeft', t('puzzle.edit'), onEdit), disabled: !connected }, reset),
+  ];
+}
+
+/* Before the second tap it is clear what will be gone. */
+function questionOfReset(puzzle) {
+  const gone = puzzle.state === 'now' ? t('reset.attempt', { count: pieces(puzzle.placed) })
+    : t('reset.all', { times: solved(puzzle.times).toLowerCase() });
+  return [
+    { id: 'question', ...fitted(t('reset.question'), 27, WIDE), dy: -36 },
+    { ...fitted(gone, 19, WIDE), dy: 6 },
+    ...halves(t('reset.stays')).map((text, i) => ({ ...fitted(text, 17, WIDE), dy: 48 + i * 23 })),
+  ];
+}
+
+function factsAbout(puzzle) {
   const rows = [];
   const row = (id, text, size, space) => rows.push({ id, ...fitted(text, size, WIDE), space });
   const long = nameOf(puzzle).length > 22;
@@ -228,22 +251,20 @@ export function details(state) {
   if (puzzle.name && puzzle.size) row('size', pieces(puzzle.size), 19, 26);
   if (puzzle.state === 'now') row('state', stateOf({ ...puzzle, given: false }).text, 19, 38);
   if (puzzle.times || puzzle.state === 'todo') row('times', puzzle.times ? solved(puzzle.times) : t('puzzle.todo'), 19, puzzle.state === 'now' ? 26 : 38);
-  for (const game of puzzle.games.slice(0, 2)) {
+  for (const game of puzzle.games.slice(0, puzzle.missing && puzzle.note ? 1 : 2)) {
     row(undefined, t('puzzle.session', { date: day(game.started_at), count: game.count, time: duration(game.total_ms) }), 17, 25);
   }
   if (puzzle.missing) row('missing', missing(puzzle.missing), 19, 34);
   if (puzzle.given) row('given', t('puzzle.given'), 19, 34);
   if (puzzle.note) row('note', puzzle.note.replace(/\s+/g, ' '), 17, 32);
+  if (puzzle.ean) row('ean', t('puzzle.code', { code: puzzle.ean }), 17, 32);
   const height = rows.slice(1).reduce((sum, { space }) => sum + space, 0);
-  let dy = 7 - height / 2;
-  const lines = rows.map(({ id, text, size, space }, i) => {
-    if (i) dy += space;
-    return { id, text, size, dy };
+  const closer = Math.min(1, TALL / height); // when there is a lot to say
+  let dy = 7 - height * closer / 2;
+  return rows.map(({ id, text, size, space }, i) => {
+    if (i) dy += space * closer;
+    return { id, text, size, dy: Math.round(dy) };
   });
-  return [
-    { id: 'big', place: 'big', lines, label: nameOf(puzzle), ...background(puzzle) },
-    ...cornersOfPuzzle(state, { ...corner('edit', 'bottomLeft', t('puzzle.edit'), onEdit), disabled: !connected }),
-  ];
 }
 
 /* Adding a puzzle: first the photo of the box, then the number of pieces. */

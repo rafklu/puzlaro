@@ -20,8 +20,17 @@ function number(field, lowest) {
   return value;
 }
 
+/* The last digit of a barcode is calculated from the others, see app/shelf.py. */
+function code() {
+  const digits = $('ean').value.replace(/\s/g, '');
+  if (!digits) return null;
+  const sum = [...digits].reverse().reduce((all, digit, i) => all + Number(digit) * (i % 2 ? 3 : 1), 0);
+  if (!/^(\d{8}|\d{12}|\d{13})$/.test(digits) || sum % 10) throw new RangeError('ean');
+  return digits;
+}
+
 function show(puzzle) {
-  for (const field of ['name', 'size', 'missing', 'note']) $(field).value = puzzle[field] ?? '';
+  for (const field of ['name', 'size', 'missing', 'ean', 'note']) $(field).value = puzzle[field] ?? '';
   $('given').checked = puzzle.given;
   // What the games say cannot be changed here.
   $('solved-row').hidden = puzzle.times > 0 && !puzzle.solved_at;
@@ -36,7 +45,7 @@ async function save(puzzle) {
   const solved = $('solved').checked;
   const details = {
     name: $('name').value, size: number('size', 1), missing: number('missing', 0), note: $('note').value,
-    given: $('given').checked, solved_at: solved ? puzzle.solved_at ?? Date.now() : null,
+    ean: code(), given: $('given').checked, solved_at: solved ? puzzle.solved_at ?? Date.now() : null,
   };
   await saveDetails(id, details);
   if ($('box').files[0]) await saveBox(id, $('box').files[0]);
@@ -65,7 +74,7 @@ try {
         if (cameFromApp()) history.back();
         else location.replace(`/?puzzle=${id}`);
       } catch (error) {
-        say(error instanceof RangeError ? 'form.wrong' : 'form.failed');
+        say(!(error instanceof RangeError) ? 'form.failed' : error.message === 'ean' ? 'form.wrongCode' : 'form.wrong');
         $('save').disabled = false;
       }
     });

@@ -13,6 +13,7 @@ import { Table } from '/table.js';
 
 const $ = id => document.getElementById(id);
 const SURE_TIME = 4000;
+const READING_TIME = 10000; // when there is something to read before the second tap
 const SETTLING = 400;
 const ROLE_LASTS = 6 * 3600 * 1000;
 
@@ -23,7 +24,7 @@ translatePage();
 let role = load('role', null);
 let starting = false; // this device pressed "Zaczynamy"
 let greeted = false;
-let sure = 0; // timer: "Zakończ grę" was pressed once and asks again
+let sure = 0; // timer: a button that cannot be undone was pressed once and asks again
 let quietUntil = 0;
 let invitation = {}; // address for guests and its QR code
 let codeScreen = ''; // the screen for which it was loaded last
@@ -77,10 +78,10 @@ function pressPiece() {
 
 function togglePause() { act(table.view()?.paused ? 'resume' : 'pause'); }
 
-/* Ending cannot be undone, so the button turns red and asks once more. */
-function finish() {
-  if (sure) { forgetQuestion(); act('finish'); return; }
-  sure = setTimeout(() => { forgetQuestion(); render(); }, SURE_TIME);
+/* What cannot be undone turns the button red and asks once more. */
+function askFirst(action, time) {
+  if (sure) { forgetQuestion(); action(); return; }
+  sure = setTimeout(() => { forgetQuestion(); render(); }, time);
   render();
 }
 
@@ -234,7 +235,7 @@ function followGame(view) {
     role.game = view.game;
     quietUntil = performance.now() + SETTLING;
     if (page) { leaveShelf(); page = null; }
-  } else if (role.game === view?.game && view.status === 'finished') {
+  } else if (role.game && (!view || (role.game === view.game && view.status === 'finished'))) {
     Object.assign(role, { game: null, at: Date.now() });
   } else return;
   save('role', role);
@@ -244,13 +245,14 @@ function piecesOfShelf(name, view) {
   const puzzle = shelf.find(page.id);
   const { choosing } = page;
   const common = {
-    view, puzzle, puzzles: shelf.puzzles, draft: shelf.draft, failed: shelf.failed, busy: shelf.busy, camera,
+    view, puzzle, puzzles: shelf.puzzles, draft: shelf.draft, failed: shelf.failed, busy: shelf.busy, camera, sure: Boolean(sure),
     connected: table.connected && !shelf.failed,
     onBack: leavePage,
     onAdd: () => openPage({ name: 'photo', adding: newId(), collection: depth() }),
     onPuzzle: choosePuzzle,
     onDetails: () => openPage({ name: 'details' }),
     onEdit: () => editPuzzle(page.id),
+    onReset: () => askFirst(() => shelf.reset(page.id), READING_TIME),
     onPlay: () => playPuzzle(page.id),
     onTake: photographBox,
     onSkip: () => askForSize(null),
@@ -275,7 +277,7 @@ function piecesFor(name, view) {
     onPiece: pressPiece,
     onUndo: () => act('undo'),
     onPause: togglePause,
-    onFinish: finish,
+    onFinish: () => askFirst(() => act('finish'), SURE_TIME),
     onRetry: () => camera.open(),
     onAddress: () => { location.href = `/address.html${view.paused ? '?paused' : ''}`; },
     onMode: next => { mode = next; render(); },

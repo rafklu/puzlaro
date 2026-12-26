@@ -23,7 +23,7 @@ SCREENS = {
     "connectivity probe": [("probe", {})],
 }
 PUZZLE = {
-    "id": "puzzle-cat", "name": "Kot na oknie", "size": 1000, "missing": 1, "note": "Od babci", "given": False,
+    "id": "puzzle-cat", "name": "Kot na oknie", "size": 1000, "missing": 1, "note": "Od babci", "ean": "5901234123457", "given": False,
     "solved_at": None, "state": "now", "placed": 412, "times": 1, "box": 5,
     "games": [{"game": "g", "started_at": 1_798_313_400_000, "status": "finished", "count": 412, "total_ms": 6_720_000}],
 }  # fmt: skip
@@ -48,6 +48,8 @@ STATES = {
     "no puzzles": {"view": None, "puzzles": []},
     "game with this puzzle": {"puzzle": PUZZLE},
     "always": {"view": None},
+    "not started yet": {"view": None, "changes": {"state": "todo", "placed": 0, "times": 0, "games": []}},
+    "asked once more": {"view": None, "sure": True},
     "results": {"view": None},
     "question about sounds": {"view": None, "asking": True},
 }
@@ -60,10 +62,10 @@ EXPECTED = {
         WAITING | PLAYING | {"pause", "pause, no connection"},
     ),
     "shelf": {"puzzles", "no puzzles", "no connection"},
-    **dict.fromkeys(
-        ["card of a puzzle", "details of a puzzle"],
-        {"no game", "game", "game with this puzzle", "no connection"},
-    ),
+    "card of a puzzle": {"no game", "game", "game with this puzzle", "no connection"},
+    "details of a puzzle": {
+        "no game", "game", "game with this puzzle", "no connection", "not started yet", "asked once more",
+    },  # fmt: skip
     **dict.fromkeys(["photo of the box", "number of pieces"], {"always"}),
     "connectivity probe": {"results", "question about sounds"},
 }
@@ -88,10 +90,10 @@ PIECES = """(screens, name, given, state) => {
     };
     return screens[name]({
         view, before: state.before ?? false, cameras: state.cameras ?? 0,
-        connected: state.connected ?? true, mode: 'time', waiting: 0, sure: false, keys: false,
+        connected: state.connected ?? true, mode: 'time', waiting: 0, sure: state.sure ?? false, keys: false,
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
         camera: { working: true, problem: null }, starting: false, nextPuzzle: state.nextPuzzle ?? null,
-        puzzle: ONE_PUZZLE, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
+        puzzle: { ...ONE_PUZZLE, ...state.changes }, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
         draft: { id: 'draft', blob: null, url: '/icon-192.png' }, asking: state.asking ?? false,
         results: {
             websocket: { status: 'ok', detail: '166 ms' }, sse: { status: 'running', detail: '' },
@@ -99,7 +101,7 @@ PIECES = """(screens, name, given, state) => {
             sound: { status: 'waiting', detail: '' },
         }, ...given,
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
-            'Retry', 'Address', 'Mode', 'Shelf', 'Choose', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Take',
+            'Retry', 'Address', 'Mode', 'Shelf', 'Choose', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Reset', 'Take',
             'Skip', 'Size', 'Trust', 'Camera', 'Sound', 'Heard'].map(action => [`on${action}`, nothing])),
     });
 }""".replace("ONE_PUZZLE", json.dumps(PUZZLE))
@@ -136,6 +138,8 @@ def corner(piece):
 
 
 def middle(piece, screen):
+    if "question" in piece["contents"]:
+        return ["question"]
     if screen in ("card of a puzzle", "details of a puzzle"):
         assert piece["label"].startswith(PUZZLE["name"])
         assert piece["button"] == (screen == "card of a puzzle")
@@ -229,7 +233,7 @@ def test_places_and_colours_mean_one_thing(page, screen, state):
                     assert tone in {"none", "hole"}, id
                 elif id in BACK:
                     assert tone == "back", id
-                elif id == "finish":
+                elif id in ("finish", "reset"):
                     assert (place, tone) == ("topRight", "red" if sure else "back")
                 else:
                     assert tone == "yellow", id

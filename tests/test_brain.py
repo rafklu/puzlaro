@@ -285,3 +285,22 @@ def test_sessions_follow_the_game_that_is_on(brain):
     act(brain, "click", "c1", START + SECOND)
     [session] = brain.sessions(START + MINUTE)["puzzle-cat"]
     assert (session.status, session.count, session.total_ms) == ("open", 1, MINUTE)
+
+
+def test_forgotten_game_counts_nowhere_but_stays_on_the_disk(brain, tmp_path):
+    brain.next_puzzle = "puzzle-cat"
+    brain.start("s1", A, START)
+    game = brain.current.game.id
+    act(brain, "click", "c1", START + SECOND)
+    brain.discard(game, START + SECOND)  # it is on, so nothing happens
+    assert brain.state(START)["count"] == 1
+    brain.tick(START + IDLE_LIMIT + MINUTE)
+    brain.discard(game, START + 2 * IDLE_LIMIT)
+    brain.discard(game, START + 3 * IDLE_LIMIT)
+    assert [e["type"] for e in lines(tmp_path, game)] == ["start", "click", "idle", "finish", "discard"]
+    for one in (brain, Brain(Storage(tmp_path))):  # also after a restart
+        assert one.state(START + 4 * IDLE_LIMIT) is None
+        assert one.sessions(START + 4 * IDLE_LIMIT) == {}
+    assert brain.start("s2", A, START + 5 * IDLE_LIMIT)
+    assert brain.state(START + 5 * IDLE_LIMIT)["count"] == 0
+    assert Brain(Storage(tmp_path)).sessions(START) == {}

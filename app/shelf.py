@@ -31,12 +31,14 @@ def progress(size: int | None, solved_at: int | None, sessions: Iterable[Session
     state   "todo" (not started), "now" (in progress) or "done" (solved)
     placed  pieces placed since it was solved last
     times   how many times it was solved
+    attempt games since it was solved last
     """
-    placed, times, going_on = 0, 0, False
+    placed, times, attempt, going_on = 0, 0, [], False
 
     def solve() -> None:
         nonlocal placed, times
         placed, times = 0, times + 1
+        attempt.clear()
 
     marked = solved_at is None  # already taken into account
     for session in sorted(sessions, key=lambda session: session.started_at):
@@ -45,6 +47,7 @@ def progress(size: int | None, solved_at: int | None, sessions: Iterable[Session
             if placed or not times:
                 solve()
         placed += session.count
+        attempt.append(session.game)
         if session.status == "open":
             going_on = True
         elif session.status == "finished" and size and placed >= ENOUGH * size:
@@ -52,7 +55,7 @@ def progress(size: int | None, solved_at: int | None, sessions: Iterable[Session
     if not marked and (placed or not times) and not going_on:
         solve()
     state = "now" if placed or going_on else "done" if times else "todo"
-    return {"state": state, "placed": placed, "times": times}
+    return {"state": state, "placed": placed, "times": times, "attempt": attempt}
 
 
 def in_order(puzzles: Iterable[dict]) -> list[dict]:
@@ -74,6 +77,22 @@ def _text(value, longest: int) -> str:
     return value
 
 
+def _code(value) -> str | None:
+    """The barcode of the box: 8 or 13 digits, or the 12 used in America. The last digit is
+    calculated from the others, so a typing mistake shows at once."""
+    if value is None or value == "":
+        return None
+    digits = _text(value, 20).replace(" ", "")
+    if len(digits) == 12:
+        digits = "0" + digits  # the same number in the longer notation
+    if len(digits) not in (8, 13) or not (digits.isascii() and digits.isdigit()):
+        raise ValueError("bad code")
+    weighted = sum(int(digit) * (3 if i % 2 else 1) for i, digit in enumerate(reversed(digits)))
+    if weighted % 10:
+        raise ValueError("bad check digit")
+    return digits
+
+
 def _flag(value) -> bool:
     if not isinstance(value, bool):
         raise ValueError("bad flag")
@@ -85,6 +104,7 @@ CHECKS = {
     "size": lambda value: _number(value, 1, LARGEST),
     "missing": lambda value: _number(value, 0, LARGEST),
     "note": lambda value: _text(value, LONGEST_NOTE).strip(),
+    "ean": _code,
     "given": _flag,
     "solved_at": lambda value: _number(value, 0, 10**14),
 }

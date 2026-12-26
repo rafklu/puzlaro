@@ -12,7 +12,9 @@ from app.shelf import checked, in_order, progress
 from app.storage import PuzzleFolder
 
 MAX_BOX = 10 * 1024 * 1024  # the phone makes it smaller, usually below 0.5 MB
-EMPTY = {"name": "", "size": None, "missing": None, "note": "", "given": False, "solved_at": None}
+EMPTY = {
+    "name": "", "size": None, "missing": None, "note": "", "ean": None, "given": False, "solved_at": None,
+}  # fmt: skip
 NO_STORE = {"Cache-Control": "no-store"}
 # The address of a photo changes with every new version.
 FOREVER = {"Cache-Control": "private, max-age=31536000, immutable"}
@@ -72,6 +74,21 @@ class Puzzles:
         self._folder(puzzle_id).write(details)
         self._details[puzzle_id] = details
 
+    def reset(self, puzzle_id: str) -> bool:
+        """Count from zero: only the attempt in progress, otherwise the whole history. Returns
+        False when a game with this puzzle is on."""
+        details = self._details[puzzle_id]
+        games = self.brain.sessions(self.clock()).get(puzzle_id, [])
+        if any(game.status == "open" for game in games):
+            return False
+        found = progress(details["size"], details["solved_at"], games)
+        whole = found["state"] != "now"
+        for game in [game.game for game in games] if whole else found["attempt"]:
+            self.brain.discard(game, self.clock())
+        if whole:
+            self.save(puzzle_id, {"solved_at": None})
+        return True
+
     def remove(self, puzzle_id: str) -> None:
         if self._details.pop(puzzle_id, None) is not None:
             self.brain.storage.remove_puzzle(self._folder(puzzle_id))
@@ -107,6 +124,14 @@ class Puzzles:
         @router.delete("/puzzles/{puzzle}", status_code=204)
         async def remove(puzzle: PuzzleId) -> None:
             self.remove(puzzle)
+            changed()
+
+        @router.post("/puzzles/{puzzle}/reset", status_code=204)
+        async def reset(puzzle: PuzzleId) -> None:
+            if puzzle not in self._details:
+                raise HTTPException(404)
+            if not self.reset(puzzle):
+                raise HTTPException(409)
             changed()
 
         @router.post("/puzzles/{puzzle}/box", status_code=204)

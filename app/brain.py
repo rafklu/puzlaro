@@ -27,12 +27,14 @@ class Record:
     album: Album = field(default_factory=Album)
     puzzle: str | None = None
     last_heard: int = 0  # when the newest entry of the log arrived
+    discarded: bool = False  # started by mistake: it counts nowhere, but its log and photos stay
 
     def add(self, event: Event, **details) -> Outcome:
         if self.game.seen(event.id):
             return Outcome.DUPLICATE
         self.folder.append(event, **details)
         self.puzzle = _puzzle(event, details, self.puzzle)
+        self.discarded |= event.type == "discard"
         self.last_heard = max(self.last_heard, event.received)
         return self.game.apply(event)
 
@@ -56,6 +58,7 @@ def _load(folder: GameFolder) -> Record | None:
     for event, details in folder.records():
         record.game.apply(event)
         record.puzzle = _puzzle(event, details, record.puzzle)
+        record.discarded |= event.type == "discard"
         record.last_heard = max(record.last_heard, event.received)
         try:
             record.album.restore(details)
@@ -81,7 +84,7 @@ class Brain:
         self._played = {
             record.game.id: (record.puzzle, record.session(record.last_heard))
             for record in records
-            if record is not self.current
+            if record is not self.current and not record.discarded
         }
 
     def start(self, id: str, device: str, now: int, utc_offset_minutes: int = 0) -> bool:
@@ -108,10 +111,21 @@ class Brain:
         record.add(Event("puzzle", id, device, now, now), puzzle=puzzle)
         return True
 
+    def discard(self, game_id: str, now: int) -> None:
+        """Forget a game that has ended or waits. Only a new entry in its log says so."""
+        record = self._find(game_id)
+        if record is None or record.discarded or record.game.status == "open":
+            return
+        if record.game.status == "idle":
+            record.add(Event("finish", uuid.uuid4().hex, BRAIN, now, now), reason="discarded")
+        record.add(Event("discard", uuid.uuid4().hex, BRAIN, now, now))
+
     def sessions(self, now: int) -> dict[str, list[Session]]:
         """All the games of every puzzle."""
         in_memory = [*self._earlier.values(), *([self.current] if self.current else [])]
-        games = self._played | {r.game.id: (r.puzzle, r.session(now)) for r in in_memory}
+        games = self._played | {
+            r.game.id: (None if r.discarded else r.puzzle, r.session(now)) for r in in_memory
+        }
         found: dict[str, list[Session]] = {}
         for puzzle, session in games.values():
             if puzzle:
@@ -180,7 +194,7 @@ class Brain:
         return True
 
     def state(self, now: int) -> dict | None:
-        if self.current is None:
+        if self.current is None or self.current.discarded:
             return None
         return {
             **self.current.game.state(now),

@@ -72,6 +72,14 @@ export class Shelf extends EventTarget {
   /* The puzzle for the game that will start next. */
   choose(id) { return this.#change(() => send('PUT', '/next-puzzle', { puzzle: id })); }
 
+  /* Counts from zero: the attempt in progress, otherwise the whole history. */
+  reset(id) {
+    return this.#change(async () => {
+      await send('POST', `/puzzles/${id}/reset`, {});
+      this.puzzles = await loadPuzzles();
+    });
+  }
+
   assign(game, id) {
     return this.#change(() => send('PUT', `/games/${game}/puzzle`, { puzzle: id, id: newId(), device }));
   }

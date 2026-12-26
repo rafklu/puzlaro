@@ -125,6 +125,8 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - A puzzle is added with a photo of the box and the number of pieces: 500, 1000 and 1500 with one tap, others on a form, after a tap on the photo. The name and the rest can be typed later. The phone makes the photo smaller before it sends it.
 - "Zaczynamy" always starts a game. "To układamy" on the card only says which puzzle it is: the one that is on, otherwise the next one, and every device shows its name above "Zaczynamy". After a game "Wybierz puzzle" says what it was, and "Inne puzzle" corrects it.
 - A puzzle can take many games. Its pieces add up, and it becomes solved when an ended game brings them to 95% of the number on the box, because some clicks are always missed. "Ułożone wcześniej" on the form says the same by hand. The next game then counts from the beginning.
+- "Wyzeruj wynik" in the details counts from zero, for example after a game started by mistake. When the puzzle is in progress, only this attempt is forgotten and earlier results stay. Otherwise the whole history is. The middle says what will be gone before the second tap. The forgotten games get an entry `discard` in their logs and count nowhere, but the logs and the photos stay. A game that is on has to end first.
+- The barcode of the box can be typed on the form. A wrong digit shows at once, because the last one is calculated from the others.
 - "Usuń z półki" moves the puzzle aside on the disk. Its games and photos stay.
 - Guests join with a QR code. In a pause it is on every screen, and during the game the display shows it after "Pokaż kod QR".
 - The brain assigns the time. A click sent after a lost connection carries the phone's time, corrected by the clock difference established when connecting.
@@ -200,9 +202,11 @@ What is on each screen in each state. A test reads this table and compares it wi
 | card of a puzzle | game | "Wróć" | empty | photo, name | "Szczegóły" | "To układamy" |
 | card of a puzzle | game with this puzzle | "Wróć" | empty | photo, name | "Szczegóły" | text "Trwa gra" |
 | card of a puzzle | no connection | "Wróć" | hole "Bez połączenia" | photo, name | "Szczegóły" | "To układamy" |
-| details of a puzzle | no game | "Wróć" | empty | photo, name, games | "Popraw" | "To układamy" |
-| details of a puzzle | game | "Wróć" | empty | photo, name, games | "Popraw" | "To układamy" |
+| details of a puzzle | no game | "Wróć" | "Wyzeruj wynik" | photo, name, games | "Popraw" | "To układamy" |
+| details of a puzzle | game | "Wróć" | "Wyzeruj wynik" | photo, name, games | "Popraw" | "To układamy" |
 | details of a puzzle | game with this puzzle | "Wróć" | empty | photo, name, games | "Popraw" | text "Trwa gra" |
+| details of a puzzle | not started yet | "Wróć" | empty | photo, name, games | "Popraw" | "To układamy" |
+| details of a puzzle | asked once more | "Wróć" | "Na pewno?" | question | "Popraw" | "To układamy" |
 | details of a puzzle | no connection | "Wróć" | hole "Bez połączenia" | photo, name, games | "Popraw" | "To układamy" |
 | photo of the box | always | "Wróć" | empty | "Zrób zdjęcie" | empty | "Bez zdjęcia" |
 | number of pieces | always | "Wróć" | "500" | "Ile elementów?" | "1000" | "1500" |
@@ -234,7 +238,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
   | blue | the main thing of the screen, always in the middle |
   | yellow | forward: opens, shows, starts, chooses |
   | light grey, the cardboard | back: returns, leaves or takes back |
-  | red | only "Na pewno?" |
+  | red | only "Na pewno?", because it cannot be undone |
   | black | a hole: something is missing. Never a button |
 
   Text on the board without a piece only informs.
@@ -305,8 +309,8 @@ For a phone on a tripod, which is awkward to touch. Since nobody is looking at t
 ```
 data/
   puzzles/<id>/
-    puzzle.json      name, number of pieces, missing pieces, note, solved
-                     earlier, given away (all optional)
+    puzzle.json      name, number of pieces, missing pieces, note, barcode
+                     (`ean`), solved earlier, given away (all optional)
     box.jpg          the photo of the box, made smaller by the phone
   puzzles/.removed/  puzzles taken off the shelf, nothing is deleted for good
   games/2026-12-26_1930/

@@ -66,6 +66,30 @@ def test_without_the_number_of_pieces_only_a_person_can_say_that_it_is_solved():
     assert summary(None, session(1, 700), solved_at=2 * DAY) == ("done", 0, 1)
 
 
+def test_attempt_is_what_came_after_the_last_success():
+    games = [session(1, 500), session(9, 80), session(10, 20)]
+    assert progress(500, None, games)["attempt"] == ["game-9", "game-10"]
+    assert progress(500, None, games[:1])["attempt"] == []
+    assert progress(500, 9 * DAY + 1, games)["attempt"] == ["game-10"]
+
+
+@pytest.mark.parametrize(
+    ("typed", "kept"),
+    [
+        ("5901234123457", "5901234123457"), ("590 1234 123457", "5901234123457"), ("96385074", "96385074"),
+        ("036000291452", "0036000291452"), ("", None), (None, None),
+    ],
+)  # fmt: skip
+def test_barcode(typed, kept):
+    assert checked({"ean": typed}) == {"ean": kept}
+
+
+@pytest.mark.parametrize("wrong", ["5901234123458", "5901234", "59012341234570", "abcdefgh", "٥٩٠١٢٣٤١٢٣٤٥٧", 5901234123457])
+def test_mistyped_barcode_is_refused(wrong):
+    with pytest.raises(ValueError):
+        checked({"ean": wrong})
+
+
 def test_order_on_the_shelf():
     def puzzle(id, state, used_at, given=False):
         return {"id": id, "state": state, "used_at": used_at, "given": given}

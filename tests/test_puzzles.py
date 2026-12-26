@@ -107,3 +107,49 @@ def test_damaged_files_do_not_stop_the_app(tmp_path):
         (folder / "puzzle.json").write_text(text, encoding="utf-8")
     [dog] = Puzzles(Brain(Storage(tmp_path)), lambda: START).shelf()
     assert (dog["name"], dog["size"], dog["added_at"]) == ("Pies", None, 5)
+
+
+def play(brain, puzzle, clicks, now):
+    brain.next_puzzle = puzzle
+    brain.start(f"start-{now}", "phone-a", now)
+    for number in range(clicks):
+        brain.act(brain.current.game.id, "click", f"click-{now}-{number}", "phone-a", now + number, now + number)
+    return brain.current.game.id
+
+
+def test_counting_from_zero(tmp_path):
+    now = START
+    brain = Brain(Storage(tmp_path))
+    puzzles = Puzzles(brain, lambda: now)
+    puzzles.save(CAT, {"size": 4})
+
+    def result():
+        [cat] = Puzzles(Brain(Storage(tmp_path)), lambda: now).shelf()
+        assert [cat] == puzzles.shelf()
+        return cat["state"], cat["placed"], cat["times"], len(cat["games"])
+
+    for clicks in (4, 1, 2):  # solved once, then two games of the next attempt
+        now += MINUTE
+        game = play(brain, CAT, clicks, now)
+        assert not puzzles.reset(CAT)  # the game is on
+        now += MINUTE
+        brain.act(game, "finish", f"finish-{now}", "phone-a", now, now)
+    assert result() == ("now", 3, 1, 3)
+    assert puzzles.reset(CAT)
+    assert result() == ("done", 0, 1, 1)  # the first time was not a mistake
+    assert brain.state(now) is None
+    assert puzzles.reset(CAT)
+    assert result() == ("todo", 0, 0, 0)
+    puzzles.save(CAT, {"solved_at": now})
+    assert result() == ("done", 0, 1, 0)
+    assert puzzles.reset(CAT)
+    assert result() == ("todo", 0, 0, 0)
+    assert len(list((tmp_path / "games").glob("*/events.jsonl"))) == 3
+
+
+def test_reset_over_http(web):
+    assert web.post(f"/puzzles/{CAT}/reset").status_code == 404
+    web.put(f"/puzzles/{CAT}", json={"solved_at": START, "ean": "036000291452"})
+    assert (shelf(web)[CAT]["state"], shelf(web)[CAT]["ean"]) == ("done", "0036000291452")
+    assert web.post(f"/puzzles/{CAT}/reset").status_code == 204
+    assert (shelf(web)[CAT]["state"], shelf(web)[CAT]["ean"]) == ("todo", "0036000291452")

@@ -93,6 +93,10 @@ def test_puzzle_without_a_photo_and_with_another_number(run_server, open_device)
     page.click("#save")
     expect(page.locator("#problem")).to_contain_text("Liczby")
     page.fill("#missing", "3")
+    page.fill("#ean", "5901234123458")
+    page.click("#save")
+    expect(page.locator("#problem")).to_contain_text("kod kreskowy")
+    page.fill("#ean", "5901234123457")
     page.fill("#note", "Pożyczone od Ani")
     page.check("#solved")
     page.click("#save")
@@ -100,7 +104,7 @@ def test_puzzle_without_a_photo_and_with_another_number(run_server, open_device)
     expect(page.locator("#big")).to_have_attribute("aria-label", "Mapa, 102 elementy, ułożone")
     page.click("#details")
     view(page, "details")
-    for text in ("Mapa", "102 elementy", "Ułożone raz", "Brakuje 3 elementów", "Pożyczone od Ani"):
+    for text in ("Mapa", "102 elementy", "Ułożone raz", "Brakuje 3 elementów", "Pożyczone od Ani", "Kod 5901234123457"):
         expect(page.locator("#big > text", has_text=text).first).to_be_visible()
 
 
@@ -356,3 +360,63 @@ def test_photos_below_the_screen_wait_until_somebody_scrolls(run_server, open_de
     page.mouse.move(200, 400)
     page.mouse.wheel(0, 20000)
     page.wait_for_function(f"{loaded} === 9")
+
+
+def test_forgetting_a_game_started_by_mistake(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot", 5, placed=5)
+    port = run_server()
+    page = open_device(port)
+    open_shelf(page)
+    page.click("#puzzle-puzzle-cat")
+    page.click("#play")
+    start(page)
+    page.click("#big")
+    count(page, "1 element")
+    other = open_device(port)
+    open_shelf(other)
+    other.click("#puzzle-puzzle-cat")
+    other.click("#details")
+    expect(other.locator("#state")).to_have_text("1 z 5, w trakcie")
+    expect(other.locator("#reset")).to_be_hidden()  # not while somebody plays
+    page.click("#pause")
+    page.click("#finish")
+    page.click("#finish")
+    view(page, "ready")
+    expect(page.locator("#last")).to_be_visible()
+
+    other.click("#reset")
+    expect(other.locator("#reset")).to_have_attribute("aria-label", "Na pewno?")
+    expect(other.locator("#big")).to_contain_text("Tylko ta próba: 1 element")
+    other.click("#reset")
+    expect(other.locator("#times")).to_have_text("Ułożone raz")
+    expect(other.locator("#state")).to_be_hidden()
+    expect(page.locator("#last")).to_be_hidden()  # it is not the last game any more
+    page.click("#big")
+    view(page, "remote")
+    count(page, "0 elementów")
+
+    page.click("#pause")
+    page.click("#finish")
+    page.click("#finish")
+    other.click("#reset")
+    expect(other.locator("#big")).to_contain_text("Cała historia: ułożone raz")
+    other.wait_for_timeout(300)
+    other.click("#reset")
+    expect(other.locator("#times")).to_have_text("Jeszcze nieułożone")
+    expect(other.locator("#reset")).to_be_hidden()
+
+
+def test_details_fit_when_there_is_a_lot_to_say(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Bardzo długa nazwa układanki z planetami", 5, placed=5, missing=2, note="Notatka " * 9,
+        ean="5901234123457", given=True)  # fmt: skip
+    page = open_device(run_server(), 320, 568)
+    open_shelf(page)
+    page.click("#puzzle-puzzle-cat")
+    page.click("#details")
+    view(page, "details")
+    piece = page.locator("#big .face").bounding_box()
+    rows = [row.bounding_box() for row in page.locator("#big > text").all()]
+    assert len(rows) >= 8
+    assert min(row["y"] for row in rows) > piece["y"] and max(row["y"] + row["height"] for row in rows) < piece["y"] + piece["height"]
+    gaps = [b["y"] - a["y"] for a, b in zip(rows, rows[1:], strict=False)]
+    assert min(gaps) >= 13  # the letters do not touch
