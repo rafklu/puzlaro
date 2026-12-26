@@ -1,4 +1,5 @@
 import asyncio
+import json
 import math
 import os
 import threading
@@ -6,6 +7,7 @@ import threading
 import pytest
 from playwright.sync_api import Error, sync_playwright
 
+from app import lookup
 from app.__main__ import serve
 
 NAME = "puzlaro.local"
@@ -28,7 +30,7 @@ class Runner:
         self.data = self.data / "another"
         return self()
 
-    def __call__(self, port: int = 0) -> int:
+    def __call__(self, port: int = 0, ask_database: bool = True) -> int:
         ready = threading.Event()
         info = {}
 
@@ -37,7 +39,7 @@ class Runner:
             ready.set()
 
         thread = threading.Thread(
-            target=lambda: asyncio.run(serve(self.data, "127.0.0.1", port, started)), daemon=True
+            target=lambda: asyncio.run(serve(self.data, "127.0.0.1", port, started, ask_database)), daemon=True
         )
         thread.start()
         assert ready.wait(10), "server did not start"
@@ -53,7 +55,24 @@ class Runner:
 
 
 @pytest.fixture
-def run_server(tmp_path):
+def database(monkeypatch):
+    """The public database of barcodes: code -> its item, or an exception. No test asks the real one."""
+    known, asked = {}, []
+
+    def ask(code):
+        asked.append(code)
+        item = known.get(code)
+        if isinstance(item, Exception):
+            raise item
+        return json.dumps({"code": "OK", "items": [item] if item else []}).encode()
+
+    monkeypatch.setattr(lookup, "ask", ask)
+    known["asked"] = asked
+    return known
+
+
+@pytest.fixture
+def run_server(tmp_path, database):
     runner = Runner(tmp_path)
     yield runner
     runner.stop()

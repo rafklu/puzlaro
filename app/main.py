@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket,
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import probe
+from app import lookup, probe
 from app.brain import Brain, UnknownPhoto
 from app.certs import CertStore, HostNotAllowed, is_local
 from app.gate import is_loopback, link, split_host
@@ -32,6 +32,7 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("application/wasm", ".wasm")
 
 SSE_KEEPALIVE = 10
 TICK = 0.2
@@ -54,8 +55,12 @@ def wall_clock() -> int:
 
 
 def create_app(
-    certs: CertStore, brain: Brain, last_host: Callable[[], str | None] = lambda: None
+    certs: CertStore,
+    brain: Brain,
+    last_host: Callable[[], str | None] = lambda: None,
+    ask_database: bool = True,
 ) -> FastAPI:
+    """`ask_database`: whether barcodes may be looked up on the internet."""
     puzzles = Puzzles(brain, wall_clock)
     hub = Hub(brain, wall_clock, puzzles.describe)
     streams: dict[str, Connection] = {}
@@ -78,6 +83,7 @@ def create_app(
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.include_router(probe.create_router())
     app.include_router(puzzles.create_router(hub.changed))
+    app.include_router(lookup.create_router(ask_database))
 
     @app.get("/")
     async def start() -> FileResponse:

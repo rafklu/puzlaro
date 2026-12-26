@@ -42,16 +42,16 @@ export class Shelf extends EventTarget {
   puzzles = null; // null until the first answer
   failed = false; // the brain did not answer the last time
   busy = false; // a change is on its way
-  draft = null; // { id, blob, url }: a new puzzle, whose photo has been taken
+  draft = null; // { id, blob, url, name, size, ean }: a new puzzle, not on the shelf yet
 
   find(id) { return this.puzzles?.find(puzzle => puzzle.id === id); }
 
   load() { return this.#ask(async () => { this.puzzles = await loadPuzzles(); }); }
 
-  /* A new puzzle, not on the shelf yet. `blob` is null without a photo. */
-  begin(blob) {
+  /* Starts a draft. `blob` is null without a photo, `known` is what the barcode said. */
+  begin(blob, { name = '', size = null, ean = null } = {}) {
     this.forget();
-    this.draft = { id: newId(), blob, url: blob && URL.createObjectURL(blob) };
+    this.draft = { id: newId(), blob, url: blob && URL.createObjectURL(blob), name, size, ean };
   }
 
   forget() {
@@ -61,9 +61,9 @@ export class Shelf extends EventTarget {
 
   /* Puts the draft on the shelf. It stays when that fails, so nothing has to be done again. */
   add(size) {
-    const { id, blob } = this.draft;
+    const { id, blob, name, ean } = this.draft;
     return this.#change(async () => {
-      await saveDetails(id, { size });
+      await saveDetails(id, { size, name, ean });
       if (blob) await saveBox(id, blob);
       this.puzzles = await loadPuzzles();
     });

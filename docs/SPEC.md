@@ -98,7 +98,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - First opening: the address and certificate set themselves up, and then "Zaczynamy" is available right away. No mandatory fields or accounts.
 - Other settings are in the app: voice commands, sounds, own certificate, optional PIN.
 - Updating the image does not touch the data. The data format has a version number and migrations.
-- No telemetry. The only outside connection is the barcode lookup, and it can be turned off.
+- No telemetry. The only outside connection is the lookup of a barcode that is not on our shelf. The database gets the number alone, from the server. The phone then downloads the picture of the box from the shop named in the answer, and the shop sees the address of the home and of the app. `BARCODE_LOOKUP=off` turns the lookup off, and without it no picture is downloaded either.
 - The app is meant for a local network. The README must warn against exposing it to the internet.
 - The speech model is in the image, so voice works without the internet. The licences of the model must be checked before publication. The libraries used now have MIT, BSD, Apache and PSF licences.
 
@@ -131,6 +131,13 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - **A puzzle that is not finished waits on the table**, so it is chosen for the next game by itself, also after a restart. Its photo and name are on the screen before the start. "Jednak nie" on its card or another puzzle changes that.
 - A puzzle can take many games. Its pieces add up, and it becomes solved when an ended game brings them to 95% of the number on the box, because some clicks are always missed. "Ułożone wcześniej" on the form says the same by hand. The next game then counts from the beginning.
 - "Wyzeruj wynik" in the details counts from zero, for example after a game started by mistake. When the puzzle is in progress, only this attempt is forgotten and earlier results stay. Otherwise the whole history is. The middle says what will be gone before the second tap. The forgotten games get an entry `discard` in their logs and count nowhere, but the logs and the photos stay. A game that is on has to end first.
+- **The same screen reads the barcode of the box by itself**, without a button. The order of the search:
+  1. Our own shelf. The card of the puzzle opens, and after "Co to było?" this is the answer.
+  2. The database UPCitemdb. The screen "what the barcode says" shows the picture, the name and the number of pieces, and "Dodaj" puts the puzzle on the shelf. "Popraw" does the same and opens the form, because shops write names in many ways. When only the number of pieces is not known, the usual question follows.
+  3. The photo, as without a barcode. The code is kept, so next time the shelf knows this box.
+- The phone reads the code and decides what the answer of the database means. The server only passes the question on, because the database lets no other page read its answers. It is free and without an account, up to 100 questions a day and 6 a minute from one home. On 26 December 2026 it knew 10 of 23 boxes that we tried, 7 with a picture that still works.
+- A puzzle in the database is one with "puzzle" in its category or title, because some are in "Games" and some have no category. The name is what stays of the title without the maker, the number of pieces and the words that every puzzle has.
+- The same code has to be read twice in a row, so that one bad look does not find a wrong puzzle. After "Wróć" the same box is not looked up again.
 - The barcode of the box can be typed on the form. A wrong digit shows at once, because the last one is calculated from the others.
 - "Usuń z półki" moves the puzzle aside on the disk. Its games and photos stay.
 - Guests join with a QR code. In a pause it is on every screen, and during the game the display shows it after "Pokaż kod QR".
@@ -219,11 +226,13 @@ What is on each screen in each state. A test reads this table and compares it wi
 | details of a puzzle | asked once more | "Wróć" | "Na pewno?" | question | "Popraw" | "To układamy" |
 | details of a puzzle | no connection | "Wróć" | hole "Bez połączenia" | photo, name, games | "Popraw" | "To układamy" |
 | photo of the box | always | "Wróć" | empty | "Zrób zdjęcie" | empty | "Bez zdjęcia" |
+| what the barcode says | known | "Wróć" | empty | photo, name | "Popraw" | "Dodaj" |
+| what the barcode says | no connection | "Wróć" | hole "Bez połączenia" | photo, name | "Popraw" | "Dodaj" |
 | number of pieces | always | "Wróć" | "500" | "Ile elementów?" | "1000" | "1500" |
 | connectivity probe | results | "Wróć" | "Certyfikat" | results | "Sprawdź kamerę" | "Zagraj dwa dźwięki" |
 | connectivity probe | question about sounds | "Wróć" | "Dwa" | question | "Jeden" | "Żadnego" |
 
-"Ready cameras" is a note with their number, when there are any. A waiting game is one that closed by itself after 30 minutes. An ended game without any pieces counts as no game for "Co to było?". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Zaczynamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address.
+"Ready cameras" is a note with their number, when there are any. A waiting game is one that closed by itself after 30 minutes. An ended game without any pieces counts as no game for "Co to było?". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Zaczynamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address. On the photo of the box a small line says what we know about the barcode: we are looking for it, the database does not have it, or the database does not answer.
 
 ### Look
 
@@ -346,12 +355,12 @@ Game state can be restored from `events.jsonl` alone. The `data/` directory is o
 **Step 2, the shelf.** A start screen with the whole collection.
 
 - Statuses: owned, in progress, solved, given away.
-- Scanning a barcode with the phone adds a puzzle to the shelf. Search order: our own shelf, then UPCitemdb, and finally a photo of the box and the number of pieces entered by hand.
+- Scanning a barcode with the phone adds a puzzle to the shelf. Search order: our own shelf, then UPCitemdb, and finally a photo of the box and the number of pieces entered by hand. Jigsaw-Wiki has barcodes too, but its search does not find them.
 - After scanning, the user sees right away whether we already have the puzzle and whether it has been solved.
 - A puzzle can be added as solved earlier, without any game. The box is enough, and the date is optional.
 - Puzzle card: a photo of the box and of the finished puzzle, dates and times of games, missing pieces, a note. After step 4, also the hardest spots and the animation.
 - There is no complete public barcode database for jigsaw puzzles, so filling in details by hand must be quick and needed only once.
-- Not every browser has a built-in barcode reader, so a library is needed.
+- Not every browser has a built-in barcode reader, so the app has its own: a library in `app/web/barcode-detector/`.
 
 **Step 3, voice mode.** As described in "Voice mode". One phone on a tripod then gives full data.
 

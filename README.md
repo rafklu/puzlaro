@@ -40,7 +40,7 @@ The first start builds the app and takes a minute or two. Later it starts at onc
 - **More players:** they can open the same address and choose "Układam" before you start, or join later. For that press "Pauza" and let them scan the QR code.
 - **Photos of the table:** on another phone or a laptop choose "Jestem kamerą" (I'm a camera) and aim it at the table. It is best to do it before the start: the picture is already there. Connect the phone to a charger and leave the page open. Puzlaro takes a photo after each piece and every 20 seconds when nobody presses anything.
 - **Just watching:** "Tylko patrzę" shows the time, statistics and the QR code.
-- **Your puzzles:** "Półka" (the shelf) on the first screen shows your collection. "Dodaj" adds a puzzle: take a photo of the box and choose the number of pieces. "To układamy" on its card chooses it for the next game, and after a game "Co to było?" says what it was. A puzzle that you have not finished is chosen by itself. You can skip all this and just play.
+- **Your puzzles:** "Półka" (the shelf) on the first screen shows your collection. "Dodaj" adds a puzzle: show the barcode of the box to the camera, or take a photo of the box and choose the number of pieces. "To układamy" on its card chooses it for the next game, and after a game "Co to było?" says what it was. A puzzle that you have not finished is chosen by itself. You can skip all this and just play.
 - **On a laptop** the space bar counts a piece and Backspace takes it back.
 - **The end:** press "Pauza" and then "Zakończ grę" twice.
 
@@ -51,6 +51,12 @@ It is worth adding the page to the home screen of the phone (in Safari: Share, A
 They are in the folder `data/games` inside `puzlaro`, as ordinary files. The shelf is next to them, in `data/puzzles`. To make a backup or to move to another computer, copy the whole `data` folder. It also has the certificate, so the phones will not ask again. Do not give this folder to anyone else: the key of the certificate is in it.
 
 A long game with a phone as a camera can take a few gigabytes.
+
+## What goes to the internet
+
+Only barcodes. When you show a box that is not on your shelf, Puzlaro asks the free database [UPCitemdb](https://www.upcitemdb.com) about its number, and the phone downloads the picture of the box from the shop that the database names. Your photos and games never leave your home.
+
+To turn it off, make a file named `.env` next to `compose.yml` with the line `BARCODE_LOOKUP=off` and run `docker compose up -d`. With `docker run` add `-e BARCODE_LOOKUP=off`, on Proxmox VE put the line in `/etc/puzlaro.env` in the container and restart it. The camera then still finds the boxes from your own shelf.
 
 ## Update, stop, remove
 

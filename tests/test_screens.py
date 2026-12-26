@@ -19,6 +19,7 @@ SCREENS = {
     "card of a puzzle": [("card", {})],
     "details of a puzzle": [("details", {})],
     "photo of the box": [("photo", {})],
+    "what the barcode says": [("found", {})],
     "number of pieces": [("size", {})],
     "connectivity probe": [("probe", {})],
 }
@@ -49,6 +50,7 @@ STATES = {
     "no puzzles": {"view": None, "puzzles": []},
     "game with this puzzle": {"puzzle": PUZZLE},
     "always": {"view": None},
+    "known": {"view": None},
     "already chosen": {"view": None, "nextPuzzle": PUZZLE},
     "not started yet": {"view": None, "changes": {"state": "todo", "placed": 0, "times": 0, "games": []}},
     "asked once more": {"view": None, "sure": True},
@@ -70,6 +72,7 @@ EXPECTED = {
         "asked once more",
     },  # fmt: skip
     **dict.fromkeys(["photo of the box", "number of pieces"], {"always"}),
+    "what the barcode says": {"known", "no connection"},
     "connectivity probe": {"results", "question about sounds"},
 }
 # Names of texts and pictures in the middle.
@@ -99,7 +102,7 @@ PIECES = """(screens, name, given, state) => {
         camera: { working: true, problem: null }, starting: false, nextPuzzle: state.nextPuzzle ?? null,
         assigned: state.assigned ?? null,
         puzzle: { ...ONE_PUZZLE, ...state.changes }, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
-        draft: { id: 'draft', blob: null, url: '/icon-192.png' }, asking: state.asking ?? false,
+        draft: { id: 'draft', blob: null, url: '/icon-192.png', name: ONE_PUZZLE.name, size: 1000 }, asking: state.asking ?? false,
         results: {
             websocket: { status: 'ok', detail: '166 ms' }, sse: { status: 'running', detail: '' },
             camera: { status: 'failed', detail: 'przeglądarka blokuje kamerę na tej stronie' },
@@ -107,7 +110,7 @@ PIECES = """(screens, name, given, state) => {
         }, ...given,
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
             'Retry', 'Address', 'Mode', 'Shelf', 'Which', 'Unassign', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Reset', 'Unchoose', 'Take',
-            'Skip', 'Size', 'Trust', 'Camera', 'Sound', 'Heard'].map(action => [`on${action}`, nothing])),
+            'Skip', 'Size', 'Accept', 'Correct', 'Trust', 'Camera', 'Sound', 'Heard'].map(action => [`on${action}`, nothing])),
     });
 }""".replace("ONE_PUZZLE", json.dumps(PUZZLE))
 DESCRIBE = f"""async ([name, given, state]) => {{
@@ -143,7 +146,7 @@ def corner(piece):
 def middle(piece, screen):
     if "question" in piece["contents"]:
         return ["question"]
-    if screen in ("card of a puzzle", "details of a puzzle"):
+    if screen in ("card of a puzzle", "details of a puzzle", "what the barcode says"):
         assert piece["label"].startswith(PUZZLE["name"])
         assert piece["button"] == (screen == "card of a puzzle")
         assert piece["tone"] == "picture"

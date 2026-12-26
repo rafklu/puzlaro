@@ -26,12 +26,12 @@ def _local_socket() -> socket.socket:
     return sock
 
 
-async def serve(data: Path, host: str | None, port: int, started=None) -> None:
+async def serve(data: Path, host: str | None, port: int, started=None, ask_database: bool = True) -> None:
     """Run until interrupted. `started(server, port)` is called once the port is open."""
     certs = CertStore(data / "certs")
     plain, secure = _local_socket(), _local_socket()
     plain_port, secure_port = plain.getsockname()[1], secure.getsockname()[1]
-    app = create_app(certs, Brain(Storage(data)), lambda: gate.last_host)
+    app = create_app(certs, Brain(Storage(data)), lambda: gate.last_host, ask_database)
     gate = Gate(app, certs, lambda: secure_port)
     server = uvicorn.Server(
         uvicorn.Config(
@@ -82,12 +82,13 @@ def main() -> None:
 
     data = Path(os.environ.get("DATA_DIR", "data"))
     port = int(os.environ.get("PORT", "8080"))
+    ask_database = os.environ.get("BARCODE_LOOKUP", "on").lower() not in ("off", "0", "no", "false")
 
     def started(_server, actual_port: int) -> None:
         print(text("log.started", port=str(actual_port)), flush=True)
 
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(serve(data, os.environ.get("BIND") or None, port, started))
+        asyncio.run(serve(data, os.environ.get("BIND") or None, port, started, ask_database))
 
 
 if __name__ == "__main__":

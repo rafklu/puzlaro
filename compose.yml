@@ -9,5 +9,7 @@ services:
     restart: unless-stopped
     ports:
       - "${PUZLARO_PORT:-8080}:8080"
+    environment:
+      BARCODE_LOOKUP: "${BARCODE_LOOKUP:-on}"
     volumes:
       - ./data:/data # games, photos and the certificate

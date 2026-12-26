@@ -18,7 +18,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 4. After an action the shape of the piece changes, not its colour. Only a pause makes the whole board grey.
 5. Only the device where the action was made plays a sound, after an `ack` from the brain.
 6. No assumptions about the user's network, domain or hardware.
-7. Photos never leave the home network. No telemetry.
+7. Photos never leave the home network. No telemetry. Only a barcode that is not on our shelf is looked up on the internet, and that can be turned off.
 8. Every place on the screen has one task and every colour one meaning, see "Look" in `docs/SPEC.md`. A button is a piece of the jigsaw with a word: no icons and no new kinds of elements.
 9. One interface for every role and every screen size: the same things in the same places, with the same behaviour. All the states are in the table "Screens and states" in `docs/SPEC.md`; change it together with `app/web/screens.js`.
 
@@ -46,7 +46,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 
 ## Commands
 
-- Run: `uv run python -m app`, then open `http://COMPUTER-ADDRESS:8080` on the phone. `PORT` changes the port, `DATA_DIR` the data folder (`data/` by default).
+- Run: `uv run python -m app`, then open `http://COMPUTER-ADDRESS:8080` on the phone. `PORT` changes the port, `DATA_DIR` the data folder (`data/` by default), and `BARCODE_LOOKUP=off` turns off the questions to the database.
 - Tests: `uv run pytest`. Browser tests use Chromium, Chrome or Edge, and are skipped if none is available.
 - Image: `docker build -t ghcr.io/rafklu/puzlaro .`, then `uv run python tests/container.py` clones the last commit, follows the README and plays a game against the real container (`PUZLARO_PORT` when port 8080 is taken).
 - Proxmox: `uv run python tests/lxc.py` packs the last commit and tries out `proxmox/*.sh` in Debian containers with Docker (a name from `PARTS` runs one part). `uv run python proxmox/pack.py dist` makes the files of a release.

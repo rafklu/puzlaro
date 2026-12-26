@@ -4,7 +4,7 @@
 
 **In scope:** the collection as a jigsaw of box photos, adding a puzzle with a photo and the number of pieces, a card with details and past games, choosing the puzzle before or after a game, correcting the details.
 
-**Out of scope for now:** scanning barcodes (the last stage), voice, analysis, a map of the hardest areas.
+**Out of scope:** voice, analysis, a map of the hardest areas.
 
 Nothing here may add a step before the first click. Whoever does not care about the shelf plays exactly as in step 1.
 
@@ -26,6 +26,7 @@ Nothing here may add a step before the first click. Whoever does not care about 
 ### C. Barcodes
 
 - The same screen as the photo of the box reads the code by itself. Search order: our own shelf, then UPCitemdb. Needs a library, because not every browser has a reader.
+- Reading, understanding the answer and downloading the picture happen on the phone. The server only passes the question on (`app/lookup.py`).
 
 ## Acceptance criteria
 

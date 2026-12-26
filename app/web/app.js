@@ -1,9 +1,11 @@
+import { lookUp, pictureFrom } from '/barcode.js';
 import { Board } from '/board.js';
 import { Camera } from '/camera.js';
 import { Gallery } from '/gallery.js';
 import { pieces, t, translatePage } from '/i18n.js';
 import { loadInvitation } from '/invitation.js';
 import { Outbox } from '/outbox.js';
+import { Reader } from '/reader.js';
 import * as screens from '/screens.js';
 import { Shelf } from '/shelf.js';
 import { play, unlock } from '/sound.js';
@@ -32,11 +34,14 @@ let codeScreen = ''; // the screen for which it was loaded last
 let shown = '';
 let meaning = ''; // what the buttons do now, see taps.js
 // A page of the shelf over the other screens, or null: { name, id, choosing }. `name` is 'shelf',
-// 'card', 'details', 'photo' or 'size'. `choosing` is the ended game that gets the chosen puzzle.
+// 'card', 'details', 'photo', 'found' or 'size'. `choosing` is the ended game that gets the chosen puzzle.
 // `up` and `base` are places in the history: of the screen
 // above, and of the one from which the shelf was opened.
 let page = null;
 let assigned = null; // the game that got its puzzle here a moment ago, so it can be taken back
+// The barcode seen while a puzzle is being added: { adding, code, state }. `state` is 'asking',
+// 'unknown', 'failed' or 'told', when the answer has already been on the screen.
+let scanned = null;
 let scrolled = 0; // how far the collection was scrolled
 let mode = 'time'; // what the display on a phone shows: 'time', 'stats' or 'code'
 
@@ -54,6 +59,7 @@ const table = new Table(() => {
   };
 });
 const board = new Board($('jigsaw'));
+const reader = new Reader($('preview'), recognise);
 const gallery = new Gallery($('gallery'));
 const shelf = new Shelf();
 const computer = matchMedia('(hover: hover) and (pointer: fine)');
@@ -116,6 +122,7 @@ function goUp(to, state) {
 }
 
 /* A photo does not survive a reload, so it has to be taken again. */
+const NEEDS_DRAFT = ['found', 'size'];
 const withoutPhoto = asked => ({ ...asked, name: 'photo', up: asked.collection });
 
 /* Shows what the current entry says. */
@@ -124,8 +131,8 @@ function arrive() {
   page = history.state?.page ?? null;
   // The puzzle is already on the shelf: its photo is not taken again.
   if (page?.adding && added.has(page.adding)) { history.back(); return; }
-  if (page?.name === 'size' && !shelf.draft) page = withoutPhoto(page);
-  if (page && page.name !== 'size') shelf.load();
+  if (NEEDS_DRAFT.includes(page?.name) && !shelf.draft) page = withoutPhoto(page);
+  if (page && !NEEDS_DRAFT.includes(page.name)) shelf.load();
   const name = history.state?.role ?? null;
   if (name !== (role?.name ?? null)) setRole(name);
   render();
@@ -149,7 +156,7 @@ function openPage(next) {
 }
 
 /* The screen above, for an app opened directly on this one. */
-const ABOVE = { shelf: null, card: 'shelf', details: 'card', photo: 'shelf', size: 'photo' };
+const ABOVE = { shelf: null, card: 'shelf', details: 'card', photo: 'shelf', found: 'photo', size: 'photo' };
 
 function leavePage() {
   const above = ABOVE[page.name];
@@ -187,12 +194,55 @@ async function photographBox() {
 }
 
 function askForSize(blob) {
-  shelf.begin(blob);
+  shelf.begin(blob, { ean: codeHere()?.code });
   openPage({ name: 'size' });
 }
 
-/* `count` is null when it is not one of the usual numbers: then the form asks for it. */
-async function addPuzzle(count) {
+/* The barcode belongs to the puzzle that is being added, also when nobody knows it. */
+const codeHere = () => (scanned?.adding === page?.adding ? scanned : null);
+
+/* A barcode in front of the camera: first our own shelf, then the public database. When both are
+   of no use, the photo is taken as usual and the code is kept, so the shelf knows it next time. */
+async function recognise(code) {
+  if (page?.name !== 'photo' || codeHere()?.code === code) return;
+  const mine = { adding: page.adding, code, state: 'asking' };
+  scanned = mine;
+  // Somebody may take a photo, leave or show another box in the meantime.
+  const waiting = () => scanned === mine && page?.name === 'photo' && page.adding === mine.adding;
+  render();
+  if (!shelf.puzzles) await shelf.load();
+  const known = shelf.puzzles?.find(puzzle => puzzle.ean === code);
+  if (known && waiting()) { mine.state = 'told'; openKnown(known.id); return; }
+  let puzzle = null;
+  let blob = null;
+  try {
+    puzzle = await lookUp(code);
+    if (puzzle && waiting()) blob = await pictureFrom(puzzle.pictures);
+    mine.state = puzzle ? 'told' : 'unknown';
+  } catch { mine.state = 'failed'; }
+  if (puzzle && waiting()) {
+    shelf.begin(blob, { ...puzzle, ean: code });
+    quietUntil = performance.now() + SETTLING; // the screen changes by itself, maybe under a finger
+    openPage({ name: puzzle.size ? 'found' : 'size' });
+  } else render();
+}
+
+/* Already on the shelf: the same as choosing it there. */
+async function openKnown(id) {
+  if (page.choosing) { await choosePuzzle(id); return; }
+  showCard(id);
+}
+
+/* The card takes the place of the photo or the question, and leads back to the collection. */
+function showCard(id) {
+  history.replaceState({ role: role?.name, depth: depth(), page: { name: 'card', id, base: page.base, up: page.collection } }, '');
+  arrive();
+}
+
+/* `count` is null when it is not one of the usual numbers: then the form asks for it, as also when
+   something has to be `corrected`. */
+async function addPuzzle(count, corrected = count === null) {
+  if (performance.now() < quietUntil) return;
   const { choosing } = page;
   const { id } = shelf.draft;
   if (!await shelf.add(count)) return;
@@ -200,10 +250,8 @@ async function addPuzzle(count) {
   shelf.forget();
   added.add(page.adding);
   if (choosing) { leaveShelf(); return; }
-  // The card takes the place of the question, and leads back to the collection.
-  history.replaceState({ role: role?.name, depth: depth(), page: { name: 'card', id, base: page.base, up: page.collection } }, '');
-  arrive();
-  if (count === null) editPuzzle(id);
+  showCard(id);
+  if (corrected) editPuzzle(id);
 }
 
 function editPuzzle(id) { location.href = `/puzzle.html?id=${id}`; }
@@ -265,7 +313,10 @@ function piecesOfShelf(name, view) {
     onTake: photographBox,
     onSkip: () => askForSize(null),
     onRetry: () => camera.open(),
-    onSize: addPuzzle,
+    onSize: count => addPuzzle(count),
+    onAccept: () => addPuzzle(shelf.draft.size),
+    onCorrect: () => addPuzzle(shelf.draft.size, true),
+    code: codeHere(),
   };
   // Just after opening, or when somebody else has removed it.
   if ((name === 'card' || name === 'details') && !puzzle) return screens.shelf({ ...common, puzzles: null });
@@ -311,6 +362,7 @@ function render() {
   const name = viewName(view);
   const back = Boolean(view?.paused) && ['remote', 'display', 'camera'].includes(name);
   camera.want(name === 'photo' || (role?.name === 'camera' && ['ready', 'camera'].includes(name)));
+  reader.want(name === 'photo' && camera.working);
   document.body.dataset.camera = camera.working ? 'live' : '';
   const screen = `${name} ${role?.name} ${back}`;
   if (screen !== shown) {
@@ -347,7 +399,7 @@ function restorePage() {
   const opened = id ? { name: 'card', id, base: -1 } : location.search === '?shelf' ? { name: 'shelf', base: -1 } : null;
   if (opened) history.replaceState({ role: role?.name, page: opened, depth: 0 }, '', '/');
   page = history.state?.page ?? null;
-  if (page?.name === 'size') page = withoutPhoto(page);
+  if (NEEDS_DRAFT.includes(page?.name)) page = withoutPhoto(page);
   if (page) shelf.load();
 }
 

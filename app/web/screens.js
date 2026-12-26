@@ -274,16 +274,33 @@ function factsAbout(puzzle) {
   });
 }
 
-/* Adding a puzzle: first the photo of the box, then the number of pieces. */
-export function photo({ camera: { working, problem }, onBack, onTake, onSkip, onRetry }) {
+/* Adding a puzzle: first the photo of the box, then the number of pieces. When a barcode comes in
+   front of the camera, the small line says what we know about it. */
+export function photo({ camera: { working, problem }, code, onBack, onTake, onSkip, onRetry }) {
+  const note = t({ asking: 'code.asking', unknown: 'code.unknown', failed: 'code.failed' }[code?.state] ?? 'box.how');
   const middle = working ? {
     tone: 'window', label: t('box.take'), press: onTake,
-    cover: { href: null, tone: 'blue', lines: [{ text: t('box.take'), size: 26 }, { text: t('box.how'), size: 18 }] },
+    cover: { href: null, tone: 'blue', lines: [{ text: t('box.take'), size: 26 }, { ...fitted(note, 18, WIDE), id: 'note' }] },
   } : middleWithoutPicture(problem, onRetry);
   return [
     { id: 'big', place: 'big', ...middle },
     back(onBack),
     corner('skip', 'bottomRight', t('box.skip'), onSkip),
+  ];
+}
+
+/* What the database says about the box. It may be wrong, so somebody has to agree. */
+export function found({ draft, busy, connected, onBack, onAccept, onCorrect }) {
+  const { name, size: count, url } = draft;
+  const title = nameOf(draft);
+  const lines = [fitted(title, 25, WIDE), ...(name && count ? [fitted(pieces(count), 19, WIDE)] : [])];
+  const middle = url ? { tone: 'picture', cover: { href: url, tone: 'blue', lines } }
+    : { tone: 'blue', lines: lines.map((line, i) => ({ ...line, dy: i * 40 + (lines.length > 1 ? -6 : 8) })) };
+  return [
+    { id: 'big', place: 'big', label: lines.map(({ text }) => text).join(', '), ...middle },
+    back(onBack), ...warnings({ connected }),
+    { ...corner('correct', 'bottomLeft', t('puzzle.edit'), onCorrect), disabled: busy },
+    { ...corner('accept', 'bottomRight', t('shelf.add'), onAccept), disabled: busy },
   ];
 }
 
