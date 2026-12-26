@@ -141,7 +141,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
-- During a pause all four corners around the big button are yellow: "Zmień rolę" at the top left, the QR code at the top right, "Zakończ grę" at the bottom left and "Wznów" at the bottom right. A tap on the QR code makes it big.
+- **A pause turns the pieces over.** They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. There are other buttons on that side, around the big one: "Zmień rolę" at the top left, the QR code at the top right, "Zakończ grę" at the bottom left and "Wznów" at the bottom right. A tap on the QR code makes it big.
 - During a pause the big piece slides slightly out of the jigsaw.
 - Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.

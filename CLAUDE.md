@@ -15,7 +15,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 1. Simplicity wins. Nothing may add a step before the first click.
 2. We play as a team: no scores or rankings for individuals.
 3. The remote has only the big button, "Cofnij" (undo) and "Pauza" (pause).
-4. After an action the shape of the piece changes, not its colour.
+4. After an action the shape of the piece changes, not its colour. Only a pause turns the pieces over to their grey side.
 5. Only the device where the action was made plays a sound, after an `ack` from the brain.
 6. No assumptions about the user's network, domain or hardware.
 7. Photos never leave the home network. No telemetry.

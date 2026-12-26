@@ -260,8 +260,15 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
             expect(page.locator(f"#{piece}")).to_be_hidden()
 
     check("big", "undo", "pause")
+    def colour(selector):
+        return page.locator(selector).first.evaluate("element => getComputedStyle(element).fill")
+
+    front = [colour(".board"), colour(".big-piece"), colour(".control-piece")]
     page.click("#pause")
     expect(page.locator("#finish")).to_be_visible()
+    page.wait_for_timeout(500)  # the pieces turn over
+    back = [colour(".board"), colour(".big-piece"), colour(".control-piece")]
+    assert not set(front) & set(back)
     check("big", "role", "guest", "finish", "pause")
     page.click("#finish")
     check("big", "role", "guest", "finish", "pause")
@@ -271,6 +278,8 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
     assert page.locator("#jigsaw").bounding_box() == whole
     page.click("#pause")
     expect(page.locator("#finish")).to_be_hidden()
+    page.wait_for_timeout(500)
+    assert [colour(".board"), colour(".big-piece"), colour(".control-piece")] == front
     check("big", "undo", "pause")
 
 

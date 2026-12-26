@@ -5,6 +5,7 @@ import { blend, layoutFor, neighboursOf, outlines, shapesOf } from '/shape.js';
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const DURATION = 300;
+const HALF_TURN = 130; // as in app.css
 // Around the big piece: left or right, above or below.
 const PLACES = { undo: [-1, -1], role: [-1, -1], guest: [1, -1], finish: [-1, 1], pause: [1, 1] };
 
@@ -19,10 +20,14 @@ export class Remote {
   #count = -1;
   #drawn = null;
   #frame = 0;
+  #paused = null; // which side of the pieces is up
+  #turning = false;
   #layout = layoutFor(360, 640);
 
-  /* `actions`: what to do for each piece, by its identifier. */
-  constructor(actions) {
+  /* `actions`: what to do for each piece, by its identifier.
+     `onTurned()` asks for a new `show`, once the other side is up. */
+  constructor(actions, onTurned) {
+    this.onTurned = onTurned;
     for (const [id, action] of Object.entries(actions)) {
       $(id).addEventListener('click', action);
       $(id).addEventListener('keydown', event => {
@@ -48,15 +53,34 @@ export class Remote {
       this.#count = view.count;
       this.#moveTo(this.#shapes(view.count));
     }
+    if (view.paused !== this.#paused) this.#turn(view.paused);
+    if (this.#turning) return; // the texts change when the pieces are edge-on
     const time = duration(view.piece_ms);
     setText($('timer'), time);
     $('timer').setAttribute('font-size', { 4: 100, 5: 88 }[time.length] ?? 62);
     const label = view.paused ? t('remote.tapToResume') : pieces(view.count);
     setText($('count'), connected ? label : `${label}, ${t('remote.offline')}`);
     this.label('pause', t(view.paused ? 'remote.resume' : 'remote.pause'));
-    $('undo').toggleAttribute('hidden', view.paused);
-    for (const id of ['role', 'guest', 'finish']) $(id).toggleAttribute('hidden', !view.paused);
-    $('big').classList.toggle('out', view.paused);
+  }
+
+  /* A pause shows the backs of the pieces, with other buttons on them. */
+  #turn(paused) {
+    const first = this.#paused === null;
+    this.#paused = paused;
+    const swap = () => {
+      this.#turning = false;
+      $('jigsaw').classList.toggle('back', this.#paused);
+      $('undo').toggleAttribute('hidden', this.#paused);
+      for (const id of ['role', 'guest', 'finish']) $(id).toggleAttribute('hidden', !this.#paused);
+      // New buttons must first be laid out edge-on, or they would appear without turning.
+      $('jigsaw').getBoundingClientRect();
+      $('jigsaw').classList.remove('turning');
+    };
+    if (first || calm.matches || document.hidden) { swap(); return; }
+    if (this.#turning) return; // the running turn ends on the newest side
+    this.#turning = true;
+    $('jigsaw').classList.add('turning');
+    setTimeout(() => { swap(); this.onTurned(); }, HALF_TURN);
   }
 
   /* Two words go in two lines, because the tabs of a piece may take up its sides. */
@@ -107,7 +131,11 @@ export class Remote {
     const place = (element, x, y) => { element.setAttribute('x', x); element.setAttribute('y', y); };
     place($('timer'), middle, centre + 22);
     place($('count'), middle, centre + 58);
-    for (const id of Object.keys(PLACES)) this.#place(id);
+    for (const id of Object.keys(PLACES)) {
+      this.#place(id);
+      const [column, row] = PLACES[id];
+      $(id).style.transformOrigin = `${middle + column * size / 2}px ${centre + row * 1.5 * size}px`;
+    }
     // The seams of the big button are gone after a tenth of its width.
     $('fade').setAttribute('gradientTransform', `translate(${middle} ${centre}) scale(${size})`);
     $('big').style.transformOrigin = `${middle}px ${centre}px`;

@@ -27,7 +27,7 @@ const remote = new Remote({
   role: leaveRole,
   guest: () => guestDialog.showModal(),
   finish: confirmed(text => remote.label('finish', text)),
-});
+}, () => render());
 const guestInvitation = new Invitation(guestDialog.querySelector('[data-invitation]'), code => remote.showCode(code));
 const displayInvitation = new Invitation(document.querySelector('[data-for=display] [data-invitation]'));
 
