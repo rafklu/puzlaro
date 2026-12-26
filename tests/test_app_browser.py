@@ -221,6 +221,20 @@ def test_computer_asks_for_the_address_once(run_server, open_device):
     expect(laptop.locator("#address")).to_have_value("192.168.1.20")
 
 
+def test_address_can_be_saved_before_the_page_is_ready(run_server, open_device):
+    port = run_server()
+    laptop = open_device(port, 1200, 800)
+    waiting = []
+    laptop.route("**/invitation", lambda route: waiting.append(route) if route.request.method == "GET" else route.continue_())
+    laptop.goto(f"http://localhost:{port}/address.html")
+    laptop.fill("#address", "localhost")
+    laptop.click("#save")
+    expect(laptop.locator("#problem")).to_have_text("To nie wygląda na adres w sieci domowej.")
+    waiting[0].continue_()
+    laptop.wait_for_timeout(300)
+    expect(laptop.locator("#address")).to_have_value("localhost")  # what was typed stays
+
+
 def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
     port = run_server()
     a, b = open_device(port), open_device(port)

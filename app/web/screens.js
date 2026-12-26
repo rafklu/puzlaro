@@ -31,7 +31,7 @@ function corner(id, place, text, press, tone = 'yellow') {
   return { id, place, tone, lines, label: text, press };
 }
 
-const WIDE = 250; // room for a text on the big piece, between the tabs
+const WIDE = 240; // room for a text on the big piece, between the tabs, also with an outline
 const QUARTER = 122; // and on one of its four pieces
 
 const heading = text => ({ ...fitted(text, 22, WIDE), dy: -56 });
