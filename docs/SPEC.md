@@ -18,7 +18,7 @@ Każde kliknięcie oznacza ułożony element i wyzwala zdjęcie stołu. Nie rozp
 - **Gra należy do mózgu, a nie do urządzenia.** Telefon może się rozładować, a gra trwa dalej.
 - **Żadne urządzenie nie jest obowiązkowe.** Jeden telefon wystarczy, żeby zagrać. Każde kolejne tylko dodaje dane.
 - **Działamy jako drużyna.** Bez wyników, przycisków i rankingów dla osób.
-- **Pilot ma trzy rzeczy:** duży przycisk, „Cofnij” i „Pauza”. Nic więcej.
+- **Pilot ma trzy rzeczy:** duży przycisk, „Cofnij” i „Pauza”. Nic więcej. Tylko w pauzie dochodzą kod QR i „Zakończ grę”.
 - **Dane zostają w domu.** Zdjęcia nie wychodzą z sieci domowej i nie trafiają do gita.
 - **Surowe zdjęcia i zdarzenia zostają na zawsze.** Analizę zawsze da się policzyć od nowa.
 - **Każdy może to uruchomić u siebie.** Gotowy obraz kontenera, jedna komenda, ustawienia w przeglądarce. Żadnych założeń o sieci, domenie ani sprzęcie autora.
@@ -60,6 +60,10 @@ HTTPS jest potrzebny od kroku 1. Bez niego przeglądarka nie daje kamery, mikrof
 - **iPhone wymaga sprawdzenia na początku.** Według starszych zgłoszeń Safari otwiera stronę po zaakceptowaniu ostrzeżenia, ale odrzuca WebSocket z takim certyfikatem. Klient ma więc mieć zapasowy kanał (SSE i zwykłe POST), a ekran „Zaufaj temu serwerowi” ma pozwalać pobrać i zainstalować certyfikat.
 - **Adres ustala się sam.** Kontener nie zna adresu gospodarza w sieci, ale pozna go z pierwszego wejścia. Strona startowa działa po HTTP, odczytuje adres, pod którym ją otwarto, tworzy dla niego certyfikat i przekierowuje na HTTPS. Ten sam adres trafia do kodu QR. Wyjątek: jeśli ktoś otworzy stronę na komputerze z kontenerem przez `localhost`, kod QR z takim adresem nie zadziała w telefonie. Aplikacja ma wtedy raz poprosić o adres komputera w sieci i pokazać, gdzie go znaleźć. Zmienna `HOST_ADDR` zostaje tylko jako wyjście awaryjne.
 - Certyfikat wystawia lokalny urząd (CA) utworzony w kontenerze, osobny w każdej instalacji. Klucza nigdy nie wbudowujemy w obraz.
+- **Urząd może podpisywać tylko adresy lokalne** (sieci prywatne, `.local`, `.lan` i podobne) oraz nazwę, pod którą otwarto aplikację pierwszy raz. Kto ukradnie klucz, nie podszyje się nim pod bank. Pod inną nazwą aplikacja się nie otworzy.
+- **Jeden port na HTTP i HTTPS.** Serwer rozpoznaje rodzaj połączenia po pierwszym bajcie. Kontener nie wie, na jaki port wystawił go użytkownik, więc przekierowuje na ten sam adres i port, zmieniając tylko `http` na `https`.
+- Nowy adres serwera dopisujemy do certyfikatu. Telefony bez zainstalowanego urzędu zobaczą wtedy ostrzeżenie jeszcze raz.
+- Przez `localhost` strona działa po HTTP, bo przeglądarka i tak uznaje ten adres za bezpieczny.
 
 ### Dystrybucja
 
@@ -96,11 +100,14 @@ HTTPS jest potrzebny od kroku 1. Bez niego przeglądarka nie daje kamery, mikrof
 - Zdjęcie powstaje 1,5 s po kliknięciu, żeby ręka zniknęła z kadru. Kliknięcia, które padną w tym oknie, dzielą jedno zdjęcie.
 - W ciszy zdjęcie powstaje co 20 s, także gdy nie ma żadnego pilota. W pauzie żadne.
 - „Cofnij” usuwa ostatnie kliknięcie z tego urządzenia, a nie cudze. Zdjęcie zostaje.
-- „Pauza” działa dla wszystkich.
-- Po 30 minutach bez kliknięcia gra się zamyka. Następny klik ją wznawia. Puzzle zostają na półce ze stanem „w trakcie” i można do nich wrócić innego dnia.
-- W grze bez pilota zamyka ją przycisk na podglądzie lub kamerze.
+- „Pauza” działa dla wszystkich. Klik dużego kawałka w pauzie tylko wznawia grę i nie liczy elementu.
+- Duży stoper na pilocie pokazuje czas od ostatniego elementu, a „Cofnij” przywraca poprzedni. Czas całej gry jest na podglądzie.
+- „Zakończ grę” jest na podglądzie oraz na pilocie, ale tylko w pauzie.
+- Po 30 minutach bez kliknięcia gra się zamyka. Następny klik ją wznawia i liczy element. Ekran startowy pokazuje wtedy „Wróć do gry” obok „Układamy”. Puzzle zostają na półce ze stanem „w trakcie” i można do nich wrócić innego dnia.
+- Gra, w której nikt jeszcze nie kliknął, nie zamyka się sama. Zamyka ją przycisk na podglądzie lub kamerze.
 - Gdy kamera przestaje odpowiadać, z ekranu pilota znika jeden z sąsiednich kawałków, a w jego miejscu jest napis „Brak kamery”. Podgląd pokazuje komunikat. Dźwięku nie ma.
 - Po zerwaniu połączenia urządzenie wraca samo, pamięta rolę i dosyła zaległe kliknięcia i zdjęcia.
+- Bez połączenia licznik i kształt na pilocie zmieniają się od razu. Dźwięki spóźnionych potwierdzeń nie grają.
 
 ### Wygląd
 
@@ -118,7 +125,7 @@ Wzór: `docs/pilot-wzor.html`. Działa po otwarciu w przeglądarce.
 
 ### Dźwięki urządzeń
 
-- Mózg przydziela każdemu urządzeniu wolny dźwięk przy dołączeniu, bez pytania. Można go zmienić w ustawieniach.
+- Mózg przydziela każdemu urządzeniu wolny dźwięk przy dołączeniu, bez pytania. Można go zmienić w ustawieniach. Od siódmego urządzenia dźwięki się powtarzają, w innej wysokości.
 - Gra **tylko urządzenie, na którym wykonano akcję**, i dopiero po `ack` z mózgu. Pozostałe zmieniają kształt po cichu.
 - Element, cofnięcie, pauza i wznowienie to ten sam dźwięk w innym układzie nut. Zestaw jest we wzorze pilota.
 
@@ -167,9 +174,11 @@ data/
     game.json        id puzzli, jeśli znane
     events.jsonl     dziennik zdarzeń, tylko dopisywanie
     photos/
-      0215_kamera-2.jpg
-      0215_cisza-01_kamera-2.jpg
+      0215_z0231_kamera-2.jpg
+      0215_z0232_cisza_kamera-2.jpg
 ```
+
+Nazwa zdjęcia zaczyna się od licznika elementów, a `z0231` to numer kolejny zdjęcia w grze. Bez niego zdjęcie po cofnięciu nadpisałoby wcześniejsze. Datę w nazwie folderu gry liczymy w strefie czasowej urządzenia, które zaczęło grę.
 
 Stan gry da się odtworzyć z samego `events.jsonl`. Katalog `data/` jest poza kontenerem (wolumin) i w `.gitignore`. Grę zapisaną u znajomych można przenieść do domu, kopiując jej folder.
 
