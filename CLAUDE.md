@@ -29,9 +29,10 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 - Game logic (`app/game.py`) knows nothing about the network, files or the clock. It receives the time as an argument.
 - The container never accesses a camera. The browser does that.
 - Interface texts live only in `app/web/i18n/pl.json`.
-- Write code (names, comments, log and test messages) and documentation in English. The interface and commit messages are in Polish.
+- Write code (names, comments, log and test messages) and documentation in English. The interface is in Polish.
+- Commit messages are in English: one short title in the imperative, such as "Fix taps on the camera picture". No body, no trailers.
 - Write prose without filler and without typographic dashes, quotes or ellipses; for Polish texts, use the `stop-slop` skill.
-- A new dependency needs a justification in the commit message.
+- A new dependency needs a justification in a comment in `pyproject.toml`.
 
 ## Workflow
 
