@@ -227,9 +227,24 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
     page.click("#pause")
     expect(code).to_be_in_viewport(ratio=1)
     expect(page.locator("#timer")).to_be_hidden()
-    expect(page.locator("#status-time")).to_have_text(re.compile(r"^0:0\d$"))
     expect(page.locator("#status-count")).to_have_text("1")
     expect(page.locator("#status-word")).to_have_text("element")
+
+    def colour(selector):
+        return page.locator(selector).evaluate("element => getComputedStyle(element).fill")
+
+    assert colour("#status-count") != colour("#role tspan >> nth=0")
+    widest = page.evaluate(
+        """() => {
+            const number = document.getElementById('status-count').cloneNode();
+            number.textContent = '8888';
+            document.querySelector('#status text').append(number);
+            const width = number.getComputedTextLength();
+            number.remove();
+            return width;
+        }"""
+    )
+    assert widest < 95  # four digits fit between the tabs of the neighbours
     assert "puzlaro.local" in code.get_attribute("href")
     page.wait_for_timeout(500)
     box, piece = code.bounding_box(), page.locator("#big path").first.bounding_box()

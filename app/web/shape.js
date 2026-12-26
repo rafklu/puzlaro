@@ -1,7 +1,7 @@
 /* The remote as a jigsaw: a grid of equal square pieces.
 
        column   0    1
-   row 0       [U]  [S]      U  "Cofnij", in a pause "Zmień rolę";  S  in a pause the time and count
+   row 0       [U]  [S]      U  "Cofnij", in a pause "Zmień rolę";  S  in a pause the piece count
    row 1       [B]  [B]      B  the big button, made of four pieces, in a pause the QR code
    row 2       [B]  [B]
    row 3       [F]  [P]      F  in a pause "Zakończ grę";  P  "Pauza" or "Wznów"

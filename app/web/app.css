@@ -2,7 +2,7 @@
 :root {
   color-scheme: light dark;
   --blue: #1f6fd0; --yellow: #f2a600; --orange: #f47230; --ink: #17161a; --red: #c62828;
-  --board-back: #a69f94; --piece-back: #d6d0c5; /* the cardboard side of the pieces */
+  --board-back: #7d766c; --piece-back: #d6d0c5; /* the cardboard side of the pieces */
   --page: light-dark(#f4f1ec, #17161a);
   --text: light-dark(#17161a, #f4f1ec);
   --quiet: light-dark(#5d5a55, #b5b1aa);
@@ -52,7 +52,8 @@ body[data-view=remote]:has(#jigsaw.back) { background: var(--board-back); }
 #jigsaw #finish.sure .label { fill: #fff; }
 .plain.sure { background: var(--red); border-color: var(--red); color: #fff; }
 #jigsaw #big[aria-disabled=true] { cursor: default; }
-#jigsaw #status { fill: var(--ink); cursor: default; }
+/* White, because it only informs: what can be pressed has dark text. */
+#jigsaw #status { fill: #fff; cursor: default; }
 
 .invitation { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; align-items: center; }
 .invitation img { width: 8rem; height: 8rem; border-radius: .75rem; background: #fff; }

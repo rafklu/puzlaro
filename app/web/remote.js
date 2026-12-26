@@ -58,17 +58,19 @@ export class Remote {
     const label = view.paused ? t('remote.tapToResume') : pieces(view.count);
     setText($('count'), connected ? label : `${label}, ${t('remote.offline')}`);
     this.label('pause', t(view.paused ? 'remote.resume' : 'remote.pause'));
-    // Guests cannot join while the brain is out of reach, so then the timer stays in the middle.
+    // Guests cannot join while the brain is out of reach, so then there is only a hint.
     const showsCode = this.showsCode = view.paused && connected && Boolean(this.#code);
     const role = showsCode ? 'guest.qr' : view.paused ? 'remote.tapToResume' : 'remote.piece';
     $('big').setAttribute('aria-label', t(role));
     $('big').setAttribute('aria-disabled', showsCode);
     const [number, word] = pieces(view.count).split(' ');
-    setText($('status-time'), time);
     setText($('status-count'), number);
     setText($('status-word'), word);
-    for (const id of ['code', 'scan', 'status']) $(id).toggleAttribute('hidden', !showsCode);
-    for (const id of ['timer', 'count']) $(id).toggleAttribute('hidden', showsCode);
+    for (const id of ['code', 'scan']) $(id).toggleAttribute('hidden', !showsCode);
+    $('count').toggleAttribute('hidden', showsCode);
+    $('count').setAttribute('y', this.#layout.centre + (view.paused ? 7 : 58));
+    $('timer').toggleAttribute('hidden', view.paused);
+    $('status').toggleAttribute('hidden', !view.paused);
   }
 
   /* Two words go in two lines, because the tabs of a piece may take up its sides. */
@@ -88,7 +90,7 @@ export class Remote {
     this.#place(id);
   }
 
-  /* The code for guests, shown on the big piece in a pause. Without it the timer stays there. */
+  /* The code for guests, shown on the big piece in a pause. */
   setCode(code) {
     this.#code = code;
     if (code && $('code').getAttribute('href') !== code) $('code').setAttribute('href', code);
@@ -118,9 +120,8 @@ export class Remote {
     place($('scan'), middle, centre + 112);
     for (const id of Object.keys(PLACES)) this.#place(id);
     const status = [middle + size / 2, centre - 1.5 * size];
-    place($('status-time'), status[0], status[1] - 8);
-    place($('status-count'), status[0], status[1] + 21);
-    place($('status-word'), status[0], status[1] + 41);
+    place($('status-count'), status[0], status[1] + 8);
+    place($('status-word'), status[0], status[1] + 32);
     // The seams of the big button are gone after a tenth of its width.
     $('fade').setAttribute('gradientTransform', `translate(${middle} ${centre}) scale(${size})`);
     if (this.#drawn) this.#draw(this.#drawn);
