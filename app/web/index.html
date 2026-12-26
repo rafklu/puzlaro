@@ -20,7 +20,7 @@
 <h1 class="sr-only" data-i18n="app.title"></h1>
 <main>
   <video id="preview" muted playsinline aria-hidden="true"></video>
-  <svg id="jigsaw" viewBox="0 0 360 640">
+  <svg id="jigsaw" class="jigsaw" viewBox="0 0 360 640">
     <defs>
       <radialGradient id="fade" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1">
         <stop offset=".8" stop-color="#fff" stop-opacity="0"/>
@@ -30,7 +30,7 @@
     <path class="board" fill-rule="evenodd"/>
     <path id="cut"/>
   </svg>
-
+  <svg id="gallery" class="jigsaw"></svg>
 </main>
 <p class="sr-only" id="say" aria-live="polite" aria-atomic="true"></p>
 </body>

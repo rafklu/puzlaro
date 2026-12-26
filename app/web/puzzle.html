@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6f695f">
+<title data-i18n="form.title">Puzlaro</title>
+<link rel="preload" href="/fonts/rubik-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/rubik-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/rubik-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/rubik-latin-ext-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/help.css">
+<script type="module" src="/sheet.js"></script>
+<script type="module" src="/puzzle.js"></script>
+</head>
+<body>
+<svg id="backdrop" aria-hidden="true">
+  <defs>
+    <linearGradient id="fade-left" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-right" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-top" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-bottom" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path id="cut"/>
+  <path class="face" id="face"/>
+  <path class="seams" id="seams-left" stroke="url(#fade-left)"/>
+  <path class="seams" id="seams-right" stroke="url(#fade-right)"/>
+  <path class="seams" id="seams-top" stroke="url(#fade-top)"/>
+  <path class="seams" id="seams-bottom" stroke="url(#fade-bottom)"/>
+</svg>
+<main>
+<div id="text">
+  <h1 data-i18n="form.title"></h1>
+  <p id="gone" data-i18n="form.gone" hidden></p>
+  <form class="fields" id="form" novalidate hidden>
+    <img id="picture" alt="" hidden>
+    <label><span data-i18n="form.name"></span><input id="name" maxlength="60" autocomplete="off"></label>
+    <label><span data-i18n="form.size"></span><input id="size" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="off"></label>
+    <label><span data-i18n="form.missing"></span><input id="missing" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="off"></label>
+    <label><span data-i18n="form.note"></span><textarea id="note" rows="3" maxlength="500"></textarea></label>
+    <label class="tick" id="solved-row"><input id="solved" type="checkbox"><span data-i18n="form.solved"></span></label>
+    <label class="tick"><input id="given" type="checkbox"><span data-i18n="form.given"></span></label>
+    <label><span data-i18n="form.box"></span><input id="box" type="file" accept="image/*"></label>
+    <button class="main" id="save" data-i18n="form.save"></button>
+    <p id="problem" role="alert"></p>
+  </form>
+  <a class="button control" id="back" href="/" data-i18n="form.back"></a>
+  <button class="plain" id="remove" data-i18n="form.remove" hidden></button>
+</div>
+</main>
+</body>
+</html>

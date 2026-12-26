@@ -3,20 +3,22 @@ body[data-surface=front] { background: var(--orange); }
 body[data-surface=back] { background: var(--board-back); }
 body { overflow: hidden; overscroll-behavior: none; }
 main { position: relative; }
-#jigsaw { position: relative; display: block; width: 100%; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.jigsaw { position: relative; display: block; width: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#jigsaw { height: 100dvh; }
 .board { fill: var(--orange); }
-#jigsaw.back .board { fill: var(--board-back); }
+.jigsaw.back .board { fill: var(--board-back); }
 
 /* Text is dark on light colours and white on strong ones. tests/test_contrast.py measures all of it. */
-#jigsaw g { fill: var(--ink); outline: none; -webkit-tap-highlight-color: transparent; }
-#jigsaw g[role=button] { cursor: pointer; }
-#jigsaw g:focus-visible .face { stroke: var(--ink); }
+.jigsaw g { fill: var(--ink); outline: none; -webkit-tap-highlight-color: transparent; }
+.jigsaw g[role=button] { cursor: pointer; }
+.jigsaw g:focus-visible .face { stroke: var(--ink); }
 /* Digits of equal width, so that the timer does not move when they change. */
-#jigsaw text { text-anchor: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
-#jigsaw image { pointer-events: none; clip-path: inset(0 round 12px); }
-#jigsaw :is(.tone-blue, .tone-red, .tone-hole, .tone-window), #jigsaw.back .tone-none { fill: #fff; }
+.jigsaw text { text-anchor: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
+.jigsaw image { pointer-events: none; }
+#code { clip-path: inset(0 round 12px); }
+.jigsaw :is(.tone-blue, .tone-red, .tone-hole, .tone-window), .jigsaw.back .tone-none { fill: #fff; }
 /* Text over the live picture has an outline, because the picture may have any colour. */
-#jigsaw .over { paint-order: stroke; stroke: var(--ink); stroke-width: 5px; stroke-linejoin: round; }
+.jigsaw .over { paint-order: stroke; stroke: var(--ink); stroke-width: 5px; stroke-linejoin: round; }
 .tone-blue .face { fill: var(--blue); }
 .tone-yellow .face { fill: var(--yellow); }
 .tone-red .face { fill: var(--red); }
@@ -24,10 +26,27 @@ main { position: relative; }
 .tone-none .face { stroke: none; }
 .tone-hole .face { fill: var(--ink); }
 /* Nothing is painted there, but it must still catch taps. */
-.tone-window .face { fill: none; pointer-events: all; }
+.tone-window .face, .tone-picture .face { fill: none; pointer-events: all; }
 
 /* The live picture lies under the board and is seen through its window. It is never removed
    from the page, because a phone would stop playing it. */
 #preview { position: absolute; left: 50%; top: 50dvh; width: calc(min(100vw / 360, 100dvh / 640) * 360); aspect-ratio: 1; transform: translate(-50%, -50%); object-fit: cover; visibility: hidden; }
 body[data-camera=live] #preview { visibility: visible; }
 .disabled text { opacity: .75; }
+
+/* The bar with texts below a photo of a puzzle: grey cardboard, or blue when it is solved. */
+.band { fill: var(--piece-back); }
+.on-blue .band { fill: var(--blue); }
+.jigsaw .on-blue text { fill: #fff; }
+.jigsaw .on-back text { fill: var(--ink); }
+.rest { fill: #a9a295; }
+.done { fill: var(--blue); }
+.line { stroke: #fff; }
+.cover image, .cover path, .cover rect { pointer-events: none; }
+
+/* The collection is the only screen that scrolls. */
+#gallery, body[data-view=shelf]:not([data-empty]) #jigsaw { display: none; }
+body[data-view=shelf]:not([data-empty]) #gallery { display: block; }
+body[data-view=shelf]:not([data-empty]) { overflow: hidden auto; }
+/* The live picture is only above the bar, so the middle of the photo is where the phone shows it. */
+body[data-view=photo] #preview { top: calc(50dvh - min(100vw / 360, 100dvh / 640) * 63); aspect-ratio: 360 / 234; }

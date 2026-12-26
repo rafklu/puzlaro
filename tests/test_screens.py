@@ -1,5 +1,6 @@
 """Every screen in every state, compared with the table in docs/SPEC.md."""
 
+import json
 import re
 from pathlib import Path
 
@@ -14,14 +15,26 @@ SCREENS = {
     "counts pieces": [("remote", {}), ("camera", {"counts": True})],
     "only photos": [("camera", {"counts": False})],
     "display": [("display", {"mode": "time"})],
+    "shelf": [("shelf", {})],
+    "card of a puzzle": [("card", {})],
+    "details of a puzzle": [("details", {})],
+    "photo of the box": [("photo", {})],
+    "number of pieces": [("size", {})],
 }
+PUZZLE = {
+    "id": "puzzle-cat", "name": "Kot na oknie", "size": 1000, "missing": 1, "note": "Od babci", "given": False,
+    "solved_at": None, "state": "now", "placed": 412, "times": 1, "box": 5,
+    "games": [{"game": "g", "started_at": 1_798_313_400_000, "status": "finished", "count": 412, "total_ms": 6_720_000}],
+}  # fmt: skip
 BEFORE = {"before": True, "cameras": 1}
 STATES = {
     "no game": {"view": None},
     "ended game": {"status": "finished"},
     "waiting game": {"status": "idle"},
     "before the start": {**BEFORE, "view": None},
+    "before the start, puzzle chosen": {**BEFORE, "view": None, "nextPuzzle": PUZZLE},
     "before the start, ended game": {**BEFORE, "status": "finished"},
+    "before the start, ended game with a puzzle": {**BEFORE, "status": "finished", "puzzle": PUZZLE},
     "before the start, waiting game": {**BEFORE, "status": "idle"},
     "before the start, no connection": {**BEFORE, "view": None, "connected": False},
     "game": {},
@@ -29,15 +42,26 @@ STATES = {
     "no connection": {"connected": False},
     "pause": {"paused": True},
     "pause, no connection": {"paused": True, "connected": False},
+    "puzzles": {"view": None},
+    "no puzzles": {"view": None, "puzzles": []},
+    "game with this puzzle": {"puzzle": PUZZLE},
+    "always": {"view": None},
 }
 PLAYING = {"game", "camera missing", "no connection"}
 WAITING = {name for name in STATES if name.startswith("before")}
+SHELF = {"shelf", "card of a puzzle", "details of a puzzle", "photo of the box", "number of pieces"}
 EXPECTED = {
     "choice of roles": {"no game", "ended game", "waiting game"} | PLAYING,
     **dict.fromkeys(
         ["counts pieces", "only photos", "display"],
         WAITING | PLAYING | {"pause", "pause, no connection"},
     ),
+    "shelf": {"puzzles", "no puzzles", "no connection"},
+    **dict.fromkeys(
+        ["card of a puzzle", "details of a puzzle"],
+        {"no game", "game", "game with this puzzle", "no connection"},
+    ),
+    **dict.fromkeys(["photo of the box", "number of pieces"], {"always"}),
 }
 # Names of texts and pictures in the middle.
 CONTENTS = {
@@ -47,6 +71,7 @@ CONTENTS = {
     "no-connection": "no connection",
     "last": "last result",
     "waiting": "waiting for the start",
+    "next": "chosen puzzle",
 }
 
 # The pieces of one screen: (screens, name, given, state) => pieces.
@@ -55,17 +80,20 @@ PIECES = """(screens, name, given, state) => {
     const view = 'view' in state ? null : {
         game: 'g', status: state.status ?? 'open', paused: state.paused ?? false, count: 5, mine: 5,
         piece_ms: 21000, total_ms: 900000, photos: 3, stats: null,
-        camera: { working: 1, lost: state.lost ?? false },
+        camera: { working: 1, lost: state.lost ?? false }, puzzle: state.puzzle ?? null,
     };
     return screens[name]({
         view, before: state.before ?? false, cameras: state.cameras ?? 0,
         connected: state.connected ?? true, mode: 'time', waiting: 0, sure: false, keys: false,
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
-        camera: { working: true, problem: null }, starting: false, ...given,
+        camera: { working: true, problem: null }, starting: false, nextPuzzle: state.nextPuzzle ?? null,
+        puzzle: ONE_PUZZLE, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
+        draft: { id: 'draft', blob: null, url: '/icon-192.png' }, ...given,
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
-            'Retry', 'Address', 'Mode'].map(action => [`on${action}`, nothing])),
+            'Retry', 'Address', 'Mode', 'Shelf', 'Choose', 'Back', 'Add', 'Puzzle', 'Turn', 'Edit', 'Take',
+            'Skip', 'Size', 'Again'].map(action => [`on${action}`, nothing])),
     });
-}"""
+}""".replace("ONE_PUZZLE", json.dumps(PUZZLE))
 DESCRIBE = f"""async ([name, given, state]) => {{
     const pieces = ({PIECES})(await import('/screens.js'), name, given, state);
     return pieces.map(({{ id, place, tone, label, press, lines = [], image }}) => ({{
@@ -99,6 +127,11 @@ def corner(piece):
 
 
 def middle(piece, screen):
+    if screen in ("card of a puzzle", "details of a puzzle"):
+        assert piece["label"].startswith(PUZZLE["name"]) and piece["button"]
+        return ["photo", "name"] if piece["tone"] == "picture" else ["name", "games"]
+    if screen in SHELF:
+        return [f'"{piece["label"]}"']
     found = [CONTENTS[item] for item in piece["contents"] if item in CONTENTS]
     if screen == "choice of roles" or piece["label"] == "Układamy":
         return [f'"{piece["label"]}"', *[item for item in found if item != "piece count"]]
@@ -121,12 +154,15 @@ def page(browser, tmp_path_factory):
 def test_screen_is_as_in_the_table(page, screen, state, cells):
     for function, given in SCREENS[screen]:
         pieces = page.evaluate(DESCRIBE, [function, given, STATES[state]])
+        puzzles = [piece for piece in pieces if piece["place"] == "item"]
+        pieces = [piece for piece in pieces if piece["place"] != "item"]
         places = {piece["place"]: piece for piece in pieces}
         assert len(places) == len(pieces), "two pieces in one place"
         shown = [corner(places.get(place)) for place in PLACES if place != "big"]
         expected = [cell for i, cell in enumerate(cells) if i != 2]
         assert shown == expected, function
-        assert sorted(middle(places["big"], screen)) == sorted(cells[2].split(", ")), function
+        shown = ["puzzles"] if puzzles else middle(places["big"], screen)
+        assert sorted(shown) == sorted(cells[2].split(", ")), function
 
 
 def test_table_has_every_state():
@@ -138,8 +174,9 @@ def test_table_has_every_state():
 
 def test_roles_differ_only_in_the_background_and_the_note(page):
     """A camera that counts and a remote show the same things, whatever happens."""
-    for state in STATES.values():
-        if state.get("status") or ("view" in state and "before" not in state):
+    for name in EXPECTED["counts pieces"]:
+        state = STATES[name]
+        if state.get("status"):
             continue
         remote = page.evaluate(DESCRIBE, ["remote", {}, state])
         camera = page.evaluate(DESCRIBE, ["camera", {"counts": True}, state])
@@ -154,4 +191,4 @@ def test_labels_in_the_table_exist_in_the_interface():
     texts = (SPEC.parent.parent / "app/web/i18n/pl.json").read_text(encoding="utf-8")
     for row in table():
         for label in re.findall(r'"([^"]+)"', " ".join(row.values[2])):
-            assert f'"{label}"' in texts, label
+            assert label.isdigit() or f'"{label}"' in texts, label

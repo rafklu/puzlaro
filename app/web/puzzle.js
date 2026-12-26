@@ -1,0 +1,81 @@
+/* The details of a puzzle, typed on an ordinary form. */
+import { t, translatePage } from '/i18n.js';
+import { boxOf, loadPuzzles, remove, saveBox, saveDetails } from '/shelf.js';
+
+const SURE_TIME = 4000;
+const $ = id => document.getElementById(id);
+const id = new URLSearchParams(location.search).get('id');
+
+translatePage();
+
+const say = key => { $('problem').textContent = key ? t(key) : ''; };
+
+/* '1 000' -> 1000, '' -> null. Throws when it is not a number of pieces. */
+function number(field, lowest) {
+  const text = $(field).value.replace(/\s/g, '');
+  if (!text) return null;
+  const value = Number(text);
+  if (!Number.isInteger(value) || value < lowest || value > 100000) throw new RangeError(field);
+  return value;
+}
+
+function show(puzzle) {
+  for (const field of ['name', 'size', 'missing', 'note']) $(field).value = puzzle[field] ?? '';
+  $('given').checked = puzzle.given;
+  // What the games say cannot be changed here.
+  $('solved-row').hidden = puzzle.times > 0 && !puzzle.solved_at;
+  $('solved').checked = Boolean(puzzle.solved_at);
+  $('picture').hidden = !puzzle.box;
+  if (puzzle.box) $('picture').src = boxOf(puzzle);
+  for (const part of ['form', 'remove']) $(part).hidden = false;
+  if (!puzzle.size) $('size').focus();
+}
+
+async function save(puzzle) {
+  const solved = $('solved').checked;
+  const details = {
+    name: $('name').value, size: number('size', 1), missing: number('missing', 0), note: $('note').value,
+    given: $('given').checked, solved_at: solved ? puzzle.solved_at ?? Date.now() : null,
+  };
+  await saveDetails(id, details);
+  if ($('box').files[0]) await saveBox(id, $('box').files[0]);
+}
+
+/* The photo chosen on the form is visible at once. */
+$('box').addEventListener('change', () => {
+  const [file] = $('box').files;
+  if (!file) return;
+  $('picture').src = URL.createObjectURL(file);
+  $('picture').hidden = false;
+});
+
+try {
+  const puzzle = (await loadPuzzles()).find(one => one.id === id);
+  if (puzzle) {
+    $('back').href = `/?puzzle=${id}`;
+    show(puzzle);
+    $('form').addEventListener('submit', async event => {
+      event.preventDefault();
+      $('save').disabled = true;
+      say(null);
+      try {
+        await save(puzzle);
+        location.replace(`/?puzzle=${id}`);
+      } catch (error) {
+        say(error instanceof RangeError ? 'form.wrong' : 'form.failed');
+        $('save').disabled = false;
+      }
+    });
+  } else $('gone').hidden = false;
+} catch { say('form.failed'); $('form').hidden = false; $('save').disabled = true; }
+
+let sure = 0;
+$('remove').addEventListener('click', async () => {
+  if (!sure) {
+    $('remove').textContent = t('form.removeSure');
+    sure = setTimeout(() => { sure = 0; $('remove').textContent = t('form.remove'); }, SURE_TIME);
+    return;
+  }
+  clearTimeout(sure);
+  try { await remove(id); location.replace('/?shelf'); } catch { say('form.failed'); }
+});

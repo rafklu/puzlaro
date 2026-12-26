@@ -1,0 +1,245 @@
+"""The shelf in Chromium. Says nothing about real phones."""
+
+import json
+import time
+
+import pytest
+from playwright.sync_api import expect
+from test_app_browser import SETTLED, count, events, start, view
+from test_contrast import CONTRAST
+
+JPEG = b"\xff\xd8\xff" + b"box"  # enough for the brain, no browser can show it
+DAY = 24 * 3600 * 1000
+
+
+def put(tmp_path, id, name="", size=None, placed=0, **details):
+    """A puzzle on the shelf, with one ended game when something was placed."""
+    now = int(time.time() * 1000)
+    folder = tmp_path / "puzzles" / f"puzzle-{id}"
+    folder.mkdir(parents=True)
+    details = {"name": name, "size": size, "added_at": now, **details}
+    (folder / "puzzle.json").write_text(json.dumps(details), encoding="utf-8")
+    if placed:
+        games = tmp_path / "games"
+        game = games / f"2026-12-01_{1000 + (len(list(games.iterdir())) if games.exists() else 0)}"
+        game.mkdir(parents=True)
+        log = [("start", {"puzzle": folder.name}), *[("click", {})] * placed, ("finish", {})]
+        lines = [
+            json.dumps({"type": type, "id": f"{id}-event-{i}", "device": "device-a", "at": at, "received": at, **more})
+            for i, (type, more) in enumerate(log)
+            for at in [now - DAY + i * 1000]
+        ]
+        (game / "events.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def open_shelf(page):
+    view(page, "join")
+    page.click("#shelf")
+    view(page, "shelf")
+
+
+def last_events(tmp_path):
+    newest = max((tmp_path / "games").glob("*/events.jsonl"), key=lambda log: log.stat().st_mtime)
+    return [json.loads(line) for line in newest.read_text(encoding="utf-8").splitlines()]
+
+
+def test_adding_the_first_puzzle_and_playing_it(run_server, open_device, tmp_path):
+    port = run_server()
+    page, other = open_device(port), open_device(port)
+    other.click("#join-remote")
+    open_shelf(page)
+    page.click("#empty")
+    view(page, "photo")
+    expect(page.locator("body")).to_have_attribute("data-camera", "live")
+    other.wait_for_timeout(600)
+    expect(other.locator("#cameras")).to_be_hidden()  # it looks at a box, not at the table
+    page.click("#big")
+    view(page, "size")
+    page.click("#size-500")
+    view(page, "card")
+    expect(page.locator("#big")).to_have_attribute("aria-label", "500 elementów, Jeszcze nieułożone")
+    [box] = (tmp_path / "puzzles").glob("*/box.jpg")
+    assert box.read_bytes().startswith(b"\xff\xd8\xff")
+    page.wait_for_function("document.body.dataset.camera !== 'live'")
+
+    page.click("#play")
+    view(page, "join")
+    expect(other.locator("#next")).to_have_text("Puzzle 500 elementów")  # everyone sees what it will be
+    other.click("#big")
+    view(other, "remote")
+    assert events(tmp_path)[0]["puzzle"] == box.parent.name
+    open_shelf(page)
+    page.click(f"#puzzle-{box.parent.name}")
+    expect(page.locator("#playing")).to_be_visible()
+
+
+def test_puzzle_without_a_photo_and_with_another_number(run_server, open_device):
+    page = open_device(run_server())
+    open_shelf(page)
+    page.click("#add")
+    page.click("#skip")
+    view(page, "size")
+    page.click("#size-other")
+    page.wait_for_selector("#form:not([hidden])")
+    assert page.evaluate("document.activeElement.id") == "size"
+    page.keyboard.type("1 0 2")
+    page.fill("#name", "Mapa")
+    page.fill("#missing", "x")
+    page.click("#save")
+    expect(page.locator("#problem")).to_contain_text("Liczby")
+    page.fill("#missing", "3")
+    page.fill("#note", "Pożyczone od Ani")
+    page.check("#solved")
+    page.click("#save")
+    view(page, "card")
+    expect(page.locator("#big")).to_have_attribute("aria-label", "Mapa, 102 elementy, ułożone")
+    page.click("#turn")
+    view(page, "details")
+    for text in ("Mapa", "102 elementy", "Ułożone raz", "Brakuje 3 elementów", "Pożyczone od Ani"):
+        expect(page.locator("#big > text", has_text=text).first).to_be_visible()
+
+
+def test_puzzle_chosen_after_the_game(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot na oknie", 3)
+    put(tmp_path, "dog", "Pies", 3)
+    page = open_device(run_server())
+    start(page)
+    for number in range(3):
+        page.click("#big")
+        count(page, ["1 element", "2 elementy", "3 elementy"][number])
+    page.click("#pause")
+    page.click("#finish")
+    page.click("#finish")
+    view(page, "ready")
+    for button, puzzle, name in (("Wybierz puzzle", "dog", "Pies"), ("Inne puzzle", "cat", "Kot na oknie")):
+        expect(page.locator("#choose")).to_have_attribute("aria-label", button)
+        page.click("#choose")
+        view(page, "shelf")
+        page.click(f"#puzzle-puzzle-{puzzle}")
+        view(page, "ready")
+        expect(page.locator("#about")).to_have_text(name)
+    assert [e["puzzle"] for e in last_events(tmp_path) if e["type"] == "puzzle"] == ["puzzle-dog", "puzzle-cat"]
+    page.click("#role")
+    open_shelf(page)
+    expect(page.locator("#puzzle-puzzle-cat")).to_have_attribute("aria-label", "Kot na oknie, 3 elementy, ułożone")
+    expect(page.locator("#puzzle-puzzle-dog")).to_have_attribute("aria-label", "Pies, 3 elementy")
+
+
+def test_game_that_starts_takes_everyone_from_the_shelf(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot", 500)
+    port = run_server()
+    a, b = open_device(port), open_device(port)
+    start(a)
+    a.click("#big")
+    b.click("#join-remote")
+    a.click("#pause")
+    a.click("#finish")
+    a.click("#finish")
+    view(b, "ready")
+    b.click("#choose")
+    view(b, "shelf")
+    a.click("#big")
+    view(a, "remote")
+    view(b, "remote")
+    b.wait_for_timeout(SETTLED)
+    b.click("#big")  # not a leftover of the shelf
+    count(a, "1 element")
+
+
+def test_every_way_back(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot", 500)
+    page = open_device(run_server())
+    open_shelf(page)
+    page.click("#puzzle-puzzle-cat")
+    view(page, "card")
+    page.click("#big")
+    view(page, "details")
+    page.reload()
+    view(page, "details")
+    page.go_back()  # the gesture of the phone
+    view(page, "shelf")
+    page.click("#puzzle-puzzle-cat")
+    page.click("#edit")
+    page.wait_for_selector("#form:not([hidden])")
+    page.click("#back")
+    view(page, "card")
+    page.click("#shelf")
+    view(page, "shelf")
+    page.click("#list-add")
+    view(page, "photo")
+    page.click("#shelf")
+    page.click("#list-back")
+    view(page, "join")
+
+
+def test_removing_a_puzzle(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot", 5, placed=5)
+    page = open_device(run_server())
+    page.goto(page.url + "puzzle.html?id=puzzle-cat")
+    page.click("#remove")
+    expect(page.locator("#remove")).to_contain_text("Na pewno")
+    page.click("#remove")
+    view(page, "shelf")
+    expect(page.locator("#empty")).to_be_visible()
+    assert len(list((tmp_path / "puzzles" / ".removed").iterdir())) == 1
+    assert len(list((tmp_path / "games").iterdir())) == 1
+
+
+def test_shelf_without_a_connection(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot", 500)
+    port = run_server()
+    page = open_device(port)
+    open_shelf(page)
+    page.click("#list-add")
+    page.click("#skip")
+    view(page, "size")
+    run_server.stop()
+    page.click("#size-500")
+    expect(page.locator("#hint")).to_have_text("Bez połączenia, spróbuj znowu")
+    run_server(port)
+    page.wait_for_timeout(500)
+    page.click("#size-500")  # nothing has to be done again
+    view(page, "card")
+    assert len(list((tmp_path / "puzzles").glob("*/puzzle.json"))) == 2
+
+
+@pytest.mark.parametrize(("width", "height", "across"), [(320, 568, 1), (390, 797, 1), (768, 1024, 1), (1440, 900, 3)])
+def test_collection_on_every_screen(run_server, open_device, tmp_path, width, height, across):
+    put(tmp_path, "now", "Balony nad doliną", 1000, placed=12)
+    put(tmp_path, "todo", "Bardzo długa nazwa układanki z planetami", 100000)
+    put(tmp_path, "done", "WWWWWWWWWWWWWWWWWW", 5, placed=5)
+    put(tmp_path, "given", size=1000, given=True)
+    put(tmp_path, "empty")
+    for i in range(9):
+        put(tmp_path, f"more-{i}", f"Kolejne {i}", 500)
+    page = open_device(run_server(), width, height, CONTRAST)
+    page.wait_for_selector("#shelf")
+    top = page.locator("#shelf .face").bounding_box()
+    page.click("#shelf")
+    page.wait_for_selector("#gallery .cover")
+    page.evaluate("document.fonts.ready")
+    scale = min(width / 360, height / 640)
+
+    # "Dodaj" is where "Półka" was, give or take the tabs.
+    add = page.locator("#list-add .face").bounding_box()
+    assert abs(add["x"] + add["width"] / 2 - top["x"] - top["width"] / 2) < 30 * scale
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    assert page.evaluate("document.documentElement.scrollHeight") > height
+
+    texts = page.evaluate(
+        """() => [...document.querySelectorAll('#gallery g[role=button]')].map(piece => ({
+            id: piece.id, top: piece.querySelector('.face').getBBox().y,
+            texts: [...piece.querySelectorAll('text')].map(text => ({
+                text: text.textContent, width: text.getComputedTextLength(),
+                contrast: contrast(getComputedStyle(text).fill, getComputedStyle(piece.querySelector('.band, .face')).fill),
+            })),
+        }))"""
+    )
+    puzzles = [piece for piece in texts if piece["id"].startswith("puzzle-")]
+    assert [p["id"].removeprefix("puzzle-puzzle-") for p in puzzles][0] == "now"
+    assert [p["id"].removeprefix("puzzle-puzzle-") for p in puzzles][-2:] == ["done", "given"]
+    assert sum(abs(piece["top"] - puzzles[0]["top"]) < 60 for piece in puzzles) == across
+    for piece in texts:
+        for text in piece["texts"]:
+            assert text["contrast"] >= 4.5, text
+            assert text["width"] < (255 if piece in puzzles else 98), text

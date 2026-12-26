@@ -165,6 +165,27 @@ export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT)) {
   };
 }
 
+/* Blocks of 1 x 1 or 2 x 2 joined pieces on a board of any height: [{ column, row, size }].
+   The seams of a block are the lines between its joined pieces. */
+export function blocksOutlines(shape, layout, blocks) {
+  const { line, outline } = pencil(shape, layout.left, layout.top);
+  const seamsOf = ({ column: c, row: r, size }) => (size === 1 ? []
+    : [`v${c + 1},${r}`, `v${c + 1},${r + 1}`, `h${c},${r + 1}`, `h${c + 1},${r + 1}`]);
+  const faceOf = ({ column: c, row: r, size }) => {
+    const steps = [...Array(size).keys()];
+    return outline(
+      [...steps.map(i => `h${c + i},${r}`), ...steps.map(i => `v${c + size},${r + i}`)],
+      [...steps.map(i => `h${c + i},${r + size}`).reverse(), ...steps.map(i => `v${c},${r + i}`).reverse()],
+    );
+  };
+  const inside = new Set(blocks.flatMap(seamsOf));
+  return {
+    faces: blocks.map(faceOf),
+    seams: blocks.map(block => seamsOf(block).map(line).join('')),
+    around: linesAround(layout, line, name => inside.has(name)),
+  };
+}
+
 /* A sheet for longer texts: `columns` x `rows` pieces joined together. The tabs at its sides
    always stick out, so that the whole width is left for the text. */
 export function sheetOutlines(shape, layout) {

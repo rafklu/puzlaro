@@ -7,6 +7,11 @@ from playwright.sync_api import Error, sync_playwright
 from app.__main__ import serve
 
 NAME = "puzlaro.local"
+COUNT_SOUNDS = """
+window.tones = 0;
+const original = AudioContext.prototype.createOscillator;
+AudioContext.prototype.createOscillator = function () { window.tones++; return original.call(this); };
+"""
 
 
 class Runner:
@@ -72,3 +77,20 @@ def browser():
             pytest.skip("no Chromium, Chrome or Edge")
         yield browser
         browser.close()
+
+
+@pytest.fixture
+def open_device(browser):
+    """Every device has its own storage, like a separate phone."""
+    errors = []
+
+    def open_page(port, width=390, height=760, script=""):
+        context = browser.new_context(viewport={"width": width, "height": height})
+        context.add_init_script(COUNT_SOUNDS + script)
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"http://localhost:{port}/")
+        return page
+
+    yield open_page
+    assert errors == []

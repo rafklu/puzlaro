@@ -15,6 +15,14 @@ export const pieces = n => counted('count', n);
 export const photos = n => counted('photo', n);
 export const cameras = n => counted('cameras', n);
 
+export const missing = n => counted('missing', n);
+export const solved = n => counted('solved', n);
+
+const DAY = new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/* 26 gru 2026 */
+export const day = at => DAY.format(at);
+
 /* 0,4 s, 11,9 s, 2:10 */
 export function pace(ms) {
   if (ms >= 59_950) return duration(ms);

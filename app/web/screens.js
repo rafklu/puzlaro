@@ -4,8 +4,12 @@
    First every device chooses its role, then somebody starts the game. Before the start and
    during the game every role has the same screen, see `game`. A role decides only whether the
    device counts pieces, whether there is a live picture under the big piece, and what small
-   note it adds. */
-import { cameras, duration, pace, photos, pieces, t } from '/i18n.js';
+   note it adds.
+
+   The shelf is a set of pages that a device opens instead of the choice of roles. */
+import { cameras, day, duration, missing, pace, photos, pieces, solved, t } from '/i18n.js';
+import { boxOf } from '/shelf.js';
+import { fitted } from '/svg.js';
 
 /* Two short lines instead of one long, because tabs of the neighbours may take up the sides. */
 function halves(text) {
@@ -19,14 +23,23 @@ function halves(text) {
 function corner(id, place, text, press, tone = 'yellow') {
   const parts = halves(text);
   const longest = Math.max(...parts.map(part => part.length));
-  const size = longest > 9 ? 17 : longest > 8 ? 19 : 21;
+  // In the middle of the height the tabs of the neighbours leave less room.
+  const alone = parts.length === 1 && longest > 7;
+  const size = /^\d+$/.test(text) ? 29 : longest > 9 || alone ? 17 : longest > 8 ? 19 : 21;
   const lines = parts.map((part, i) => ({
     text: part, size, dy: parts.length === 1 ? 8 : i * 27 - 5,
   }));
   return { id, place, tone, lines, label: text, press };
 }
 
-const heading = text => ({ text, size: 22, dy: -56 });
+const WIDE = 250; // room for a text on the big piece, between the tabs
+
+const heading = text => ({ ...fitted(text, 22, WIDE), dy: -56 });
+
+const nameOf = puzzle => puzzle.name || (puzzle.size ? pieces(puzzle.size) : t('puzzle.unnamed'));
+
+/* On the screens of a game the number alone would look like the number of placed pieces. */
+const titleOf = puzzle => (puzzle.name || !puzzle.size ? nameOf(puzzle) : t('puzzle.sized', { count: pieces(puzzle.size) }));
 
 /* A piece is missing from the jigsaw: something the game needs is gone. One warning at a time,
    because without a connection nothing is known about the camera. */
@@ -46,13 +59,13 @@ export function connecting() {
 }
 
 /* The first screen. `view` is the game that is on, otherwise the last one or null. */
-export function choice({ view, connected, onRole, onProbe }) {
+export function choice({ view, connected, nextPuzzle, onRole, onProbe, onShelf }) {
   const running = view?.status === 'open';
   return [
     {
       id: 'join-remote', place: 'big', tone: 'blue', label: t('join.remote'), press: () => onRole('remote'),
       lines: [
-        heading(t(running ? 'join.title' : 'app.title')),
+        heading(running ? t('join.title') : nextPuzzle ? titleOf(nextPuzzle) : t('app.title')),
         { text: t('join.remote'), size: 64, dy: 18 },
         ...(running ? [{ text: pieces(view.count), size: 20, dy: 58 }] : lastResult(view)),
       ],
@@ -60,14 +73,21 @@ export function choice({ view, connected, onRole, onProbe }) {
     corner('probe', 'topLeft', t('app.probe'), onProbe),
     corner('join-camera', 'bottomLeft', t('join.camera'), () => onRole('camera')),
     corner('join-display', 'bottomRight', t('join.display'), () => onRole('display')),
-    ...warnings({ view: running ? view : null, connected }),
+    ...orWarning(corner('shelf', 'topRight', t('shelf.open'), onShelf), { view: running ? view : null, connected }),
   ];
+}
+
+/* A warning takes the place of a button that matters less at that moment. */
+function orWarning(piece, state) {
+  const found = warnings(state);
+  return found.length ? found : [piece];
 }
 
 function lastResult(view) {
   if (!view) return [];
   const result = t('start.result', { count: pieces(view.count), time: duration(view.total_ms) });
-  return [{ text: t('start.last'), size: 18, dy: 58 }, { id: 'last', text: result, size: 18, dy: 82 }];
+  const about = view.puzzle ? titleOf(view.puzzle) : t('start.last');
+  return [{ id: 'about', ...fitted(about, 18, WIDE), dy: 58 }, { id: 'last', text: result, size: 18, dy: 82 }];
 }
 
 /* A number with a word below it, not a button. */
@@ -77,6 +97,128 @@ function counter(id, text) {
     id, place: 'bottomLeft', tone: 'none', label: text,
     lines: [{ id: `${id}-count`, text: number, size: 34, dy: 8 }, { id: `${id}-word`, text: word, size: 17, dy: 32 }],
   };
+}
+
+// The shelf
+
+/* Blue is what we have solved, as the big piece of the game. The state is also said in words. */
+function stateOf(puzzle) {
+  const count = puzzle.size ? pieces(puzzle.size) : '';
+  const together = state => (puzzle.name && count ? t('puzzle.with', { count, state: state.toLowerCase() }) : state);
+  if (puzzle.given) return { tone: 'back', text: together(t('puzzle.given')) };
+  if (puzzle.state === 'done') return { tone: 'blue', text: together(t('puzzle.done')) };
+  if (puzzle.state === 'todo') return { tone: 'back', text: (puzzle.name && count) || t('puzzle.todo') };
+  return {
+    tone: 'back',
+    progress: puzzle.size ? puzzle.placed / puzzle.size : undefined,
+    text: puzzle.size ? t('puzzle.now', { n: puzzle.placed, size: puzzle.size })
+      : t('puzzle.nowUnknown', { count: pieces(puzzle.placed) }),
+  };
+}
+
+function coverOf(puzzle) {
+  const { tone, progress, text } = stateOf(puzzle);
+  return {
+    href: boxOf(puzzle), tone, progress,
+    lines: [
+      fitted(nameOf(puzzle), 25, WIDE), fitted(text, 19, WIDE),
+    ],
+  };
+}
+
+/* `puzzles` is null until the brain has sent them. */
+export function shelf({ puzzles, connected, onBack, onAdd, onPuzzle }) {
+  const corners = [
+    corner('back', 'topLeft', t('shelf.back'), onBack),
+    ...orWarning(corner('add', 'topRight', t('shelf.add'), onAdd), { connected }),
+  ];
+  if (!puzzles?.length) {
+    const text = t(puzzles ? 'shelf.first' : 'shelf.loading');
+    const lines = halves(text).map((part, i) => ({ text: part, size: 32, dy: i * 40 - 8 }));
+    return [...corners, { id: 'empty', place: 'big', tone: 'blue', lines, label: text, press: puzzles && connected ? onAdd : undefined }];
+  }
+  return [...corners, ...puzzles.map(puzzle => ({
+    id: `puzzle-${puzzle.id}`, place: 'item', tone: 'picture', cover: coverOf(puzzle),
+    label: `${nameOf(puzzle)}, ${stateOf(puzzle).text}`, press: () => onPuzzle(puzzle.id),
+  }))];
+}
+
+/* The way into the game is at the bottom right, as everywhere. */
+function cornersOfPuzzle({ puzzle, view, connected, onShelf, onEdit, onPlay }, turn, tone) {
+  const screen = [
+    corner('shelf', 'topLeft', t('shelf.open'), onShelf, tone),
+    ...orWarning(corner('edit', 'topRight', t('puzzle.edit'), onEdit, tone), { connected }),
+    turn,
+  ];
+  const running = view?.status === 'open';
+  if (running && view.puzzle?.id === puzzle.id) screen.push(corner('playing', 'bottomRight', t('puzzle.playing'), undefined, 'none'));
+  else screen.push({ ...corner('play', 'bottomRight', t(running ? 'puzzle.this' : 'start.play'), onPlay), disabled: !connected });
+  return screen;
+}
+
+export function card(state) {
+  const { puzzle, onTurn } = state;
+  return [
+    { id: 'big', place: 'big', tone: 'picture', cover: coverOf(puzzle), label: `${nameOf(puzzle)}, ${stateOf(puzzle).text}`, press: onTurn },
+    ...cornersOfPuzzle(state, corner('turn', 'bottomLeft', t('puzzle.details'), onTurn), 'yellow'),
+  ];
+}
+
+/* The grey side of the same card. */
+export function details(state) {
+  const { puzzle, onTurn } = state;
+  const rows = [];
+  const row = (id, text, size, space) => rows.push({ id, ...fitted(text, size, WIDE), space });
+  const long = nameOf(puzzle).length > 22;
+  (long ? halves(nameOf(puzzle)) : [nameOf(puzzle)]).forEach((part, i) => row(i ? undefined : 'name', part, long ? 20 : 26, long ? 25 : 30));
+  if (puzzle.name && puzzle.size) row('size', pieces(puzzle.size), 19, 26);
+  if (puzzle.state === 'now') row('state', stateOf({ ...puzzle, given: false }).text, 19, 38);
+  if (puzzle.times || puzzle.state === 'todo') row('times', puzzle.times ? solved(puzzle.times) : t('puzzle.todo'), 19, puzzle.state === 'now' ? 26 : 38);
+  for (const game of puzzle.games.slice(0, 2)) {
+    row(undefined, t('puzzle.session', { date: day(game.started_at), count: game.count, time: duration(game.total_ms) }), 17, 25);
+  }
+  if (puzzle.missing) row('missing', missing(puzzle.missing), 19, 34);
+  if (puzzle.given) row('given', t('puzzle.given'), 19, 34);
+  if (puzzle.note) row('note', puzzle.note.replace(/\s+/g, ' '), 17, 32);
+  const height = rows.slice(1).reduce((sum, { space }) => sum + space, 0);
+  let dy = 7 - height / 2;
+  const lines = rows.map(({ id, text, size, space }, i) => {
+    if (i) dy += space;
+    return { id, text, size, dy };
+  });
+  return [
+    { id: 'big', place: 'big', tone: 'back', lines, label: nameOf(puzzle), press: onTurn },
+    ...cornersOfPuzzle(state, corner('turn', 'bottomLeft', t('puzzle.picture'), onTurn, 'back'), 'back'),
+  ];
+}
+
+/* Adding a puzzle: first the photo of the box, then the number of pieces. */
+export function photo({ camera: { working, problem }, onShelf, onTake, onSkip, onRetry }) {
+  const middle = working ? {
+    tone: 'window', label: t('box.take'), press: onTake,
+    cover: { href: null, tone: 'blue', lines: [{ text: t('box.take'), size: 26 }, { text: t('box.how'), size: 18 }] },
+  } : middleWithoutPicture(problem, onRetry);
+  return [
+    { id: 'big', place: 'big', ...middle },
+    corner('shelf', 'topLeft', t('shelf.open'), onShelf),
+    corner('skip', 'bottomRight', t('box.skip'), onSkip),
+  ];
+}
+
+const USUAL_SIZES = { topLeft: 500, topRight: 1000, bottomLeft: 1500 };
+
+export function size({ draft, failed, busy, onSize, onAgain }) {
+  const hint = { id: 'hint', text: t(failed ? 'size.failed' : 'size.again'), size: 17 };
+  const question = t('size.question');
+  const middle = draft.url
+    ? { tone: 'picture', cover: { href: draft.url, tone: 'back', lines: [{ text: question, size: 26 }, hint] } }
+    : { tone: 'blue', lines: [{ text: question, size: 34, dy: 12 }, ...(failed ? [{ ...hint, dy: 52 }] : [])] };
+  return [
+    { id: 'big', place: 'big', label: question, press: draft.url ? onAgain : undefined, ...middle },
+    ...Object.entries(USUAL_SIZES).map(([place, count]) => (
+      { ...corner(`size-${count}`, place, String(count), () => onSize(count)), disabled: busy })),
+    { ...corner('size-other', 'bottomRight', t('size.other'), () => onSize(null)), disabled: busy },
+  ];
 }
 
 // The game, the same for every role. `before`: the role is chosen, but the game has not started.
@@ -116,22 +258,28 @@ function game(state, { counts = false, picture = false, watching = false, note }
 
 /* Every role but the display can start the game. A camera shows its picture now, so there is time
    to aim it. */
-function middleBefore({ view, connected, starting, onPlay }, watching) {
+function middleBefore({ view, connected, nextPuzzle, starting, onPlay }, watching) {
   if (watching) {
     const text = t('start.waiting');
     return { label: text, lines: halves(text).map((part, i) => ({ id: i ? undefined : 'waiting', text: part, size: 40, dy: i * 46 - 8 })) };
   }
   return {
     label: t('start.play'), press: onPlay, disabled: !connected || starting,
-    lines: [{ text: t('start.play'), size: 46, dy: 12 }, ...lastResult(view)],
+    lines: [
+      ...(nextPuzzle ? [{ ...heading(titleOf(nextPuzzle)), id: 'next' }] : []),
+      { text: t('start.play'), size: 46, dy: 12 }, ...lastResult(view),
+    ],
   };
 }
 
-function cornersBefore({ view, connected, starting, cameras: ready, onRole, onReturn }, watching) {
+function cornersBefore({ view, connected, nextPuzzle, starting, cameras: ready, onRole, onReturn, onChoose }, watching) {
   const screen = [corner('role', 'topLeft', t('role.change'), onRole), ...warnings({ connected })];
   if (ready) screen.push(counter('cameras', cameras(ready)));
   if (view?.status === 'idle' && !watching) {
     screen.push({ ...corner('return', 'bottomRight', t('start.return'), onReturn), disabled: !connected || starting });
+  } else if (!watching && (nextPuzzle || (view?.status === 'finished' && view.count))) {
+    const text = t(nextPuzzle || view.puzzle ? 'shelf.other' : 'shelf.choose');
+    screen.push({ ...corner('choose', 'bottomRight', text, onChoose), disabled: !connected || starting });
   }
   return screen;
 }

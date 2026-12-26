@@ -1,9 +1,10 @@
 /* The jigsaw that fills the whole screen. It is the base of every mobile screen:
    a screen only says what lies on which piece (see screens.js), and the board draws it.
    Motion as in docs/remote-model.html. */
+import { Cover } from '/cover.js';
 import { blend, layoutFor, outlines, shapesOf } from '/shape.js';
+import { create, pressable, set, setText } from '/svg.js';
 
-const SVG = 'http://www.w3.org/2000/svg';
 const DURATION = 300;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -11,22 +12,6 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MIDDLES = {
   big: [0, 0], topLeft: [-.5, -1.5], topRight: [.5, -1.5], bottomLeft: [-.5, 1.5], bottomRight: [.5, 1.5],
 };
-
-export function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text;
-}
-
-/* Changes an attribute only when needed. `null` removes it. */
-function set(element, name, value) {
-  if (value === null || value === undefined) element.removeAttribute(name);
-  else if (element.getAttribute(name) !== String(value)) element.setAttribute(name, value);
-}
-
-function create(tag, attributes = {}) {
-  const element = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attributes)) set(element, name, value);
-  return element;
-}
 
 export class Board {
   #svg;
@@ -47,13 +32,15 @@ export class Board {
 
   /* game, count: decide about the shape of all the pieces, the same on every device.
      back:        shows the grey side of the board.
-     pieces:      [{ id, place, tone, lines, image, label, press, disabled }]
+     pieces:      [{ id, place, tone, lines, image, cover, label, press, disabled }]
        place      'big', 'topLeft', 'topRight', 'bottomLeft' or 'bottomRight'
        tone       'blue', 'yellow', 'red', 'back' (grey), 'hole' (a missing piece), 'none' (only
-                  what lies on it) or 'window' (the big piece shows what is under the board)
+                  what lies on it), 'picture' (the big piece with a cover) or 'window' (the big
+                  piece shows what is under the board)
        lines      [{ id, text, size, dy, dx, over }], from the middle of the piece to the baseline;
                   `over` is for text lying on the live picture
        image      { id, href, size, dy }, dy from the middle of the piece to the top edge
+       cover      a photo and a bar with texts, only on the big piece, see cover.js
        press      what to do on a tap; a piece without it is not a button */
   show({ game, count, back = false, pieces }) {
     if (game !== this.#game) {
@@ -96,10 +83,7 @@ export class Board {
       group.append(item.seams);
     }
     const press = () => { if (!item.piece.disabled) item.piece.press?.(); };
-    group.addEventListener('click', press);
-    group.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && !event.repeat) { event.preventDefault(); press(); }
-    });
+    pressable(group, press);
     this.#svg.append(group);
     this.#items.set(id, item);
     return item;
@@ -115,14 +99,14 @@ export class Board {
     const item = this.#item(piece);
     item.piece = piece;
     const { group } = item;
-    const { lines = [], image, press, disabled = false } = piece;
+    const { lines = [], image, cover, press, disabled = false } = piece;
     set(group, 'class', `tone-${piece.tone}${disabled ? ' disabled' : ''}`);
     set(group, 'role', press ? 'button' : image ? 'img' : null);
     set(group, 'tabindex', press ? 0 : null);
     set(group, 'aria-disabled', press && disabled ? true : null);
     set(group, 'aria-label', piece.label);
 
-    const names = lines.map(line => line.id ?? '').join();
+    const names = [lines.length, ...lines.map(line => line.id ?? '')].join();
     if (item.names !== names) {
       this.#clear(item);
       item.texts = lines.map(line => create('text', line.id ? { id: line.id } : {}));
@@ -134,6 +118,8 @@ export class Board {
       set(item.texts[i], 'font-size', line.size);
       set(item.texts[i], 'class', line.over ? 'over' : null);
     });
+    if (cover) item.cover ??= new Cover(group);
+    item.cover?.show(cover);
     if (image && !item.image) {
       item.image = create('image', { id: image.id });
       group.append(item.image);
@@ -146,13 +132,14 @@ export class Board {
   }
 
   /* Puts the piece and everything on it in the right place. */
-  #arrange({ piece, face, seams, texts, image }) {
+  #arrange({ piece, face, seams, texts, image, cover }) {
     const { middle, centre, size } = this.#layout;
     const [column, row] = MIDDLES[piece.place];
     const [x, y] = [middle + column * size, centre + row * size];
     if (this.#outlines) {
       set(face, 'd', this.#outlines[piece.place]);
       if (seams) set(seams, 'd', this.#outlines.seams);
+      cover?.place(x, y, this.#outlines[piece.place]);
     }
     (piece.lines ?? []).forEach((line, i) => { set(texts[i], 'x', x + (line.dx ?? 0)); set(texts[i], 'y', y + line.dy); });
     if (piece.image) { set(image, 'x', x - piece.image.size / 2); set(image, 'y', y + piece.image.dy); }

@@ -4,7 +4,7 @@ The limits come from WCAG 2.2: 4.5 for texts, 3 for a button that does not work 
 """
 
 import pytest
-from test_screens import PIECES, SCREENS, STATES
+from test_screens import EXPECTED, PIECES, PUZZLE, SCREENS, STATES
 
 ENOUGH = 4.5
 ENOUGH_WHEN_DISABLED = 3
@@ -32,7 +32,7 @@ window.contrast = (text, under, opacity = 1) => {
 ON_PIECES = f"""async ([name, given, state]) => {{
     const pieces = ({PIECES})(await import('/screens.js'), name, given, state);
     const svg = document.getElementById('jigsaw');
-    svg.querySelectorAll('g').forEach(group => group.remove());
+    svg.querySelectorAll(':scope > g').forEach(group => group.remove());
     new (await import('/board.js')).Board(svg).show({{
         game: 'g', count: 5, back: pieces.some(piece => piece.tone === 'back'), pieces,
     }});
@@ -40,7 +40,8 @@ ON_PIECES = f"""async ([name, given, state]) => {{
     return [...svg.querySelectorAll('g:not([hidden]) > text')].map(text => {{
         const group = text.parentNode;
         const bare = group.classList.contains('tone-none');
-        const under = text.classList.contains('over') ? style(text).stroke
+        const bar = text.parentNode.querySelector(':scope > g > .band');
+        const under = bar ? style(bar).fill : text.classList.contains('over') ? style(text).stroke
             : style(bare ? svg.querySelector('.board') : group.querySelector('.face')).fill;
         return {{
             text: text.textContent,
@@ -91,13 +92,20 @@ def check(texts):
     assert weak == {}
 
 
-@pytest.mark.parametrize("state", STATES)
-@pytest.mark.parametrize("screen", SCREENS)
+@pytest.mark.parametrize(
+    ("screen", "state"),
+    [(screen, state) for screen in EXPECTED for state in EXPECTED[screen] if screen != "shelf"],
+)
 def test_texts_on_pieces(board, screen, state):
     for function, given in SCREENS[screen]:
-        if STATES[state].get("view", True) is None and screen != "choice of roles" and "before" not in STATES[state]:
-            continue  # there is no such screen without a game
         check(board.evaluate(ON_PIECES, [function, given, STATES[state]]))
+
+
+@pytest.mark.parametrize("change", [{"state": "todo"}, {"state": "done"}, {"given": True}, {"size": None}])
+@pytest.mark.parametrize("function", ["card", "details"])
+def test_texts_about_every_kind_of_puzzle(board, function, change):
+    """The collection draws the same covers as the card."""
+    check(board.evaluate(ON_PIECES, [function, {"puzzle": PUZZLE | change}, {"view": None}]))
 
 
 @pytest.mark.parametrize("screen", ["remote", "camera", "display"])
@@ -115,7 +123,7 @@ def test_other_texts_on_pieces(board, screen):
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("path", ["probe.html", "trust.html", "address.html"])
+@pytest.mark.parametrize("path", ["probe.html", "trust.html", "address.html", "puzzle.html?id=unknown"])
 def test_texts_on_pages(browser, port, path, scheme):
     page = browser.new_page(color_scheme=scheme)
     page.add_init_script(CONTRAST)

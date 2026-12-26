@@ -121,6 +121,11 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - After the end the devices keep their roles and wait for the next game. The role is forgotten after 6 hours, or when the app is opened again during another game.
 - A game can start without choosing a puzzle, and the puzzle can be assigned later.
 - Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses the same three roles, "Klikam", "Jestem kamerą" or "Tylko patrzę", and enters at once.
+- **The shelf is optional.** "Półka" is on the first screen, and whoever does not care about it plays as before. The collection is a jigsaw that scrolls: every puzzle lies on four joined pieces, first those in progress, then not solved, solved and given away.
+- A puzzle is added with a photo of the box and the number of pieces: 500, 1000 and 1500 with one tap, others on a form. The name and the rest can be typed later. The phone makes the photo smaller before it sends it.
+- "Układamy" on the card chooses the puzzle for the next game, on every device: they show its name above "Układamy". When a game is on, the same place has "To układamy". After a game "Wybierz puzzle" says what it was, and "Inne puzzle" corrects it.
+- A puzzle can take many games. Its pieces add up, and it becomes solved when an ended game brings them to 95% of the number on the box, because some clicks are always missed. "Ułożone wcześniej" on the form says the same by hand. The next game then counts from the beginning.
+- "Usuń z półki" moves the puzzle aside on the disk. Its games and photos stay.
 - Guests join with a QR code. In a pause it is on every screen, and during the game the display shows it after "Pokaż kod QR".
 - The brain assigns the time. A click sent after a lost connection carries the phone's time, corrected by the clock difference established when connecting.
 - A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
@@ -154,18 +159,22 @@ What is on each screen in each state. A test reads this table and compares it wi
 
 | Screen | State | Top left | Top right | Middle | Bottom left | Bottom right |
 |---|---|---|---|---|---|---|
-| choice of roles | no game | "Próba łączności" | empty | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
-| choice of roles | ended game | "Próba łączności" | empty | "Klikam", last result | "Jestem kamerą" | "Tylko patrzę" |
-| choice of roles | waiting game | "Próba łączności" | empty | "Klikam", last result | "Jestem kamerą" | "Tylko patrzę" |
-| choice of roles | game | "Próba łączności" | empty | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | no game | "Próba łączności" | "Półka" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | ended game | "Próba łączności" | "Półka" | "Klikam", last result | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | waiting game | "Próba łączności" | "Półka" | "Klikam", last result | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | game | "Próba łączności" | "Półka" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
 | choice of roles | camera missing | "Próba łączności" | hole "Brak kamery" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
 | choice of roles | no connection | "Próba łączności" | hole "Bez połączenia" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
 | counts pieces, only photos | before the start | "Zmień rolę" | empty | "Układamy" | ready cameras | empty |
-| counts pieces, only photos | before the start, ended game | "Zmień rolę" | empty | "Układamy", last result | ready cameras | empty |
+| counts pieces, only photos | before the start, puzzle chosen | "Zmień rolę" | empty | "Układamy", chosen puzzle | ready cameras | "Inne puzzle" |
+| counts pieces, only photos | before the start, ended game | "Zmień rolę" | empty | "Układamy", last result | ready cameras | "Wybierz puzzle" |
+| counts pieces, only photos | before the start, ended game with a puzzle | "Zmień rolę" | empty | "Układamy", last result | ready cameras | "Inne puzzle" |
 | counts pieces, only photos | before the start, waiting game | "Zmień rolę" | empty | "Układamy", last result | ready cameras | "Wróć do gry" |
 | counts pieces, only photos | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | "Układamy" | ready cameras | empty |
 | display | before the start | "Zmień rolę" | empty | waiting for the start | ready cameras | empty |
+| display | before the start, puzzle chosen | "Zmień rolę" | empty | waiting for the start | ready cameras | empty |
 | display | before the start, ended game | "Zmień rolę" | empty | waiting for the start | ready cameras | empty |
+| display | before the start, ended game with a puzzle | "Zmień rolę" | empty | waiting for the start | ready cameras | empty |
 | display | before the start, waiting game | "Zmień rolę" | empty | waiting for the start | ready cameras | empty |
 | display | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | waiting for the start | ready cameras | empty |
 | counts pieces | game | "Cofnij" | empty | timer, piece count | empty | "Pauza" |
@@ -183,8 +192,21 @@ What is on each screen in each state. A test reads this table and compares it wi
 | display | no connection | "Zmień rolę" | hole "Bez połączenia" | timer, piece count | "Pokaż statystyki" | "Pokaż kod QR" |
 | display | pause | "Zmień rolę" | empty | QR code | piece count | text "Pauza" |
 | display | pause, no connection | "Zmień rolę" | empty | no connection | piece count | text "Pauza" |
+| shelf | puzzles | "Wróć" | "Dodaj" | puzzles | empty | empty |
+| shelf | no puzzles | "Wróć" | "Dodaj" | "Dodaj pierwsze puzzle" | empty | empty |
+| shelf | no connection | "Wróć" | hole "Bez połączenia" | puzzles | empty | empty |
+| card of a puzzle | no game | "Półka" | "Popraw" | photo, name | "Szczegóły" | "Układamy" |
+| card of a puzzle | game | "Półka" | "Popraw" | photo, name | "Szczegóły" | "To układamy" |
+| card of a puzzle | game with this puzzle | "Półka" | "Popraw" | photo, name | "Szczegóły" | text "Trwa gra" |
+| card of a puzzle | no connection | "Półka" | hole "Bez połączenia" | photo, name | "Szczegóły" | "To układamy" |
+| details of a puzzle | no game | "Półka" | "Popraw" | name, games | "Zdjęcie" | "Układamy" |
+| details of a puzzle | game | "Półka" | "Popraw" | name, games | "Zdjęcie" | "To układamy" |
+| details of a puzzle | game with this puzzle | "Półka" | "Popraw" | name, games | "Zdjęcie" | text "Trwa gra" |
+| details of a puzzle | no connection | "Półka" | hole "Bez połączenia" | name, games | "Zdjęcie" | "To układamy" |
+| photo of the box | always | "Półka" | empty | "Zrób zdjęcie" | empty | "Bez zdjęcia" |
+| number of pieces | always | "500" | "1000" | "Ile elementów?" | "1500" | "Inna liczba" |
 
-"Ready cameras" is their number, and the place is empty when there are none. A waiting game is one that closed by itself after 30 minutes. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Układamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address.
+"Ready cameras" is their number, and the place is empty when there are none. A waiting game is one that closed by itself after 30 minutes. An ended game without any pieces counts as no game for "Wybierz puzzle". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Układamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address.
 
 ### Look
 
@@ -204,7 +226,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. "Wznów" stays yellow, because it leads back to the game. A tap on the QR code does nothing. The piece count lies on the board without a piece of its own, because it only informs. No time is shown during a pause.
 - Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Font: Rubik everywhere, weight 400 for longer texts and 500 for titles, buttons, numbers and everything on the pieces. The files are in `app/web/fonts/`, so nothing is downloaded from the internet. Fredoka, chosen earlier for titles, has no ą, ć, ę, ń, ś, ź and ż. The digits have equal width, so the timer stands still while it counts.
-- The shelf and settings are calm, and the box photo is the main element.
+- On the shelf the photo of the box is the main element. It lies on four joined pieces, as the big button of the game, with a bar of one colour below it: grey cardboard with dark text, or blue with white text when the puzzle is solved. A blue line on the bar grows with the pieces. The state is also written in words. The front of a card shows the photo, its grey back the details.
 - The difficulty map uses shades of one colour, from light (easy) to dark (hard).
 - The jigsaw looks the same in the light and the dark theme of the system. Animations are off when the system asks for reduced motion.
 

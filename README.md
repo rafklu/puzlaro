@@ -4,7 +4,7 @@ A game screen for solving jigsaw puzzles together. Everyone presses a big puzzle
 
 It runs on a computer in your home and opens in an ordinary browser. You need no account, and your photos are not sent to the internet.
 
-> The interface is in Polish. Counting, photos and statistics work now. The puzzle shelf, voice commands and the map of the hardest areas are planned in `docs/SPEC.md`.
+> The interface is in Polish. Counting, photos, statistics and the puzzle shelf work now. Scanning barcodes, voice commands and the map of the hardest areas are planned in `docs/SPEC.md`.
 
 ## Start in 5 minutes
 
@@ -40,6 +40,7 @@ The first start builds the app and takes a minute or two. Later it starts at onc
 - **More players:** they can open the same address and choose "Klikam" before you start, or join later. For that press "Pauza" and let them scan the QR code.
 - **Photos of the table:** on another phone or a laptop choose "Jestem kamerą" (I'm a camera) and aim it at the table. It is best to do it before the start: the picture is already there. Connect the phone to a charger and leave the page open. Puzlaro takes a photo after each piece and every 20 seconds when nobody presses anything.
 - **Just watching:** "Tylko patrzę" shows the time, statistics and the QR code.
+- **Your puzzles:** "Półka" (the shelf) on the first screen shows your collection. "Dodaj" adds a puzzle: take a photo of the box and choose the number of pieces. "Układamy" on its card chooses it for the next game, and after a game "Wybierz puzzle" says what it was. You can skip all this and just play.
 - **On a laptop** the space bar counts a piece and Backspace takes it back.
 - **The end:** press "Pauza" and then "Zakończ grę" twice.
 
@@ -47,7 +48,7 @@ It is worth adding the page to the home screen of the phone (in Safari: Share, A
 
 ## Your games and photos
 
-They are in the folder `data/games` inside `puzlaro`, as ordinary files. To make a backup or to move to another computer, copy the whole `data` folder. It also has the certificate, so the phones will not ask again. Do not give this folder to anyone else: the key of the certificate is in it.
+They are in the folder `data/games` inside `puzlaro`, as ordinary files. The shelf is next to them, in `data/puzzles`. To make a backup or to move to another computer, copy the whole `data` folder. It also has the certificate, so the phones will not ask again. Do not give this folder to anyone else: the key of the certificate is in it.
 
 A long game with a phone as a camera can take a few gigabytes.
 
