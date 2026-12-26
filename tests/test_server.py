@@ -1,12 +1,15 @@
 """Whole server over real sockets: one port, redirect, certificate, both channels."""
 
+import asyncio
 import json
 import re
 import socket
 import ssl
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
+from websockets.asyncio.client import connect as connect_async
 from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
@@ -122,12 +125,20 @@ def test_restart_keeps_the_authority(run_server, tmp_path):
 def test_websocket_over_tls(run_server, tmp_path):
     port = run_server()
     get(port)
-    raw = socket.create_connection(("127.0.0.1", port), 5)
-    with connect(
-        f"wss://{HOST}:{port}/probe/ws", sock=raw, ssl=trusted(tmp_path), server_hostname=HOST
-    ) as ws:
-        ws.send("raz")
-        assert ws.recv(timeout=5) == "raz"
+
+    # Not the threaded client: it reads and writes one TLS 1.3 socket from two threads,
+    # which now and then loses the first request before it leaves the client.
+    async def talk() -> str:
+        raw = socket.create_connection(("127.0.0.1", port), 5)
+        async with connect_async(
+            f"wss://{HOST}:{port}/probe/ws", sock=raw, ssl=trusted(tmp_path), server_hostname=HOST
+        ) as ws:
+            await ws.send("raz")
+            return await asyncio.wait_for(ws.recv(), 5)
+
+    # In a thread of its own, because the test browser keeps an event loop in this one.
+    with ThreadPoolExecutor(1) as executor:
+        assert executor.submit(asyncio.run, talk()).result(15) == "raz"
 
 
 def test_sse_and_post(run_server):
