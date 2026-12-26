@@ -1,6 +1,6 @@
 """Rules of the shelf. Like `app/game.py`, it knows nothing about files, the network or the clock.
 
-A puzzle may take many games. Nobody presses "Układamy" exactly 1000 times, so it is solved when
+A puzzle may take many games. Nobody presses "Zaczynamy" exactly 1000 times, so it is solved when
 an ended game brings the count close enough to the number of pieces, or when a person says so.
 """
 

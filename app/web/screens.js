@@ -38,7 +38,7 @@ const heading = text => ({ ...fitted(text, 22, WIDE), dy: -56 });
 
 const nameOf = puzzle => puzzle.name || (puzzle.size ? pieces(puzzle.size) : t('puzzle.unnamed'));
 
-/* On the screens of a game the number alone would look like the number of placed pieces. */
+/* Next to the result of a game the number alone would look like the number of placed pieces. */
 const titleOf = puzzle => (puzzle.name || !puzzle.size ? nameOf(puzzle) : t('puzzle.sized', { count: pieces(puzzle.size) }));
 
 /* A piece is missing from the jigsaw: something the game needs is gone. One warning at a time,
@@ -54,6 +54,21 @@ const back = onBack => ({
   ...corner('back', 'topLeft', t('app.back'), onBack, 'back'),
 });
 
+/* The photo under the blue tint, behind the texts about the puzzle. */
+const background = puzzle => (puzzle.box
+  ? { tone: 'picture', cover: { href: boxOf(puzzle), tone: 'blue', lines: [] } } : { tone: 'blue', cover: undefined });
+
+/* The middle of every screen before a game when the puzzle is known. The small line says what a
+   tap does or what we wait for, the big one is the name. */
+function aboutPuzzle(puzzle, action, note = puzzle.name && puzzle.size ? pieces(puzzle.size) : '') {
+  const name = nameOf(puzzle);
+  const whole = fitted(name, 50, WIDE, 30);
+  const rows = whole.text === name ? [whole] : halves(name).map(part => fitted(part, 34, WIDE, 20));
+  const lines = rows.map((row, i) => ({ ...row, id: i ? undefined : 'next', dy: rows.length === 1 ? 12 : i * 40 - 6 }));
+  if (note) lines.push({ ...fitted(note, 20, WIDE), dy: lines.at(-1).dy + 40 });
+  return { label: `${action}: ${name}`, ...background(puzzle), lines: [{ id: 'action', text: action, size: 24, dy: -52 }, ...lines] };
+}
+
 // Screens outside a game
 
 export function connecting() {
@@ -66,15 +81,19 @@ export function connecting() {
 /* The first screen. `view` is the game that is on, otherwise the last one or null. */
 export function choice({ view, connected, nextPuzzle, onRole, onShelf }) {
   const running = view?.status === 'open';
-  return [
-    {
-      id: 'join-remote', place: 'big', tone: 'blue', label: t('join.remote'), press: () => onRole('remote'),
+  const puzzle = running ? view.puzzle : nextPuzzle;
+  const middle = puzzle
+    ? aboutPuzzle(puzzle, t('join.remote'), running ? `${t('join.title')}, ${pieces(view.count)}` : undefined)
+    : {
+      tone: 'blue', label: t('join.remote'),
       lines: [
-        heading(running ? t('join.title') : nextPuzzle ? titleOf(nextPuzzle) : t('app.title')),
-        { text: t('join.remote'), size: 64, dy: 18 },
+        heading(t(running ? 'join.title' : 'app.title')),
+        { ...fitted(t('join.remote'), 64, WIDE), dy: 18 },
         ...(running ? [{ text: pieces(view.count), size: 20, dy: 58 }] : lastResult(view)),
       ],
-    },
+    };
+  return [
+    { id: 'join-remote', place: 'big', press: () => onRole('remote'), ...middle },
     corner('join-camera', 'bottomLeft', t('join.camera'), () => onRole('camera')),
     corner('join-display', 'bottomRight', t('join.display'), () => onRole('display')),
     ...orWarning(corner('shelf', 'topRight', t('shelf.open'), onShelf), { view: running ? view : null, connected }),
@@ -222,10 +241,7 @@ export function details(state) {
     return { id, text, size, dy };
   });
   return [
-    {
-      id: 'big', place: 'big', lines, label: nameOf(puzzle), tone: puzzle.box ? 'picture' : 'blue',
-      cover: puzzle.box ? { href: boxOf(puzzle), tone: 'blue', lines: [] } : undefined,
-    },
+    { id: 'big', place: 'big', lines, label: nameOf(puzzle), ...background(puzzle) },
     ...cornersOfPuzzle(state, { ...corner('edit', 'bottomLeft', t('puzzle.edit'), onEdit), disabled: !connected }),
   ];
 }
@@ -281,10 +297,10 @@ function game(state, { counts = false, picture = false, watching = false, note }
   const pause = !before && view.paused;
   const middle = before ? middleBefore(state, watching)
     : pause ? middleOfPause(state, counts) : middleOfGame(state, counts, note?.());
-  Object.assign(middle, { id: 'big', place: 'big', tone: pause ? 'back' : 'blue' });
+  Object.assign(middle, { id: 'big', place: 'big', tone: pause ? 'back' : middle.tone ?? 'blue' });
   if (watching && !before && !pause) browse(middle, state);
   if (picture && working) {
-    middle.tone = 'window';
+    Object.assign(middle, { tone: 'window', cover: undefined });
     for (const line of middle.lines) line.over = true;
   } else if (picture && !pause) {
     Object.assign(middle, middleWithoutPicture(problem, state.onRetry));
@@ -299,14 +315,14 @@ function game(state, { counts = false, picture = false, watching = false, note }
 function middleBefore({ view, connected, nextPuzzle, starting, onPlay }, watching) {
   if (watching) {
     const text = t('start.waiting');
+    if (nextPuzzle) return aboutPuzzle(nextPuzzle, text);
     return { label: text, lines: halves(text).map((part, i) => ({ id: i ? undefined : 'waiting', text: part, size: 40, dy: i * 46 - 8 })) };
   }
+  const action = t('start.play');
   return {
-    label: t('start.play'), press: onPlay, disabled: !connected || starting,
-    lines: [
-      ...(nextPuzzle ? [{ ...heading(titleOf(nextPuzzle)), id: 'next' }] : []),
-      { text: t('start.play'), size: 46, dy: 12 }, ...lastResult(view),
-    ],
+    ...(nextPuzzle ? aboutPuzzle(nextPuzzle, action)
+      : { label: action, lines: [{ ...fitted(action, 46, WIDE), dy: 12 }, ...lastResult(view)] }),
+    press: onPlay, disabled: !connected || starting,
   };
 }
 

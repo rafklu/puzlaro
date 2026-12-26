@@ -30,6 +30,7 @@ PUZZLE = {
 BEFORE = {"before": True, "cameras": 1}
 STATES = {
     "no game": {"view": None},
+    "puzzle chosen": {"view": None, "nextPuzzle": PUZZLE},
     "ended game": {"status": "finished"},
     "waiting game": {"status": "idle"},
     "before the start": {**BEFORE, "view": None},
@@ -53,7 +54,7 @@ STATES = {
 PLAYING = {"game", "camera missing", "no connection"}
 WAITING = {name for name in STATES if name.startswith("before")}
 EXPECTED = {
-    "choice of roles": {"no game", "ended game", "waiting game"} | PLAYING,
+    "choice of roles": {"no game", "puzzle chosen", "ended game", "waiting game"} | PLAYING,
     **dict.fromkeys(
         ["counts pieces", "only photos", "display"],
         WAITING | PLAYING | {"pause", "pause, no connection"},
@@ -145,8 +146,11 @@ def middle(piece, screen):
     if screen in ("shelf", "photo of the box", "number of pieces"):
         return [f'"{piece["label"]}"']
     found = [CONTENTS[item] for item in piece["contents"] if item in CONTENTS]
-    if screen == "choice of roles" or piece["label"] == "Układamy":
-        return [f'"{piece["label"]}"', *[item for item in found if item != "piece count"]]
+    action = piece["label"].split(":")[0]  # then comes the name of the puzzle
+    if screen == "choice of roles" or action == "Zaczynamy":
+        return [f'"{action}"', *[item for item in found if item != "piece count"]]
+    if action == "Czekamy na start" and "waiting for the start" not in found:
+        found.append("waiting for the start")
     return found
 
 

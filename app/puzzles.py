@@ -43,7 +43,10 @@ class Puzzles:
 
     def describe(self, puzzle_id: str | None) -> dict | None:
         details = self._details.get(puzzle_id)
-        return details and {"id": puzzle_id, "name": details["name"], "size": details["size"]}
+        if details is None:
+            return None
+        box = self._folder(puzzle_id).box_version
+        return {"id": puzzle_id, "name": details["name"], "size": details["size"], "box": box}
 
     def shelf(self) -> list[dict]:
         sessions = self.brain.sessions(self.clock())
@@ -113,6 +116,7 @@ class Puzzles:
             folder = self._folder(puzzle)
             async with uploaded_jpeg(request, folder.path, MAX_BOX) as (upload, _):
                 upload.replace(folder.box)
+            changed()
 
         @router.get("/puzzles/{puzzle}/box.jpg")
         async def box(puzzle: PuzzleId) -> FileResponse:

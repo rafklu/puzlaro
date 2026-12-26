@@ -25,7 +25,7 @@ SETTLED = 450  # just after joining, a second tap of a double tap is ignored
 
 
 def start(page):
-    """Chooses "Klikam" and starts the game."""
+    """Chooses "Układam" and starts the game."""
     view(page, "join")
     page.click("#join-remote")
     view(page, "ready")

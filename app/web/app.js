@@ -21,7 +21,7 @@ translatePage();
 // { game, name, counts, at }, counts: a camera that also counts pieces. The role is chosen before
 // the game: `game` is null until it starts, and again after it ends.
 let role = load('role', null);
-let starting = false; // this device pressed "Układamy"
+let starting = false; // this device pressed "Zaczynamy"
 let greeted = false;
 let sure = 0; // timer: "Zakończ grę" was pressed once and asks again
 let quietUntil = 0;
@@ -70,7 +70,7 @@ function act(type) {
 
 /* The big piece and the space bar. In a pause they only resume the game. */
 function pressPiece() {
-  // The second tap of a double tap on "Układamy" or "Klikam" is not a placed piece.
+  // The second tap of a double tap on "Zaczynamy" or "Układam" is not a placed piece.
   if (performance.now() < quietUntil) return;
   act(table.view()?.paused ? 'resume' : 'click');
 }

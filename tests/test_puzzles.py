@@ -83,7 +83,7 @@ def test_games_make_the_progress(tmp_path):
     puzzles.save(CAT, {"size": 4, "name": "Kot"})
     puzzles.save(DOG, {"size": 100})
     brain.next_puzzle = CAT
-    assert puzzles.describe(CAT) == {"id": CAT, "name": "Kot", "size": 4}
+    assert puzzles.describe(CAT) == {"id": CAT, "name": "Kot", "size": 4, "box": None}
     brain.start("start-01", "phone-a", now)
     game = brain.current.game.id
     for number in range(4):

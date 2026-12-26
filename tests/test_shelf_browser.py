@@ -2,6 +2,7 @@
 
 import base64
 import json
+import re
 import time
 
 import pytest
@@ -65,7 +66,10 @@ def test_adding_the_first_puzzle_and_playing_it(run_server, open_device, tmp_pat
 
     page.click("#play")
     view(page, "join")
-    expect(other.locator("#next")).to_have_text("Puzzle 500 elementów")  # everyone sees what it will be
+    for device, action in ((page, "Układam"), (other, "Zaczynamy")):  # everyone sees what it will be
+        expect(device.locator("#action")).to_have_text(action)
+        expect(device.locator("#next")).to_have_text("500 elementów")
+        expect(device.locator(".tone-picture:not([hidden]) image").first).to_have_attribute("href", re.compile(box.parent.name))
     other.click("#big")
     view(other, "remote")
     assert events(tmp_path)[0]["puzzle"] == box.parent.name

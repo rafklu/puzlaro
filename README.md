@@ -32,15 +32,15 @@ The first start builds the app and takes a minute or two. Later it starts at onc
 
 **4. Accept the warning, once on each phone.** The browser does not know the certificate that Puzlaro has just made for your home. In Safari choose "Show Details" and then "visit this website", in Chrome "Advanced" and then "Proceed".
 
-**5. Press "Klikam"** (I'm clicking) **and then "Układamy"** (let's play). The game is on.
+**5. Press "Układam"** (I'm solving) **and then "Zaczynamy"** (let's start). The game is on.
 
 ## How to play
 
 - After placing a piece, press the big blue piece. "Cofnij" takes back your last press, "Pauza" stops the game for everyone.
-- **More players:** they can open the same address and choose "Klikam" before you start, or join later. For that press "Pauza" and let them scan the QR code.
+- **More players:** they can open the same address and choose "Układam" before you start, or join later. For that press "Pauza" and let them scan the QR code.
 - **Photos of the table:** on another phone or a laptop choose "Jestem kamerą" (I'm a camera) and aim it at the table. It is best to do it before the start: the picture is already there. Connect the phone to a charger and leave the page open. Puzlaro takes a photo after each piece and every 20 seconds when nobody presses anything.
 - **Just watching:** "Tylko patrzę" shows the time, statistics and the QR code.
-- **Your puzzles:** "Półka" (the shelf) on the first screen shows your collection. "Dodaj" adds a puzzle: take a photo of the box and choose the number of pieces. "Układamy" on its card chooses it for the next game, and after a game "Wybierz puzzle" says what it was. You can skip all this and just play.
+- **Your puzzles:** "Półka" (the shelf) on the first screen shows your collection. "Dodaj" adds a puzzle: take a photo of the box and choose the number of pieces. "To układamy" on its card chooses it for the next game, and after a game "Wybierz puzzle" says what it was. You can skip all this and just play.
 - **On a laptop** the space bar counts a piece and Backspace takes it back.
 - **The end:** press "Pauza" and then "Zakończ grę" twice.
 
