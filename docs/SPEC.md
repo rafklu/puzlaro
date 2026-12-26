@@ -72,7 +72,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 - **Our own certificate by default.** The container creates it on first run. The user accepts the browser warning once per device, as with Synology. This lets the app work on any network without a domain.
 - **Optional certificate import** in the settings (key and certificate), e.g. from Let's Encrypt for the user's own domain. There is no warning then.
-- **An iPhone does not need the certificate installed.** Checked on 2026-12-26 in Safari 27.2: once the warning is accepted, WebSocket, SSE with POST, the camera (3024 x 4032) and a sound played 1.5 s after the tap all work. Installing the certificate from the "Zaufaj temu serwerowi" (trust this server) screen only removes the warning, so it stays optional.
+- **An iPhone does not need the certificate installed.** Checked on 2026-12-26 in Safari 27.2: once the warning is accepted, WebSocket, SSE with POST, the camera (3024 x 4032) and a sound played 1.5 s after the tap all work. Installing the certificate from the "Zaufaj temu serwerowi" (trust this server) screen only removes the warning, so it stays optional. The app opened from the home screen icon shows no warning and gets WebSocket, SSE with POST and the camera at the same resolution, with the certificate installed and after it was removed.
 - **WebSocket is the main channel.** The client keeps SSE and plain POST as a fallback, because older reports say that Safari rejected a WebSocket with such a certificate and we have checked only one version.
 - **The address sets itself.** The container does not know the host's address on the network, but learns it from the first visit. The start page works over HTTP, reads the address it was opened under, creates a certificate for it and redirects to HTTPS. The same address goes into the QR code. Exception: if someone opens the page through `localhost` on the computer running the container, a QR code with that address will not work on a phone. The app must then ask once for the computer's network address and show where to find it. The `HOST_ADDR` variable remains only as an emergency option.
 - The certificate is issued by a local certificate authority (CA) created in the container, separate for each installation. We never build the key into the image.
@@ -236,7 +236,7 @@ Game state can be restored from `events.jsonl` alone. The `data/` directory is o
 - A muted iPhone may not play sounds from the page. To be checked on a device.
 - Guest Wi-Fi often blocks connections between devices.
 - A phone used as a camera must be connected to a charger, and the page must stay on the screen.
-- We need to check that the camera works when the app is opened from the phone's home screen icon, not only in the browser.
+- On Android we still need to check that the camera works when the app is opened from the home screen icon. On an iPhone it does.
 - Touching a phone that is a camera may shift the frame. The markers will correct this, because each photo is converted separately.
 - Islands assembled to the side and moved later, and loose pieces sorted by colour, will confuse the analysis. Uniform areas, e.g. sky, will give the least certain result.
 
@@ -259,4 +259,4 @@ They come from a simple timer without a camera. They are suitable as a test scen
 | Certificate on an iPhone | accepting the warning is enough, installing is optional |
 | Inactivity | the 30 minutes before a game closes automatically do not count towards the timer |
 
-**Open:** whether the four probes also pass from the home screen icon on an iPhone, and on Android in the browser and from the icon. Nobody has checked these yet.
+**Open:** whether the four probes pass on Android, in the browser and from the home screen icon. Nobody has checked this yet.
