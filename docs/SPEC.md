@@ -64,7 +64,7 @@ One device can be a camera, a remote and a display at the same time, e.g. a lapt
 | Set | Result |
 |---|---|
 | 1 phone in the hand | times and pace, no map |
-| 1 phone on a tripod | full data: camera and voice commands (step 3). Until then, only photos every 20 s |
+| 1 phone on a tripod | full data: camera and voice commands (step 4). Until then, only photos every 20 s |
 | 2 phones | full data: remote and camera |
 | laptop with a camera and a phone | full data and a display on a large screen |
 | laptop alone | full data: camera and the space bar as a click |
@@ -304,7 +304,7 @@ For a phone on a tripod, which is awkward to touch. Since nobody is looking at t
 
 **Situation it is made for:** there is one phone, it lies or stands somewhere near the table, and most of the time nobody sees its screen. Everything done during a game must be possible by voice, and every effect must be heard.
 
-**To be analysed before step 3:** how the confirmations sound. They must be pleasant and not tiresome, although a piece is placed every 12 s on average and a game lasts for hours. The answers below are a proposal. It has to be tried at a real table, together with quieter and rarer variants.
+**To be analysed before step 4:** how the confirmations sound. They must be pleasant and not tiresome, although a piece is placed every 12 s on average and a game lasts for hours. The answers below are a proposal. It has to be tried at a real table, together with quieter and rarer variants.
 
 **Commands** (each can be changed):
 
@@ -370,13 +370,11 @@ Game state can be restored from `events.jsonl` alone. The `data/` directory is o
 - Scanning a barcode with the phone adds a puzzle to the shelf. Search order: our own shelf, then UPCitemdb, and finally a photo of the box and the number of pieces entered by hand. Jigsaw-Wiki has barcodes too, but its search does not find them.
 - After scanning, the user sees right away whether we already have the puzzle and whether it has been solved.
 - A puzzle can be added as solved earlier, without any game. The box is enough, and the date is optional.
-- Puzzle card: a photo of the box and of the finished puzzle, dates and times of games, missing pieces, a note. After step 4, also the hardest spots and the animation.
+- Puzzle card: a photo of the box and of the finished puzzle, dates and times of games, missing pieces, a note. After step 3, also the hardest spots and the animation.
 - There is no complete public barcode database for jigsaw puzzles, so filling in details by hand must be quick and needed only once.
 - Not every browser has a built-in barcode reader, so the app has its own: a library in `app/web/barcode-detector/`.
 
-**Step 3, voice mode.** As described in "Voice mode". One phone on a tripod then gives full data.
-
-**Step 4, analysis.** A separate script run after the game.
+**Step 3, analysis.** A separate process run after the game. Details in `docs/STEP-3.md`, also about the markers, which will change. It comes before voice, because the data of a game cannot be recorded again.
 
 - Four markers (e.g. ArUco) at the corners of the mat make it possible to convert each photo to a top view, even from a camera standing to the side. They are ready to print in `docs/markers.pdf`: dictionary `DICT_4X4_50`, identifiers 0 to 3 clockwise from the top left corner of the picture, black square 45 mm.
 - We divide the photo of the box or of the finished puzzle into a grid with roughly as many cells as there are pieces.
@@ -385,6 +383,8 @@ Game state can be restored from `events.jsonl` alone. The `data/` directory is o
 - With several cameras, for each cell we choose the shot in which it is visible.
 - Result: a map of the order, a map of area difficulty, a time-lapse animation.
 - We calculate difficulty for areas, not single pieces, because several people work at the same time. The calculation must account for the end of the game going faster, because few pieces are left.
+
+**Step 4, voice mode.** As described in "Voice mode". One phone on a tripod then gives full data.
 
 **Step 5, convenience.** A live progress map on the display, a comparison of successive games with the same puzzle.
 

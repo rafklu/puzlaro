@@ -5,7 +5,7 @@ A jigsaw puzzle chronicle and an app for solving puzzles as a team. It remembers
 ## Before you start
 
 - `docs/SPEC.md`: what we are building and why. Read it before designing a new feature.
-- `docs/STEP-2.md`: current scope (step 2, the shelf), stages and acceptance criteria. Do not go beyond it. Step 1 is in `docs/STEP-1.md`.
+- `docs/STEP-3.md`: current scope (step 3, the analysis), stages and risks. Do not go beyond it. The finished steps are in `docs/STEP-1.md` and `docs/STEP-2.md`.
 - `docs/remote-model.html`: a working model of the remote screen and the sounds.
 
 When a decision changes, update `docs/SPEC.md` in the same commit.
