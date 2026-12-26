@@ -15,7 +15,7 @@ const SETTLING = 400;
 translatePage();
 
 // The role belongs to one game: in the next one the device is asked again.
-let role = load('role', null); // { game, name }
+let role = load('role', null); // { game, name, counts }, counts: a camera that also counts pieces
 let starting = false; // this device pressed "Układamy" and becomes a remote
 let greeted = false;
 let sure = 0; // timer: "Zakończ grę" was pressed once and asks again
@@ -109,7 +109,8 @@ function viewName(view) {
 
 function piecesFor(name, view) {
   const common = {
-    view, invitation, mode, starting, camera, keys: computer.matches && !load('space', false), sure: Boolean(sure), connected: table.connected, waiting: outbox.size,
+    view, invitation, mode, starting, camera, keys: computer.matches && !load('space', false),
+    counts: Boolean(role?.counts), sure: Boolean(sure), connected: table.connected, waiting: outbox.size,
     onPlay: startGame,
     onReturn: () => { act('resume'); choose('remote'); },
     onProbe: () => { location.href = '/probe.html'; },
@@ -181,6 +182,7 @@ addEventListener('keydown', event => {
   if (event.repeat) return;
   if (event.key === ' ') {
     save('space', true);
+    if (role.name === 'camera' && !role.counts) { role.counts = true; save('role', role); }
     pressPiece();
   } else if (!table.view()?.paused) act('undo');
 });

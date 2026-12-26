@@ -1,6 +1,7 @@
 /* What lies on the pieces of the jigsaw on each screen. The same things are always in the
-   same places: the main thing in the middle, "Zakończ grę" at the top left, "Zmień rolę" at
-   the top right and the way into the game at the bottom right. Blue is the main action,
+   same places: the main thing in the middle, "Zmień rolę" at the top left, warnings and
+   "Zakończ grę" at the top right and the way into the game at the bottom right. Only a device
+   that counts pieces can pause or end the game. Blue is the main action,
    yellow are the other buttons. */
 import { duration, pace, photos, pieces, t } from '/i18n.js';
 
@@ -29,15 +30,15 @@ const pauseButton = (paused, press) =>
   corner('pause', 'bottomRight', t(paused ? 'remote.resume' : 'remote.pause'), press);
 
 const finishButton = (sure, press, tone = 'yellow') =>
-  corner('finish', 'topLeft', t(sure ? 'game.finishSure' : 'game.finish'), press, { tone: sure ? 'red' : tone });
+  corner('finish', 'topRight', t(sure ? 'game.finishSure' : 'game.finish'), press, { tone: sure ? 'red' : tone });
 
 /* A piece is missing from the jigsaw: something the game needs is gone. */
 const missing = (id, place, text) => corner(id, place, text, undefined, { tone: 'hole' });
 
 /* One warning at a time. Without a connection nothing is known about the camera. */
-function warnings({ view, connected }, place) {
-  if (!connected) return [missing('offline', place, t('app.noConnection'))];
-  return view?.camera?.lost ? [missing('no-camera', place, t('camera.lost'))] : [];
+function warnings({ view, connected }) {
+  if (!connected) return [missing('offline', 'topRight', t('app.noConnection'))];
+  return view?.camera?.lost ? [missing('no-camera', 'topRight', t('camera.lost'))] : [];
 }
 
 /* A number with a word below it, not a button. */
@@ -71,7 +72,7 @@ export function start({ view, connected, starting, onPlay, onReturn, onProbe }) 
   const screen = [
     { id: 'play', place: 'big', tone: 'blue', lines, label: t('start.play'), press: onPlay, disabled },
     corner('probe', 'bottomLeft', t('app.probe'), onProbe),
-    ...warnings({ connected }, 'topLeft'),
+    ...warnings({ connected }),
   ];
   if (view?.status === 'idle') {
     screen.push(corner('return', 'bottomRight', t('start.return'), onReturn, { disabled }));
@@ -91,7 +92,7 @@ export function join({ view, connected, onRole }) {
     },
     corner('join-camera', 'bottomLeft', t('join.camera'), () => onRole('camera')),
     corner('join-display', 'bottomRight', t('join.display'), () => onRole('display')),
-    ...warnings({ view, connected }, 'topLeft'),
+    ...warnings({ view, connected }),
   ];
 }
 
@@ -109,7 +110,7 @@ export function remote({ view, connected, keys, onPiece, onUndo, onPause }) {
     },
     corner('undo', 'topLeft', t('remote.undo'), onUndo),
     pauseButton(false, onPause),
-    ...warnings({ view, connected }, 'bottomLeft'),
+    ...warnings({ view, connected }),
   ];
 }
 
@@ -140,7 +141,7 @@ export function paused({ view, connected, invitation: { code, editable }, sure, 
     };
   return [
     { id: 'big', place: 'big', tone: 'back', ...middle },
-    corner('role', 'topRight', t('role.change'), onRole, { tone: 'back' }),
+    corner('role', 'topLeft', t('role.change'), onRole, { tone: 'back' }),
     counter('status', 'bottomLeft', pieces(view.count)),
     finishButton(sure, onFinish, 'back'),
     pauseButton(true, onPause),
@@ -197,16 +198,17 @@ export function display({ view, connected, invitation: { url, code, editable }, 
     corner(id, place, t(mode === name ? shown : hidden), () => onMode(mode === name ? 'time' : name), { tone });
   return [
     middle,
-    corner('role', 'topRight', t('role.change'), onRole, { tone }),
+    corner('role', 'topLeft', t('role.change'), onRole, { tone }),
     toggle('show-stats', 'bottomLeft', 'stats', 'display.hideStats', 'display.showStats'),
     toggle('show-code', 'bottomRight', 'code', 'display.hideCode', 'display.showCode'),
-    ...warnings({ view, connected }, 'topLeft'),
+    ...warnings({ view, connected }),
   ];
 }
 
-/* `camera` is { working, problem }, `waiting` is the number of photos not sent yet. The piece
-   count is here too, so that a laptop alone can be a camera and a remote with its space bar. */
-export function camera({ view, connected, sure, keys, camera: { working, problem }, waiting, onRole, onFinish, onPause, onRetry }) {
+/* `camera` is { working, problem }, `waiting` is the number of photos not sent yet.
+   `counts`: this camera also counts pieces. Now it is the space bar of a laptop, later the voice
+   commands. Such a device can also pause and end the game, any other camera only takes photos. */
+export function camera({ view, connected, sure, keys, counts, camera: { working, problem }, waiting, onRole, onFinish, onPause, onRetry }) {
   const tone = view.paused ? 'back' : 'yellow';
   const middle = {
     id: 'camera', place: 'big', tone: 'window', label: t('camera.live'),
@@ -223,13 +225,17 @@ export function camera({ view, connected, sure, keys, camera: { working, problem
       ],
     });
   }
-  return [
+  const screen = [
     middle,
-    finishButton(sure, onFinish, tone),
-    corner('role', 'topRight', t('role.change'), onRole, { tone }),
-    connected
-      ? counter('photos', 'bottomLeft', photos(view.photos), waiting > 1 ? t('camera.queue', { n: waiting }) : '')
-      : missing('offline', 'bottomLeft', t('app.noConnection')),
-    pauseButton(view.paused, onPause),
+    corner('role', 'topLeft', t('role.change'), onRole, { tone }),
+    counter('photos', 'bottomLeft', photos(view.photos), waiting > 1 ? t('camera.queue', { n: waiting }) : ''),
   ];
+  const warning = warnings({ connected }); // its own missing camera shows in the middle
+  if (warning.length) screen.push(...warning);
+  else if (counts) screen.push(finishButton(sure, onFinish, tone));
+  if (counts) screen.push(pauseButton(view.paused, onPause));
+  else if (view.paused) {
+    screen.push({ id: 'camera-pause', place: 'bottomRight', tone: 'none', lines: [{ text: t('display.paused'), size: 24, dy: 8 }] });
+  }
+  return screen;
 }

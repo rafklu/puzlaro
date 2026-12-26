@@ -37,7 +37,7 @@ Each click means that a piece has been placed and triggers a photo of the table.
 - **The game belongs to the brain, not to a device.** A phone may run out of battery and the game goes on.
 - **No device is mandatory.** One phone is enough to play. Each additional device only adds data.
 - **We work as a team.** No scores, buttons or rankings for individuals.
-- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. They always fill the whole screen, without scrolling. During a pause the big button shows the QR code, "Cofnij" gives way to "Zakończ grę", and "Zmień rolę" appears.
+- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. They always fill the whole screen, without scrolling. During a pause the big button shows the QR code, "Cofnij" gives way to "Zmień rolę", and "Zakończ grę" appears.
 - **Data stays at home.** Photos do not leave the home network and do not go into git.
 - **Raw photos and events are kept forever.** The analysis can always be recomputed.
 - **Anyone can run it at home.** A ready-made container image, one command, settings in the browser. No assumptions about the author's network, domain or hardware.
@@ -126,13 +126,14 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - "Cofnij" removes the last click from this device, not someone else's. The photo stays.
 - "Pauza" works for everyone. "Wznów" and the space bar resume the game and do not count a piece.
 - The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
-- "Zakończ grę" is on the camera, and on the remote only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
-- On a computer the space bar counts a piece and Backspace undoes it, wherever the focus is. This works on the remote and on the camera, which also shows the piece count and "Pauza", so a laptop alone is enough to play. A hint about the space bar is shown until it is used for the first time.
+- **Only a device that counts pieces can pause or end the game.** These are the remote and a camera that also counts: with the space bar of a laptop once it has been used, and later with voice commands. A camera that only takes photos and the display do not have "Pauza" and "Zakończ grę".
+- "Zakończ grę" is on the remote only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
+- On a computer the space bar counts a piece and Backspace undoes it, wherever the focus is. This works on the remote and on the camera, which also shows the piece count, so a laptop alone is enough to play. A hint about the space bar is shown until it is used for the first time.
 - A second tap just after "Układamy" or "Klikam" does not count a piece, because it may be a double tap.
 - "Zmień rolę" leads from a role to the choice of roles. It is on the display and the camera, and on the remote only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
 - A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.
 - After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
-- A game in which nobody has clicked yet does not close by itself. A button on the camera, or on the remote during a pause, closes it.
+- A game in which nobody has clicked yet does not close by itself. A device with "Zakończ grę" closes it; when there is only a camera, it changes its role to the remote for that.
 - When a camera stops responding for 10 s, one of the neighbouring pieces disappears from the remote screen and from the display, and "Brak kamery" appears in its place. There is no sound. The warning goes away when the camera returns or another phone becomes a camera. A device that chose another role is not missed.
 - The display is only for watching: it has "Zmień rolę", "Pokaż statystyki" and "Pokaż kod QR", and cannot end or pause the game. The statistics are about the whole team: average time per piece, the fastest piece, the longest break and pieces in the last 10 minutes, all in play time.
 - After a lost connection the device returns by itself, remembers its role and sends pending clicks and photos.
@@ -144,7 +145,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 Model of the sounds, colours and motion: `docs/remote-model.html`. It works when opened in a browser. The layout of the pieces has changed since then and is described here.
 
 - **The jigsaw of the remote is the style of every screen**: connecting, start, choice of roles, remote, camera and display. It is made of equal square pieces and fills a screen of any proportions, without scrolling. Orange pieces run off its edges. A new screen only says what lies on which piece (`app/web/screens.js`).
-- **The same things are always in the same places.** The main thing is in the middle, "Zakończ grę" at the top left, "Zmień rolę" at the top right, and the way into the game ("Pauza", "Wznów", "Wróć do gry") at the bottom right.
+- **The same things are always in the same places.** The main thing is in the middle, "Zmień rolę" at the top left, warnings and "Zakończ grę" at the top right, and the way into the game ("Pauza", "Wznów", "Wróć do gry") at the bottom right.
 - Blue is the main action, yellow are the other buttons, red asks before ending, a black hole means that something is missing. Dark text is on buttons, white text on the plain board only informs.
 - The camera shows its live picture through the big piece, cut out in its shape. The picture on the screen is cropped to a square, and the photo covers more.
 - Pages with longer texts (the connectivity probe and "Zaufaj temu serwerowi") use the grey side: a sheet of light grey pieces joined together lies on the grey board and scrolls with the text.
@@ -153,7 +154,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of all the pieces changes, also of the orange ones, but not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
-- **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. On that side the big piece shows a large QR code for guests, and around it are "Zakończ grę" at the top left, "Zmień rolę" at the top right, the piece count at the bottom left and "Wznów" at the bottom right. "Wznów" stays yellow, because it leads back to the game. A tap on the QR code does nothing. Only when there is no code to show does the big piece resume the game. The piece count is white, because it only informs, while everything that can be pressed has dark text. No time is shown during a pause.
+- **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. On that side the big piece shows a large QR code for guests, and around it are "Zmień rolę" at the top left, "Zakończ grę" at the top right, the piece count at the bottom left and "Wznów" at the bottom right. "Wznów" stays yellow, because it leads back to the game. A tap on the QR code does nothing. Only when there is no code to show does the big piece resume the game. The piece count is white, because it only informs, while everything that can be pressed has dark text. No time is shown during a pause.
 - Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.
 - The shelf and settings are calm, and the box photo is the main element.

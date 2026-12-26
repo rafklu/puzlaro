@@ -375,7 +375,12 @@ def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, widt
     view(b, "join")
     check(b, "join-remote", "join-camera", "join-display")
     join(b, "camera")
+    check(b, "camera", "role", "photos")
+    b.keyboard.press("Space")  # now it counts pieces, so it can also pause and end the game
+    count(b, "2 elementy")
     check(b, "camera", "role", "finish", "photos", "pause")
+    b.keyboard.press("Backspace")
+    count(b, "1 element")
     b.click("#role")
     join(b, "display")
     a.click("#big")
@@ -431,24 +436,22 @@ def test_buttons_keep_their_places_on_every_screen(run_server, open_device):
 
     start(a)
     join(b, "camera")
-    seen = {
-        "finish": ("top", "left"), "role": ("top", "right"),
-        "photos": ("bottom", "left"), "pause": ("bottom", "right"),
-    }  # fmt: skip
+    # A camera that does not count cannot end or pause the game either.
+    seen = {"role": ("top", "left"), "photos": ("bottom", "left")}
     assert places(b) == seen
     b.click("#role")
     join(b, "display")
     assert b.locator("#jigsaw image:visible").count() == 0  # no QR code during the game
     # Only for watching: it cannot end or pause the game.
     seen = {
-        "role": ("top", "right"), "show-stats": ("bottom", "left"),
+        "role": ("top", "left"), "show-stats": ("bottom", "left"),
         "show-code": ("bottom", "right"),
     }  # fmt: skip
     assert places(b) == seen
     a.click("#pause")
     expect(a.locator("#status")).to_be_visible()
     assert places(a) == {
-        "finish": ("top", "left"), "role": ("top", "right"),
+        "role": ("top", "left"), "finish": ("top", "right"),
         "status": ("bottom", "left"), "pause": ("bottom", "right"),
     }  # fmt: skip
     expect(b.locator("#watch")).to_contain_text("Pauza")
@@ -599,6 +602,7 @@ def test_laptop_is_a_camera_a_display_and_a_space_bar_remote(run_server, open_de
     laptop.go_back()
     join(laptop, "camera")
     assert wait_for_photos(laptop, tmp_path, 1, 5)
+    expect(laptop.locator("#pause")).to_be_hidden()
     laptop.keyboard.press("Space")
     laptop.keyboard.press("Space")
     laptop.keyboard.press("Backspace")
