@@ -1,6 +1,6 @@
 /* The remote screen: a jigsaw with three buttons. Motion as in docs/remote-model.html. */
 import { duration, pieces, t } from '/i18n.js';
-import { blend, layoutFor, neighboursOf, outlines, shapesOf } from '/shape.js';
+import { blend, layoutFor, outlines, shapesOf } from '/shape.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,7 +16,6 @@ export function setText(element, text) {
 export class Remote {
   #game = null;
   #shapes = null;
-  #neighbours = null;
   #count = -1;
   #drawn = null;
   #frame = 0;
@@ -42,7 +41,6 @@ export class Remote {
     if (view.game !== this.#game) {
       this.#game = view.game;
       this.#shapes = shapesOf(view.game);
-      this.#neighbours = neighboursOf(view.game);
       this.#count = -1;
       this.#drawn = null;
     }
@@ -143,7 +141,7 @@ export class Remote {
 
   #draw(shape) {
     this.#drawn = shape;
-    const d = outlines(shape, this.#layout, this.#neighbours);
+    const d = outlines(shape, this.#layout);
     for (const id of ['big', 'undo', 'finish', 'pause']) $(id).firstChild.setAttribute('d', d[id]);
     $('role').firstChild.setAttribute('d', d.undo);
     $('seams').setAttribute('d', d.seams);

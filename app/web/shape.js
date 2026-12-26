@@ -8,8 +8,8 @@
 
    Orange pieces fill the rest and run off the screen. An edge is named by its cell:
    `h0,1` is the top of the cell in column 0, row 1, and `v0,1` is its left side.
-   Edges of our pieces depend only on the game and the piece number, so they are the
-   same on every remote. Edges between the orange pieces never change. */
+   A shape is a function from the name of an edge to its form. It depends only on the
+   game and the piece number, so all the pieces look the same on every remote. */
 
 const SIZE = 150;
 // The picture is at least this big, so that all our pieces fit on the screen.
@@ -18,8 +18,6 @@ const HEIGHT = 640;
 
 const RIM = ['h0,1', 'h1,1', 'v2,1', 'v2,2', 'h1,3', 'h0,3', 'v0,2', 'v0,1'];
 const SEAMS = ['v1,1', 'v1,2', 'h0,2', 'h1,2'];
-const CONTROLS = ['h0,0', 'v0,0', 'v1,0', 'v1,3', 'v2,3', 'h1,4'];
-const MOVING = [...RIM, ...SEAMS, ...CONTROLS];
 // So many sides of the big button turn over at least, so that a change is always visible.
 const LEAST_TURNED = 4;
 
@@ -54,41 +52,42 @@ function freshEdge(random, side) {
   };
 }
 
-export function neighboursOf(game) {
+/* Remembers the results, because one edge is needed many times. */
+function remembered(make) {
   const known = {};
-  return name => {
-    if (!known[name]) {
-      const random = randomFrom(`${game} ${name}`);
-      known[name] = freshEdge(random, random() < .5 ? 1 : -1);
-    }
-    return known[name];
-  };
+  return name => (known[name] ??= make(name));
 }
 
 export function shapesOf(game) {
+  // Sides of the big button's tabs, piece by piece, to be sure that enough of them turn over.
   const random = randomFrom(game);
-  const shapes = [];
-  return n => {
-    while (shapes.length <= n) {
-      const last = shapes.at(-1);
+  const rims = [];
+  const shapes = {};
+  const rimAt = n => {
+    while (rims.length <= n) {
+      const last = rims.at(-1);
       const next = {};
-      for (const name of MOVING) {
-        const side = last
-          ? (random() < .6 ? -last[name].s : last[name].s)
+      for (const name of RIM) {
+        next[name] = last
+          ? (random() < .6 ? -last[name] : last[name])
           : (random() < .5 ? 1 : -1);
-        next[name] = freshEdge(random, side);
       }
       if (last) {
         const shift = Math.floor(random() * RIM.length);
         const same = RIM.map((_, i) => RIM[(i + shift) % RIM.length])
-          .filter(name => next[name].s === last[name].s);
+          .filter(name => next[name] === last[name]);
         const missing = LEAST_TURNED - (RIM.length - same.length);
-        for (const name of same.slice(0, Math.max(0, missing))) next[name].s *= -1;
+        for (const name of same.slice(0, Math.max(0, missing))) next[name] *= -1;
       }
-      shapes.push(next);
+      rims.push(next);
     }
-    return shapes[n];
+    return rims[n];
   };
+  return n => (shapes[n] ??= remembered(name => {
+    const own = randomFrom(`${game} ${n} ${name}`);
+    const side = own() < .5 ? 1 : -1;
+    return freshEdge(own, rimAt(n)[name] ?? side);
+  }));
 }
 
 function points([x1, y1, x2, y2], p) {
@@ -116,13 +115,13 @@ function curve(list) {
   return d;
 }
 
-export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT), neighbour = neighboursOf('')) {
+export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT)) {
   const { width, height, left, top } = layout;
   const edge = name => {
     const [column, row] = name.slice(1).split(',').map(Number);
     const [x, y] = [left + column * SIZE, top + row * SIZE];
     const line = name[0] === 'h' ? [x, y, x + SIZE, y] : [x, y, x, y + SIZE];
-    return points(line, shape[name] ?? neighbour(name));
+    return points(line, shape(name));
   };
   const line = name => {
     const list = edge(name);
@@ -155,13 +154,10 @@ export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT), neighbour = n
   };
 }
 
+/* A shape on the way between two others. */
 export function blend(from, to, v) {
-  const result = {};
-  for (const name of MOVING) {
-    result[name] = {};
-    for (const key in to[name]) {
-      result[name][key] = from[name][key] + (to[name][key] - from[name][key]) * v;
-    }
-  }
-  return result;
+  return remembered(name => {
+    const [a, b] = [from(name), to(name)];
+    return Object.fromEntries(Object.keys(b).map(key => [key, a[key] + (b[key] - a[key]) * v]));
+  });
 }

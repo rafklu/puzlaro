@@ -66,11 +66,13 @@ def test_two_remotes(run_server, open_device):
     join(b, "remote")
     count(a, "0 elementów")
     empty = shape(a)
+    around = a.locator("#cut").get_attribute("d")
 
     a.click("#big")
     count(a, "1 element")
     count(b, "1 element")
     assert shape(a) == shape(b) != empty
+    assert a.locator("#cut").get_attribute("d") == b.locator("#cut").get_attribute("d") != around
     assert a.evaluate("tones") > 0
     assert b.evaluate("tones") == 0
 
@@ -354,11 +356,13 @@ def test_shape_depends_only_on_the_game_and_the_piece_number(run_server, open_de
             const last = a(200);  // one remote joins late, the other counts from the start
             let fewest = rim.length;
             for (let n = 1; n <= 200; n++) {
-                const turned = rim.filter(name => b(n)[name].s !== b(n - 1)[name].s).length;
+                const turned = rim.filter(name => b(n)(name).s !== b(n - 1)(name).s).length;
                 fewest = Math.min(fewest, turned);
             }
             return {
-                same: outlines(last).big === outlines(b(200)).big,
+                same: ['big', 'around'].every(
+                    part => outlines(last)[part] === outlines(b(200))[part]
+                ),
                 differs: outlines(last).big !== outlines(other(200)).big,
                 fewest,
             };
