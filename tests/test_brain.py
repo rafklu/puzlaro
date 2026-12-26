@@ -248,3 +248,40 @@ def test_photos_do_not_change_the_game(brain):
     brain.request_photo("idle", START + 20 * SECOND)
     assert brain.state(START + MINUTE) == before
     assert brain.current.game.idle_deadline() == START + SECOND + IDLE_LIMIT
+
+
+def test_game_belongs_to_the_puzzle_chosen_before_the_start(brain, tmp_path):
+    brain.next_puzzle = "puzzle-cat"
+    brain.start("s1", A, START)
+    assert brain.state(START)["puzzle"] == "puzzle-cat"
+    assert lines(tmp_path, brain.current.game.id)[0]["puzzle"] == "puzzle-cat"
+    act(brain, "finish", "f1", START + SECOND)
+    brain.start("s2", A, START + MINUTE)  # the choice was for one game
+    assert brain.state(START)["puzzle"] is None
+    assert "puzzle" not in lines(tmp_path, brain.current.game.id)[0]
+
+
+def test_puzzle_of_an_ended_game(brain, tmp_path):
+    brain.start("s1", A, START)
+    first = brain.current.game.id
+    act(brain, "click", "c1", START + SECOND)
+    act(brain, "finish", "f1", START + MINUTE)
+    assert brain.assign(first, "puzzle-cat", "p1", A, START + 2 * MINUTE)
+    assert brain.assign(first, "puzzle-dog", "p1", A, START + 2 * MINUTE)  # sent again, so not used
+    assert brain.state(START)["puzzle"] == "puzzle-cat"
+    assert brain.assign(first, "puzzle-dog", "p2", A, START + 3 * MINUTE)  # corrected
+    brain.start("s2", A, START + 4 * MINUTE)
+    assert not brain.assign("2020-01-01_0000", "puzzle-cat", "p3", A, START)
+
+    for one in (brain, Brain(Storage(tmp_path))):  # also after a restart
+        [session] = one.sessions(START + 5 * MINUTE)["puzzle-dog"]
+        assert (session.game, session.status, session.count) == (first, "finished", 1)
+        assert session.total_ms == MINUTE
+
+
+def test_sessions_follow_the_game_that_is_on(brain):
+    brain.next_puzzle = "puzzle-cat"
+    brain.start("s1", A, START)
+    act(brain, "click", "c1", START + SECOND)
+    [session] = brain.sessions(START + MINUTE)["puzzle-cat"]
+    assert (session.status, session.count, session.total_ms) == ("open", 1, MINUTE)

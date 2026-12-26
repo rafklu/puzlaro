@@ -68,9 +68,16 @@ def _int(value, low: int, high: int) -> int:
 
 
 class Hub:
-    def __init__(self, brain: Brain, clock: Callable[[], int]):
+    def __init__(
+        self,
+        brain: Brain,
+        clock: Callable[[], int],
+        describe: Callable[[str | None], dict | None] = lambda puzzle: None,
+    ):
+        """`describe(id)` tells what the screens of the game show about a puzzle."""
         self.brain = brain
         self.clock = clock
+        self.describe = describe
         self.connections: list[Connection] = []
         self._sounds: dict[str, int] = {}
         self._plan = PhotoPlan()
@@ -121,7 +128,8 @@ class Hub:
             self._broadcast(now)
         self._photograph(now)
 
-    def photo_added(self) -> None:
+    def changed(self) -> None:
+        """Something that every device shows has changed outside of the messages."""
         self._broadcast(self.clock())
 
     def _photograph(self, now: int) -> None:
@@ -232,6 +240,7 @@ class Hub:
         return {
             "state": self._state(connection, now),
             "cameras": self._camera_status(now)["working"],
+            "next_puzzle": self.describe(self.brain.next_puzzle),
         }
 
     def _state(self, connection: Connection, now: int) -> dict | None:
@@ -239,6 +248,7 @@ class Hub:
         if state:
             state["mine"] = self.brain.current.game.count_of(connection.device)
             state["camera"] = self._camera_status(now)
+            state["puzzle"] = self.describe(state["puzzle"])
         return state
 
     def _assign_sound(self, device: str, wanted) -> int:

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.game import Event, Game, Outcome
 from app.photos import Album, Request
+from app.shelf import Session
 from app.storage import GameFolder, Storage
 
 log = logging.getLogger("puzlaro")
@@ -24,18 +25,38 @@ class Record:
     game: Game
     folder: GameFolder
     album: Album = field(default_factory=Album)
+    puzzle: str | None = None
+    last_heard: int = 0  # when the newest entry of the log arrived
 
     def add(self, event: Event, **details) -> Outcome:
         if self.game.seen(event.id):
             return Outcome.DUPLICATE
         self.folder.append(event, **details)
+        self.puzzle = _puzzle(event, details, self.puzzle)
+        self.last_heard = max(self.last_heard, event.received)
         return self.game.apply(event)
+
+    def session(self, now: int) -> Session:
+        state = self.game.state(now)
+        return Session(
+            self.game.id, self.game.started_at, state["status"], state["count"], state["total_ms"]
+        )
+
+
+def _puzzle(event: Event, details: dict, before: str | None) -> str | None:
+    """A game gets its puzzle at the start or later. The last entry in the log is valid."""
+    if event.type not in ("start", "puzzle") or "puzzle" not in details:
+        return before
+    puzzle = details["puzzle"]
+    return puzzle if isinstance(puzzle, str) else None
 
 
 def _load(folder: GameFolder) -> Record | None:
     record = Record(Game(folder.id), folder)
     for event, details in folder.records():
         record.game.apply(event)
+        record.puzzle = _puzzle(event, details, record.puzzle)
+        record.last_heard = max(record.last_heard, event.received)
         try:
             record.album.restore(details)
         except (KeyError, TypeError):
@@ -52,9 +73,16 @@ class Brain:
         self.storage = storage
         self.current: Record | None = None
         self._earlier: dict[str, Record] = {}
+        self.next_puzzle: str | None = None  # chosen on the shelf for the game that will start next
         records = [record for folder in storage.all() if (record := _load(folder))]
         if records:
             self.current = max(records, key=lambda record: record.game.started_at)
+        # Games that are not in memory do not change: puzzle and summary by the name of the game.
+        self._played = {
+            record.game.id: (record.puzzle, record.session(record.last_heard))
+            for record in records
+            if record is not self.current
+        }
 
     def start(self, id: str, device: str, now: int, utc_offset_minutes: int = 0) -> bool:
         """Start a game. Returns False if one is already open: the device joins it."""
@@ -67,8 +95,28 @@ class Brain:
             self._earlier[game.id] = self.current
         folder = self.storage.create(now, utc_offset_minutes)
         self.current = Record(Game(folder.id), folder)
-        self.current.add(Event("start", id, device, now, now))
+        chosen = {"puzzle": self.next_puzzle} if self.next_puzzle else {}
+        self.next_puzzle = None
+        self.current.add(Event("start", id, device, now, now), **chosen)
         return True
+
+    def assign(self, game_id: str, puzzle: str | None, id: str, device: str, now: int) -> bool:
+        """Say which puzzle a game was about. Returns False when there is no such game."""
+        record = self._find(game_id)
+        if record is None:
+            return False
+        record.add(Event("puzzle", id, device, now, now), puzzle=puzzle)
+        return True
+
+    def sessions(self, now: int) -> dict[str, list[Session]]:
+        """All the games of every puzzle."""
+        in_memory = [*self._earlier.values(), *([self.current] if self.current else [])]
+        games = self._played | {r.game.id: (r.puzzle, r.session(now)) for r in in_memory}
+        found: dict[str, list[Session]] = {}
+        for puzzle, session in games.values():
+            if puzzle:
+                found.setdefault(puzzle, []).append(session)
+        return found
 
     def knows(self, id: str) -> bool:
         records = [self.current, *self._earlier.values()] if self.current else []
@@ -138,6 +186,7 @@ class Brain:
             **self.current.game.state(now),
             "photos": self.current.album.size,
             "stats": self.current.game.stats(now),
+            "puzzle": self.current.puzzle,
         }
 
     def _add_own(self, type: str, at: int, received: int | None = None, **details) -> None:

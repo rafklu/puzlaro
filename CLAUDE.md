@@ -5,7 +5,7 @@ A jigsaw puzzle chronicle and an app for solving puzzles as a team. It remembers
 ## Before you start
 
 - `docs/SPEC.md`: what we are building and why. Read it before designing a new feature.
-- `docs/STEP-1.md`: current scope (step 1), stages and acceptance criteria. Do not go beyond it.
+- `docs/STEP-2.md`: current scope (step 2, the shelf), stages and acceptance criteria. Do not go beyond it. Step 1 is in `docs/STEP-1.md`.
 - `docs/remote-model.html`: a working model of the remote screen and the sounds.
 
 When a decision changes, update `docs/SPEC.md` in the same commit.
@@ -26,7 +26,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 - Python with FastAPI. Pages in plain HTML, CSS and JS (ES modules), with no build step and no CDN.
 - Game state is derived from `events.jsonl`. We only append to that file, and an undo is a new event.
 - Every action and every photo has an identifier assigned on the device. Sending it again never creates a duplicate.
-- Game logic (`app/game.py`) knows nothing about the network, files or the clock. It receives the time as an argument.
+- Game logic (`app/game.py`) and the rules of the shelf (`app/shelf.py`) know nothing about the network, files or the clock. They receive the time as an argument.
 - The container never accesses a camera. The browser does that.
 - Interface texts live only in `app/web/i18n/pl.json`.
 - Write code (names, comments, log and test messages) and documentation in English. The interface is in Polish.
@@ -36,7 +36,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 
 ## Workflow
 
-- Test first, then code, at least for `app/game.py`.
+- Test first, then code, at least for `app/game.py` and `app/shelf.py`.
 - Small commits, one topic per commit.
 - After each stage in `docs/STEP-1.md`, stop and give a short list of things to check on a real phone. Do not say that something works on a phone if only a test browser has checked it.
 - Do not commit `data/`, certificates or keys.

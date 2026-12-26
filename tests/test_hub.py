@@ -249,3 +249,16 @@ def test_another_phone_can_replace_a_lost_camera(room):
     new = camera(room, "new")
     run(room, 15, a, new)
     assert status(room, a) == {"working": 1, "lost": False}
+
+
+def test_everyone_hears_which_puzzle_it_is(tmp_path):
+    room = Room(tmp_path)
+    room.hub.describe = lambda puzzle: puzzle and {"id": puzzle, "name": "Kot", "size": 500}
+    a, welcome = room.join("a")
+    assert welcome["next_puzzle"] is None
+    room.hub.brain.next_puzzle = "puzzle-cat"
+    room.hub.changed()
+    assert received(a)[-1]["next_puzzle"]["name"] == "Kot"
+    room.hub.receive(a, {"type": "start", "id": "start-01"})
+    news = received(a)[-1]
+    assert news["next_puzzle"] is None and news["state"]["puzzle"]["name"] == "Kot"

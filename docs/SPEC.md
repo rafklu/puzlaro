@@ -257,12 +257,12 @@ For a phone on a tripod, which is awkward to touch. Since nobody is looking at t
 ```
 data/
   puzzles/<id>/
-    puzzle.json      EAN code, name, number of pieces, status, missing
-                     pieces, note (all optional)
-    box.jpg
-    finished.jpg     the finished puzzle
+    puzzle.json      name, number of pieces, missing pieces, note, solved
+                     earlier, given away (all optional)
+    box.jpg          the photo of the box, made smaller by the phone
+  puzzles/.removed/  puzzles taken off the shelf, nothing is deleted for good
   games/2026-12-26_1930/
-    game.json        puzzle id, if known
+    game.json        format and time zone
     events.jsonl     event log, append-only
     photos/
       0215_z0231_kamera-2.jpg
@@ -270,6 +270,8 @@ data/
 ```
 
 A photo's name starts with the piece count, and `z0231` is the photo's sequence number in the game. Without it, a photo taken after an undo would overwrite an earlier one. `cisza` marks an idle photo, and `kamera-2` is the camera. The date in the game folder name uses the time zone of the device that started the game.
+
+The puzzle of a game is in the log: in `start` when somebody chose it before the game, or in a later entry `puzzle`. The last one is valid. Whether a puzzle is in progress or solved is never written down, it comes from its games (`app/shelf.py`).
 
 The log also has an entry for every photo the brain asked for (`take_photo`) and every one it received (`photo`: file, camera, resolution, time), so a missing photo is visible.
 

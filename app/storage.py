@@ -1,9 +1,11 @@
-"""Games on disk: one folder per game, with an append-only event log."""
+"""Games and puzzles on disk. A game is a folder with an append-only event log, a puzzle is a
+folder with its details and photos."""
 
 import json
 import logging
 import os
 import re
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,6 +16,7 @@ log = logging.getLogger("puzlaro")
 
 FORMAT = 1
 GAME_ID = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?$")
+PUZZLE_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
 class GameFolder:
@@ -73,9 +76,46 @@ class GameFolder:
             yield event, record
 
 
+class PuzzleFolder:
+    def __init__(self, path: Path):
+        self.path = path
+        self.id = path.name
+        self.box = path / "box.jpg"
+
+    def read(self) -> dict | None:
+        try:
+            details = json.loads((self.path / "puzzle.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            details = None
+        if not isinstance(details, dict):
+            log.warning("Skipping a damaged puzzle %s", self.id)
+            return None
+        return details
+
+    def write(self, details: dict) -> None:
+        """The new version replaces the old one whole, also when power is lost."""
+        self.path.mkdir(parents=True, exist_ok=True)
+        text = json.dumps({"format": FORMAT, **details}, ensure_ascii=False, indent=2) + "\n"
+        new = self.path / ".puzzle.json.part"
+        with new.open("w", encoding="utf-8") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        new.replace(self.path / "puzzle.json")
+
+    @property
+    def box_version(self) -> int | None:
+        """Changes with every new photo of the box. None if there is none."""
+        try:
+            return self.box.stat().st_mtime_ns // 1_000_000
+        except OSError:
+            return None
+
+
 class Storage:
     def __init__(self, data: Path):
         self.games = data / "games"
+        self.puzzles = data / "puzzles"
 
     def create(self, now: int, utc_offset_minutes: int) -> GameFolder:
         """New game folder, named in the local time of the device that starts the game."""
@@ -104,3 +144,21 @@ class Storage:
         if not self.games.is_dir():
             return []
         return [GameFolder(p) for p in self.games.iterdir() if p.is_dir() and GAME_ID.match(p.name)]
+
+    def puzzle(self, puzzle_id: str) -> PuzzleFolder:
+        if not PUZZLE_ID.match(puzzle_id):
+            raise ValueError("bad identifier")
+        return PuzzleFolder(self.puzzles / puzzle_id)
+
+    def all_puzzles(self) -> list[PuzzleFolder]:
+        if not self.puzzles.is_dir():
+            return []
+        return [
+            PuzzleFolder(p) for p in self.puzzles.iterdir() if p.is_dir() and PUZZLE_ID.match(p.name)
+        ]
+
+    def remove_puzzle(self, folder: PuzzleFolder) -> None:
+        """Nothing is deleted for good: the folder is only moved aside."""
+        aside = self.puzzles / ".removed"
+        aside.mkdir(exist_ok=True)
+        folder.path.replace(aside / f"{folder.id}_{uuid.uuid4().hex[:8]}")
