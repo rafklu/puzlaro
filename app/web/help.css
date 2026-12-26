@@ -19,6 +19,7 @@ main { display: grid; align-content: center; margin: 0 auto; }
 h1 { margin: 0 0 .75rem; font-size: 1.6rem; line-height: 1.2; }
 h2 { margin: 1.25rem 0 .25rem; font-size: 1.25rem; }
 ol { margin: .25rem 0; padding-left: 1.4rem; }
+ul { margin: .25rem 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 li { margin: .4rem 0; }
 .small { color: var(--quiet); font-size: .85rem; overflow-wrap: anywhere; }
 .address label, .fields label { display: block; font-weight: 500; }

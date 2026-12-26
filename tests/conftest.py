@@ -11,6 +11,7 @@ from app import lookup
 from app.__main__ import serve
 
 NAME = "puzlaro.local"
+WRONG = "wrong.example.com"
 COUNT_SOUNDS = """
 window.tones = 0;
 const original = AudioContext.prototype.createOscillator;
@@ -88,7 +89,7 @@ def browser():
                     args=[
                         "--use-fake-device-for-media-stream",
                         "--use-fake-ui-for-media-stream",
-                        f"--host-resolver-rules=MAP {NAME} 127.0.0.1",
+                        f"--host-resolver-rules=MAP {NAME} 127.0.0.1, MAP {WRONG} 127.0.0.1",
                     ],
                 )
                 break

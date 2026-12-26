@@ -3,6 +3,8 @@
   "log.certificate": "Certyfikat gotowy dla: {hosts}",
   "refused.title": "Ten adres nie jest obsługiwany",
   "refused.body": "Puzlaro nie ma certyfikatu dla adresu \"{host}\". Otwórz aplikację pod adresem komputera w sieci domowej.",
+  "refused.known": "Działa pod adresem",
+  "refused.open": "Otwórz właściwy adres",
   "app.title": "Puzlaro",
   "app.connecting": "Łączę z serwerem",
   "app.noConnection": "Bez połączenia",

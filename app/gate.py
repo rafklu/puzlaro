@@ -10,6 +10,7 @@ import logging
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 
 from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -21,12 +22,11 @@ log = logging.getLogger("puzlaro")
 
 _HOST = re.compile(r"^(?:\[(?P<v6>[0-9a-fA-F:.]+)\]|(?P<name>[A-Za-z0-9.-]{1,253}))(?::(?P<port>\d{1,5}))?$")
 
-# Available over plain HTTP, so the certificate can be installed before the warning.
-OPEN_PATHS = {
-    "/trust.html",
-    "/trust.js",
-    "/i18n.js",
-    "/i18n/pl.json",
+PAGE = (Path(__file__).parent / "refused.html").read_text(encoding="utf-8")
+
+# What a page with a sheet of text looks like. It is the same for everyone and says nothing about us,
+# so the page about a wrong address may use it too.
+LOOK = {
     "/base.css",
     "/help.css",
     "/fonts/rubik-latin-400-normal.woff2",
@@ -37,8 +37,10 @@ OPEN_PATHS = {
     "/back.js",
     "/shape.js",
     "/store.js",
-    "/puzlaro-ca.crt",
 }
+
+# Available over plain HTTP, so the certificate can be installed before the warning.
+OPEN_PATHS = LOOK | {"/trust.html", "/trust.js", "/i18n.js", "/i18n/pl.json", "/puzlaro-ca.crt"}
 
 
 def split_host(header: str) -> tuple[str, str]:
@@ -146,15 +148,22 @@ class Gate:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return
-        links = "".join(
-            f'<li><a href="{html.escape(link(h, port))}">{html.escape(link(h, port))}</a></li>'
-            for h in self.certs.hosts
-        )
-        page = (
-            '<!DOCTYPE html><html lang="pl"><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f"<title>{html.escape(text('refused.title'))}</title>"
-            f"<h1>{html.escape(text('refused.title'))}</h1>"
-            f"<p>{html.escape(text('refused.body', host=host))}</p><ul>{links}</ul></html>"
-        )
-        await HTMLResponse(page, 400)(scope, receive, send)
+        if scope["method"] in ("GET", "HEAD") and scope["path"] in LOOK:
+            await self.app(scope, receive, send)
+            return
+        known = [link(host, port) for host in self.certs.hosts]
+        best = link(self.last_host, port) if self.last_host else known[-1] if known else None
+        listed = "".join(f"<li>{html.escape(address)}</li>" for address in known)
+        parts = {
+            "title": html.escape(text("refused.title")),
+            "body": html.escape(text("refused.body", host=host)),
+            "addresses": f"<h2>{html.escape(text('refused.known'))}</h2><ul>{listed}</ul>" if known else "",
+            "button": (
+                f'<a class="piece" data-place="big" data-tone="blue" href="{html.escape(best)}/">'
+                f"{html.escape(text('refused.open'))}</a>"
+                if best
+                else ""
+            ),
+        }
+        page = re.sub(r"{{(\w+)}}", lambda match: parts[match[1]], PAGE)
+        await HTMLResponse(page, 400, {"Cache-Control": "no-store"})(scope, receive, send)
