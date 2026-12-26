@@ -1,5 +1,6 @@
 """The shelf in Chromium. Says nothing about real phones."""
 
+import base64
 import json
 import time
 
@@ -297,3 +298,57 @@ def test_collection_on_every_screen(run_server, open_device, tmp_path, width, he
         for text in piece["texts"]:
             assert text["contrast"] >= 4.5, text
             assert text["width"] < (255 if piece in puzzles else 98), text
+
+
+PAINT = """async ([id, colour]) => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [400, 300];
+    const context = canvas.getContext('2d');
+    context.fillStyle = colour;
+    context.fillRect(0, 0, 400, 300);
+    const photo = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+    await fetch(`/puzzles/${id}/box`, { method: 'POST', body: photo });
+}"""
+LOOK = """async ([picture, x, y]) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${picture}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(x, y, 1, 1).data].slice(0, 3);
+}"""
+
+
+@pytest.mark.parametrize("colour", ["#ffffff", "#ffe000", "#808080", "#000000"])
+def test_details_can_be_read_on_every_photo(run_server, open_device, tmp_path, colour):
+    put(tmp_path, "cat", "Kot", 500)
+    page = open_device(run_server(), script=CONTRAST)
+    page.evaluate(PAINT, ["puzzle-cat", colour])
+    open_shelf(page)
+    page.wait_for_function("document.querySelector('#puzzle-puzzle-cat image')?.getAttribute('href')")
+    page.click("#puzzle-puzzle-cat")
+    page.click("#details")
+    view(page, "details")
+    page.wait_for_timeout(400)
+    box = page.locator("#big .face").bounding_box()
+    place = [round(box["x"] + box["width"] / 2), round(box["y"] + box["height"] * 0.8)]
+    seen = page.evaluate(LOOK, [base64.b64encode(page.screenshot()).decode(), *place])
+    assert page.evaluate("under => contrast('#fff', `rgb(${under})`)", seen) >= 4.5, seen
+    if colour == "#000000":
+        assert max(seen) < 120  # the photo is really there, not only the blue piece
+
+
+def test_photos_below_the_screen_wait_until_somebody_scrolls(run_server, open_device, tmp_path):
+    for i in range(9):
+        put(tmp_path, f"cat-{i}", f"Kot {i}", 500)
+        (tmp_path / "puzzles" / f"puzzle-cat-{i}" / "box.jpg").write_bytes(JPEG)
+    page = open_device(run_server())
+    open_shelf(page)
+    page.wait_for_selector("#gallery .cover")
+    loaded = "document.querySelectorAll('#gallery image[href]').length"
+    assert 1 <= page.evaluate(loaded) < 9
+    page.mouse.move(200, 400)
+    page.mouse.wheel(0, 20000)
+    page.wait_for_function(f"{loaded} === 9")

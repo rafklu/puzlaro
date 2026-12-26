@@ -138,7 +138,8 @@ def middle(piece, screen):
     if screen in ("card of a puzzle", "details of a puzzle"):
         assert piece["label"].startswith(PUZZLE["name"])
         assert piece["button"] == (screen == "card of a puzzle")
-        return ["photo", "name"] if piece["tone"] == "picture" else ["name", "games"]
+        assert piece["tone"] == "picture"
+        return ["photo", "name", *(["games"] if screen == "details of a puzzle" else [])]
     if screen == "connectivity probe":
         return ["results" if len(piece["contents"]) == 4 else "question"]
     if screen in ("shelf", "photo of the box", "number of pieces"):

@@ -42,7 +42,7 @@ function letters(element) {
   if (element.dataset.place === 'big') return 32;
   const words = element.textContent.trim().split(/\s+/);
   const longest = Math.max(...words.map(word => word.length));
-  return longest > 9 || (words.length === 1 && longest > 7) ? 17 : longest > 7 ? 19 : 21;
+  return longest > 7 ? 17 : 21;
 }
 
 function fit() {

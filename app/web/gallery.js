@@ -10,11 +10,23 @@ export class Gallery {
   #svg;
   #drawn = '';
   #screen = null;
-  #near = new IntersectionObserver(found => {
-    for (const { isIntersecting, target } of found) if (isIntersecting) target.load();
-  }, { rootMargin: '100%' });
+  #waiting = []; // puzzles whose photos have not been needed yet
 
-  constructor(svg) { this.#svg = svg; }
+  constructor(svg) {
+    this.#svg = svg;
+    addEventListener('scroll', () => this.#loadNear(), { passive: true });
+  }
+
+  /* Photos up to one screen away. An IntersectionObserver would do the same, but not every
+     browser watches parts of a drawing. */
+  #loadNear() {
+    this.#waiting = this.#waiting.filter(group => {
+      const { top, bottom } = group.getBoundingClientRect();
+      const near = top < 2 * innerHeight && bottom > -innerHeight;
+      if (near) group.load();
+      return !near;
+    });
+  }
 
   /* pieces: as for the board, but only in places 'topLeft' and 'topRight', and with place 'item'
      and a `cover` for every puzzle. */
@@ -48,7 +60,6 @@ export class Gallery {
     });
     const { around, faces, seams } = blocksOutlines(shapesOf('shelf')(0), layout, blocks);
 
-    this.#near.disconnect();
     set(this.#svg, 'viewBox', `0 0 ${layout.width} ${layout.height}`);
     this.#svg.style.height = `${layout.height * width / layout.width}px`;
     const board = create('path', { class: 'board', d: `M0 0H${layout.width}V${layout.height}H0Z` });
@@ -58,7 +69,8 @@ export class Gallery {
       return this.#piece(piece, layout.left + x, layout.top + y, faces[i], seams[i]);
     });
     this.#svg.replaceChildren(board, create('path', { class: 'cut', d: around }), ...groups);
-    groups.forEach(group => { if (group.load) this.#near.observe(group); });
+    this.#waiting = groups.filter(group => group.load);
+    this.#loadNear();
   }
 
   #piece({ id, tone, label, press, lines = [], cover }, x, y, outline, seams) {

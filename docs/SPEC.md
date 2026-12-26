@@ -199,10 +199,10 @@ What is on each screen in each state. A test reads this table and compares it wi
 | card of a puzzle | game | "Wróć" | empty | photo, name | "Szczegóły" | "To układamy" |
 | card of a puzzle | game with this puzzle | "Wróć" | empty | photo, name | "Szczegóły" | text "Trwa gra" |
 | card of a puzzle | no connection | "Wróć" | hole "Bez połączenia" | photo, name | "Szczegóły" | "To układamy" |
-| details of a puzzle | no game | "Wróć" | empty | name, games | "Popraw" | "To układamy" |
-| details of a puzzle | game | "Wróć" | empty | name, games | "Popraw" | "To układamy" |
-| details of a puzzle | game with this puzzle | "Wróć" | empty | name, games | "Popraw" | text "Trwa gra" |
-| details of a puzzle | no connection | "Wróć" | hole "Bez połączenia" | name, games | "Popraw" | "To układamy" |
+| details of a puzzle | no game | "Wróć" | empty | photo, name, games | "Popraw" | "To układamy" |
+| details of a puzzle | game | "Wróć" | empty | photo, name, games | "Popraw" | "To układamy" |
+| details of a puzzle | game with this puzzle | "Wróć" | empty | photo, name, games | "Popraw" | text "Trwa gra" |
+| details of a puzzle | no connection | "Wróć" | hole "Bez połączenia" | photo, name, games | "Popraw" | "To układamy" |
 | photo of the box | always | "Wróć" | empty | "Zrób zdjęcie" | empty | "Bez zdjęcia" |
 | number of pieces | always | "Wróć" | "500" | "Ile elementów?" | "1000" | "1500" |
 | connectivity probe | results | "Wróć" | "Certyfikat" | results | "Sprawdź kamerę" | "Zagraj dwa dźwięki" |
@@ -237,7 +237,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
   | black | a hole: something is missing. Never a button |
 
   Text on the board without a piece only informs.
-- **Every text can be read.** Its contrast with what lies under it is at least 4.5:1, and 3:1 for a button that does not work at the moment. White text is on blue, red, black and the grey board, dark text on yellow, orange and cardboard. Text never lies on a photo: it gets a bar of one colour. The live picture of a game is the exception, because it has no room for a bar, so its text has a dark outline. A test measures every screen.
+- **Every text can be read.** Its contrast with what lies under it is at least 4.5:1, and 3:1 for a button that does not work at the moment. White text is on blue, red, black and the grey board, dark text on yellow, orange and cardboard. Text never lies on a photo as it is: it gets a bar of one colour, or the whole photo gets a blue tint that multiplies its colours, so that no place is lighter than the blue piece. The live picture of a game is the exception, because it has no room for a bar, so its text has a dark outline. A test measures every screen.
 - **The whole board is grey only when the game is paused.** Everywhere else it is orange, so one look at a phone on the table is enough.
 - **"Wróć" goes exactly one screen up**, the same as the "back" gesture of the phone, and is never called anything else. "Zmień rolę" leaves a role and "Cofnij" takes back a piece.
 - The camera differs from the other screens only in the big piece: instead of blue it shows the live picture, cut out in its shape, with outlined text on it. The picture on the screen is cropped to a square, and the photo covers more.
@@ -250,7 +250,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. "Wznów" stays yellow, because it leads back to the game. A tap on the QR code does nothing. The piece count lies on the board without a piece of its own, because it only informs. No time is shown during a pause.
 - Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Font: Rubik everywhere, weight 400 for longer texts and 500 for titles, buttons, numbers and everything on the pieces. The files are in `app/web/fonts/`, so nothing is downloaded from the internet. Fredoka, chosen earlier for titles, has no ą, ć, ę, ń, ś, ź and ż. The digits have equal width, so the timer stands still while it counts.
-- On the shelf the photo of the box is the main element. It lies on four joined pieces, as the big button of the game, with a blue bar below it, because the middle is always blue. A white line on the bar grows with the pieces and is full when the puzzle is solved. The state is also written in words.
+- On the shelf the photo of the box is the main element. It lies on four joined pieces, as the big button of the game, with a blue bar below it, because the middle is always blue. A white line on the bar grows with the pieces and is full when the puzzle is solved. The state is also written in words. In the details the tinted photo is the background of the texts.
 - The difficulty map uses shades of one colour, from light (easy) to dark (hard).
 - The jigsaw looks the same in the light and the dark theme of the system. Animations are off when the system asks for reduced motion.
 

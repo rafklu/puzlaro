@@ -23,9 +23,8 @@ function halves(text) {
 function corner(id, place, text, press, tone = 'yellow') {
   const parts = halves(text);
   const longest = Math.max(...parts.map(part => part.length));
-  // In the middle of the height the tabs of the neighbours leave less room.
-  const alone = parts.length === 1 && longest > 7;
-  const size = /^\d+$/.test(text) ? 29 : longest > 9 || alone ? 17 : longest > 7 ? 19 : 21;
+  // The tabs of the neighbours leave less room for longer words.
+  const size = /^\d+$/.test(text) ? 29 : longest > 7 ? 17 : 21;
   const lines = parts.map((part, i) => ({
     text: part, size, dy: parts.length === 1 ? 8 : i * 27 - 5,
   }));
@@ -223,7 +222,10 @@ export function details(state) {
     return { id, text, size, dy };
   });
   return [
-    { id: 'big', place: 'big', tone: 'blue', lines, label: nameOf(puzzle) },
+    {
+      id: 'big', place: 'big', lines, label: nameOf(puzzle), tone: puzzle.box ? 'picture' : 'blue',
+      cover: puzzle.box ? { href: boxOf(puzzle), tone: 'blue', lines: [] } : undefined,
+    },
     ...cornersOfPuzzle(state, { ...corner('edit', 'bottomLeft', t('puzzle.edit'), onEdit), disabled: !connected }),
   ];
 }

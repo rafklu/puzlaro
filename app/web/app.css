@@ -34,7 +34,13 @@ main { position: relative; }
 body[data-camera=live] #preview { visibility: visible; }
 .disabled text { opacity: .75; }
 
-/* The bar with texts below a photo of a puzzle: grey cardboard, or blue when it is solved. */
+/* A photo as the background of texts, see cover.js. */
+.paper { fill: #fff; }
+.faded { opacity: .65; }
+.tint { fill: var(--blue); mix-blend-mode: multiply; }
+.jigsaw .tone-picture > text { fill: #fff; }
+
+/* The bar with texts below a photo of a puzzle. */
 .band { fill: var(--piece-back); }
 .on-blue .band { fill: var(--blue); }
 .jigsaw .on-blue text { fill: #fff; }

@@ -41,7 +41,9 @@ ON_PIECES = f"""async ([name, given, state]) => {{
         const group = text.parentNode;
         const bare = group.classList.contains('tone-none');
         const bar = text.parentNode.querySelector(':scope > g > .band');
-        const under = bar ? style(bar).fill : text.classList.contains('over') ? style(text).stroke
+        // Under the tint nothing is lighter than the tint itself.
+        const tint = group.querySelector('.tint:not([hidden])');
+        const under = tint ? style(tint).fill : bar ? style(bar).fill : text.classList.contains('over') ? style(text).stroke
             : style(bare ? svg.querySelector('.board') : group.querySelector('.face')).fill;
         return {{
             text: text.textContent,
@@ -102,7 +104,7 @@ def test_texts_on_pieces(board, screen, state):
         check(board.evaluate(ON_PIECES, [function, given, STATES[state]]))
 
 
-@pytest.mark.parametrize("change", [{"state": "todo"}, {"state": "done"}, {"given": True}, {"size": None}])
+@pytest.mark.parametrize("change", [{"state": "todo"}, {"state": "done"}, {"given": True}, {"size": None}, {"box": None}])
 @pytest.mark.parametrize("function", ["card", "details"])
 def test_texts_about_every_kind_of_puzzle(board, function, change):
     """The collection draws the same covers as the card."""
