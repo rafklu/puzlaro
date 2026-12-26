@@ -98,7 +98,10 @@ function render() {
   }
   if (name === 'remote') {
     remote.show(view, table.connected);
-    $('paused-panel').hidden = !view.paused;
+    if ($('paused-panel').hidden === view.paused) {
+      $('paused-panel').hidden = $('more').hidden = !view.paused;
+      scrollTo(0, 0);
+    }
   }
   if (name === 'display') {
     setText($('display-total'), duration(view.total_ms));
@@ -120,6 +123,8 @@ $('play').addEventListener('click', () => {
   setTimeout(() => { starting = false; render(); }, 5000);
 });
 $('return').addEventListener('click', () => { act('resume'); choose('remote'); });
+$('more').setAttribute('aria-label', t('remote.more'));
+$('more').addEventListener('click', () => $('paused-panel').scrollIntoView({ behavior: 'smooth' }));
 $('display-undo').addEventListener('click', () => act('undo'));
 $('display-pause').addEventListener('click', togglePause);
 for (const button of all('button[data-role]')) button.addEventListener('click', () => choose(button.dataset.role));

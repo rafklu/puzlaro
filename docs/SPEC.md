@@ -34,7 +34,7 @@ Each click means that a piece has been placed and triggers a photo of the table.
 - **The game belongs to the brain, not to a device.** A phone may run out of battery and the game goes on.
 - **No device is mandatory.** One phone is enough to play. Each additional device only adds data.
 - **We work as a team.** No scores, buttons or rankings for individuals.
-- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. Only during a pause are the QR code, "Zmień rolę" and "Zakończ grę" added.
+- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. They always fill the whole screen. The QR code, "Zmień rolę" and "Zakończ grę" are below the screen and can be reached by scrolling, only during a pause.
 - **Data stays at home.** Photos do not leave the home network and do not go into git.
 - **Raw photos and events are kept forever.** The analysis can always be recomputed.
 - **Anyone can run it at home.** A ready-made container image, one command, settings in the browser. No assumptions about the author's network, domain or hardware.
@@ -138,6 +138,8 @@ Model: `docs/remote-model.html`. It works when opened in a browser.
 - **The remote screen is a jigsaw.** The big piece counts a placed piece, and "Cofnij" and "Pauza" are the pieces below it. The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
+- The jigsaw fills the screen of any proportions: the pieces get longer, while the tabs keep their size and place along the edge.
+- During a pause a small arrow at the bottom shows that there is something below.
 - During a pause the big piece slides slightly out of the jigsaw.
 - Flat colours, no gradients or shadows: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.

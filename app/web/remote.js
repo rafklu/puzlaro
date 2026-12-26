@@ -1,6 +1,6 @@
 /* The remote screen: three jigsaw pieces. Look and motion as in docs/remote-model.html. */
 import { duration, pieces, t } from '/i18n.js';
-import { blend, outlines, shapesOf } from '/shape.js';
+import { blend, layoutFor, outlines, shapesOf } from '/shape.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,6 +16,7 @@ export class Remote {
   #count = -1;
   #drawn = null;
   #frame = 0;
+  #layout = layoutFor(360, 520);
 
   constructor({ onPiece, onUndo, onPause }) {
     for (const [id, action] of [['big', onPiece], ['undo', onUndo], ['pause', onPause]]) {
@@ -26,6 +27,7 @@ export class Remote {
     }
     $('big').setAttribute('aria-label', t('remote.piece'));
     setText($('undo').lastChild, t('remote.undo'));
+    new ResizeObserver(() => this.#fit()).observe($('jigsaw'));
   }
 
   show(view, connected) {
@@ -48,6 +50,23 @@ export class Remote {
     $('big').classList.toggle('out', view.paused);
   }
 
+  /* The jigsaw fills the whole screen, whatever its proportions. */
+  #fit() {
+    const { clientWidth, clientHeight } = $('jigsaw');
+    if (!clientWidth || !clientHeight) return;
+    const layout = this.#layout = layoutFor(clientWidth, clientHeight);
+    const { width, height, middle, centre, bottom } = layout;
+    $('jigsaw').setAttribute('viewBox', `0 0 ${width} ${height}`);
+    const place = (element, x, y) => { element.setAttribute('x', x); element.setAttribute('y', y); };
+    place($('timer'), middle, centre + 17);
+    place($('count'), middle, centre + 51);
+    const labels = (bottom + height) / 2 + 22;
+    place($('undo').lastChild, width / 4 - 4, labels);
+    place($('pause').lastChild, width * 3 / 4 + 4, labels);
+    $('big').style.transformOrigin = `${middle}px ${centre}px`;
+    if (this.#drawn) this.#draw(this.#drawn);
+  }
+
   #moveTo(target) {
     cancelAnimationFrame(this.#frame);
     const from = this.#drawn;
@@ -63,7 +82,7 @@ export class Remote {
 
   #draw(shape) {
     this.#drawn = shape;
-    const d = outlines(shape);
+    const d = outlines(shape, this.#layout);
     for (const id of ['big', 'undo', 'pause']) $(id).firstChild.setAttribute('d', d[id]);
     $('cut').setAttribute('d', d.cut);
   }

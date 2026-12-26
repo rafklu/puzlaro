@@ -28,21 +28,22 @@ a { color: inherit; }
 .hint, .label { color: var(--quiet); font-size: .95rem; }
 .notice { margin: .5rem 0; padding: .6rem 1rem; border-radius: 1rem; background: var(--yellow); color: var(--ink); text-align: center; }
 
-#jigsaw { display: block; margin: 0 auto; width: min(100%, 26rem, (100dvh - 11rem) * 360 / 520); min-width: 15rem; border-radius: 22px;
-  touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+/* The remote fills the screen. In a pause the page gets longer and the panel is below. */
+body[data-view=remote] { padding: 0; background: var(--yellow); overscroll-behavior: none; }
+body[data-view=remote] main { max-width: none; }
+[data-for=remote] { position: relative; }
+#jigsaw { display: block; width: 100%; height: 100svh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.more { position: absolute; top: calc(100svh - 3.25rem - env(safe-area-inset-bottom)); left: calc(50% - 1.75rem); display: grid; place-items: center;
+  width: 3.5rem; min-height: 2.75rem; margin: 0; padding: 0; background: var(--ink); color: #fff; border-radius: 1.4rem; }
+.more svg { width: 1.5rem; }
 #jigsaw g { cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
 #jigsaw g:focus-visible path { stroke: var(--ink); }
 #jigsaw text { text-anchor: middle; pointer-events: none; }
-#big { transition: transform .25s ease-out; transform-origin: 180px 219px; }
+#big { transition: transform .25s ease-out; }
 #big.out { transform: translateY(-7px) rotate(-2.5deg) scale(.96); }
 
-.paused-panel { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: .5rem 1rem; align-items: center; max-width: 26rem; margin: .75rem auto 0; }
-.paused-panel [data-invitation], .paused-panel .invitation { display: contents; }
-.paused-panel img { grid-row: span 2; }
-.paused-panel .row { gap: .5rem; }
-.paused-panel .row button { margin: 0; padding: .4rem .2rem; font-size: 1rem; line-height: 1.2; }
-.paused-panel form, .paused-panel [data-invitation] > button { grid-column: 1 / -1; }
-.paused-panel form button { margin: .75rem 0; }
+.paused-panel { padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: var(--page); }
+.paused-panel > * { max-width: 26rem; margin-inline: auto; }
 .invitation { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; align-items: center; }
 .invitation img { width: 8rem; height: 8rem; border-radius: .75rem; background: #fff; }
 .invitation p { margin: 0; overflow-wrap: anywhere; }
@@ -57,7 +58,7 @@ a { color: inherit; }
 #display-piece { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 
 .offline { position: fixed; inset: auto 0 0; margin: 0; padding: .6rem 1rem max(.6rem, env(safe-area-inset-bottom)); background: var(--ink); color: #fff; text-align: center; font-size: .95rem; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sr-only { position: absolute; top: 0; margin: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (min-width: 48rem) {
   body[data-view=display] main { max-width: 44rem; }

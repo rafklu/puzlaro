@@ -196,7 +196,6 @@ def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
     expect(a.locator("[data-for=remote] [data-finish]")).to_be_hidden()
     a.click("#pause")
     finish = a.locator("[data-for=remote] [data-finish]")
-    expect(finish).to_be_in_viewport(ratio=1)
     finish.click()
     expect(finish).to_have_text("Na pewno zakończyć?")
     view(b, "camera")
@@ -218,10 +217,39 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
     code = page.locator("[data-for=remote] .invitation img")
     expect(code).to_have_count(0)
     page.click("#pause")
-    expect(code).to_be_in_viewport(ratio=1)
+    expect(code).to_be_visible()
     page.wait_for_function("document.querySelector('.invitation img').naturalWidth > 0")
     page.click("#big")
     expect(code).to_be_hidden()
+
+
+@pytest.mark.parametrize(
+    ("width", "height"), [(390, 797), (390, 664), (320, 568), (844, 390), (1200, 800)]
+)
+def test_remote_fills_the_screen_and_extras_need_scrolling(run_server, open_device, width, height):
+    page = open_device(run_server(), width, height)
+    start(page)
+    panel = page.locator("#paused-panel")
+
+    def jigsaw():
+        return page.locator("#jigsaw").bounding_box()
+
+    whole = {"x": 0, "y": 0, "width": width, "height": height}
+    page.mouse.move(width / 2, height / 2)
+    page.mouse.wheel(0, 500)  # nothing to scroll to during the game
+    page.wait_for_timeout(200)
+    assert jigsaw() == whole
+    page.click("#pause")
+    expect(panel).to_be_visible()
+    assert jigsaw() == whole
+    expect(panel).not_to_be_in_viewport()
+    page.mouse.wheel(0, 2000)
+    expect(panel.locator("[data-finish]")).to_be_in_viewport(ratio=1)
+    expect(panel.locator("[data-change-role]")).to_be_in_viewport(ratio=1)
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+    page.evaluate("document.getElementById('big').dispatchEvent(new MouseEvent('click'))")
+    expect(panel).to_be_hidden()
+    assert jigsaw() == whole
 
 
 def test_every_screen_has_its_own_way_back(run_server, open_device):
@@ -232,7 +260,6 @@ def test_every_screen_has_its_own_way_back(run_server, open_device):
     change = page.locator("[data-for=remote] [data-change-role]")
     expect(change).to_be_hidden()
     page.click("#pause")
-    expect(change).to_be_in_viewport(ratio=1)
     change.click()
     for role in ("camera", "display"):
         join(page, role)

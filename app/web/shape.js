@@ -1,16 +1,35 @@
 /* Shapes of the jigsaw edges, as in docs/remote-model.html. A shape depends only on
    the game and the piece number, so it is the same on every remote. */
 
-// Edge: x1, y1, x2, y2, normal x, normal y, smallest and largest tab.
-const EDGES = {
-  T: [54, 54, 306, 54, 0, -1, 34, 41],
-  R: [306, 54, 306, 384, 1, 0, 34, 41],
-  L: [54, 54, 54, 384, -1, 0, 34, 41],
-  A: [54, 384, 180, 384, 0, 1, 21, 26],
-  B: [180, 384, 306, 384, 0, 1, 21, 26],
-  V: [180, 384, 180, 520, 1, 0, 17, 22],
-};
-const NAMES = Object.keys(EDGES);
+// Smallest and largest tab of each edge.
+const TABS = { T: [34, 41], R: [34, 41], L: [34, 41], A: [21, 26], B: [21, 26], V: [17, 22] };
+const NAMES = Object.keys(TABS);
+const MARGIN = 54;
+const WIDTH = 360;
+const HEIGHT = 520;
+
+/* The model is 360 x 520. On a screen of other proportions the pieces get longer,
+   while the tabs keep their size and place along the edge. */
+export function layoutFor(screenWidth, screenHeight) {
+  const tall = screenHeight * WIDTH >= screenWidth * HEIGHT;
+  const width = tall ? WIDTH : HEIGHT * screenWidth / screenHeight;
+  const height = tall ? WIDTH * screenHeight / screenWidth : HEIGHT;
+  const bottom = height - 136 - (height - HEIGHT) * .2;
+  const [left, right, middle] = [MARGIN, width - MARGIN, width / 2];
+  return {
+    width, height, bottom, left, right, middle,
+    centre: (MARGIN + bottom) / 2,
+    // Edge: x1, y1, x2, y2, normal x, normal y.
+    edges: {
+      T: [left, MARGIN, right, MARGIN, 0, -1],
+      R: [right, MARGIN, right, bottom, 1, 0],
+      L: [left, MARGIN, left, bottom, -1, 0],
+      A: [left, bottom, middle, bottom, 0, 1],
+      B: [middle, bottom, right, bottom, 0, 1],
+      V: [middle, bottom, middle, height, 1, 0],
+    },
+  };
+}
 
 export function shapesOf(game) {
   let seed = [...game].reduce((hash, c) => Math.imul(hash ^ c.charCodeAt(0), 16777619), 2166136261);
@@ -27,7 +46,7 @@ export function shapesOf(game) {
     o: name === 'R' || name === 'L'
       ? (random() < .5 ? between(-.29, -.23) : between(.22, .27))
       : between(-.12, .12),
-    k: between(EDGES[name][6], EDGES[name][7]),
+    k: between(...TABS[name]),
     b: between(-7, 7),
     c: between(-7, 7),
     l: between(-.3, .3),
@@ -57,8 +76,7 @@ export function shapesOf(game) {
   };
 }
 
-function points(name, p) {
-  const [x1, y1, x2, y2, nx, ny] = EDGES[name];
+function points([x1, y1, x2, y2, nx, ny], p) {
   const L = Math.hypot(x2 - x1, y2 - y1);
   const [ux, uy] = [(x2 - x1) / L, (y2 - y1) / L];
   const m = (.5 + p.o) * L;
@@ -84,14 +102,16 @@ function curve(list) {
   return d;
 }
 
-export function outlines(shape) {
-  const q = Object.fromEntries(NAMES.map(name => [name, points(name, shape[name])]));
+export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT)) {
+  const { width, height, bottom, left, right } = layout;
+  const q = Object.fromEntries(NAMES.map(name => [name, points(layout.edges[name], shape[name])]));
   const back = name => curve([...q[name]].reverse());
   return {
-    big: `M54 54${curve(q.T)}${curve(q.R)}${back('B')}${back('A')}${back('L')}Z`,
-    undo: `M-4 384H54${curve(q.A)}${curve(q.V)}V526H-4Z`,
-    pause: `M364 384H306${back('B')}${curve(q.V)}V526H364Z`,
-    cut: `M0 54H54M306 54H360M54 0V54M306 0V54M54 54${curve(q.L)}M54 54${curve(q.T)}${curve(q.R)}`,
+    big: `M${left} ${MARGIN}${curve(q.T)}${curve(q.R)}${back('B')}${back('A')}${back('L')}Z`,
+    undo: `M-4 ${bottom}H${left}${curve(q.A)}${curve(q.V)}V${height + 6}H-4Z`,
+    pause: `M${width + 4} ${bottom}H${right}${back('B')}${curve(q.V)}V${height + 6}H${width + 4}Z`,
+    cut: `M0 ${MARGIN}H${left}M${right} ${MARGIN}H${width}M${left} 0V${MARGIN}M${right} 0V${MARGIN}`
+      + `M${left} ${MARGIN}${curve(q.L)}M${left} ${MARGIN}${curve(q.T)}${curve(q.R)}`,
   };
 }
 
