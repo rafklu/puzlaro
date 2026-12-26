@@ -39,6 +39,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 
 - Test first, then code, at least for `app/game.py` and `app/shelf.py`.
 - Small commits, one topic per commit.
+- Before changing the layout of screens, check not only that they are consistent but how they are used: is what people press often under the thumb, what appears in the same place after every tap, and can every choice be taken back.
 - After each stage in `docs/STEP-1.md`, stop and give a short list of things to check on a real phone. Do not say that something works on a phone if only a test browser has checked it.
 - Do not commit `data/`, certificates or keys.
 - The repository is public. The maintainer commits as `rafklu` with the GitHub noreply address from `.gitconfig`, never with a real name or a private e-mail. Turn it on once in every clone: `git config --local include.path ../.gitconfig`. Before the first commit, check it with `git config user.email`.

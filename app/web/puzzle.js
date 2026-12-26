@@ -2,6 +2,7 @@
 import { cameFromApp } from '/back.js';
 import { t, translatePage } from '/i18n.js';
 import { boxOf, loadPuzzles, remove, saveBox, saveDetails } from '/shelf.js';
+import { screenChanged } from '/taps.js';
 
 const SURE_TIME = 4000;
 const $ = id => document.getElementById(id);
@@ -84,6 +85,7 @@ try {
 /* As "Zakończ grę": the piece turns red and asks once more. */
 let sure = 0;
 function ask(asking) {
+  screenChanged();
   $('remove').textContent = t(asking ? 'game.finishSure' : 'form.remove');
   $('remove').dataset.tone = asking ? 'red' : 'back';
   $('keeps').hidden = !asking;

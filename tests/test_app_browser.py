@@ -21,7 +21,7 @@ def shape(page):
     return page.locator("#big path").first.get_attribute("d")
 
 
-SETTLED = 450  # just after joining, a second tap of a double tap is ignored
+SETTLED = 550  # just after a screen changes, the second half of a double tap is ignored
 
 
 def start(page):
@@ -29,9 +29,17 @@ def start(page):
     view(page, "join")
     page.click("#join-remote")
     view(page, "ready")
+    page.wait_for_timeout(SETTLED)
     page.click("#big")
     view(page, "remote")
     page.wait_for_timeout(SETTLED)
+
+
+def finish(page):
+    """Ends the game from the pause."""
+    page.click("#finish")
+    page.wait_for_timeout(SETTLED)
+    page.click("#finish")
 
 
 def join(page, role):
@@ -73,8 +81,8 @@ def test_two_remotes(run_server, open_device):
     a.click("#undo")  # removes the click of A, not the later one of B
     count(b, "1 element")
     assert shape(b) != second
-    a.click("#undo")
-    a.wait_for_timeout(300)
+    # Nothing more to take back on A: the other piece belongs to B.
+    expect(a.locator("#undo")).to_have_attribute("aria-disabled", "true")
     count(a, "1 element")
 
     before = a.locator("#timer").text_content()
@@ -249,6 +257,7 @@ def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
     red = finish.locator("path").evaluate("path => getComputedStyle(path).fill")
     assert red == "rgb(198, 40, 40)"
     view(b, "camera")
+    a.wait_for_timeout(SETTLED)
     finish.click()
     view(a, "ready")
     view(b, "ready")
@@ -329,7 +338,7 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
     expect(page.locator("#finish")).to_be_visible()
     back = colours()
     assert back[0] != front[0] and back[1] != front[1]
-    assert back[2] == front[2]  # "Wznów" stays yellow
+    assert (front[2], back[2]) == ("rgb(214, 208, 197)", "rgb(242, 166, 0)")  # out of the game, into it
     check("big", "role", "finish", "pause")
     page.mouse.move(width / 2, height / 2)
     page.mouse.wheel(0, 500)
@@ -365,6 +374,7 @@ def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, widt
     view(a, "join")
     check(a, "join-remote", "join-camera", "join-display", "shelf")
     b.click("#join-camera")
+    expect(b.locator("#cameras")).to_be_visible()  # a busy computer opens the camera slowly
     check(b, "big", "role", "cameras", "probe")
     b.click("#role")
     start(a)
@@ -691,8 +701,7 @@ def test_roles_first_and_then_everyone_starts_together(run_server, open_device, 
     count(screen, "1 element")
 
     remote.click("#pause")
-    remote.click("#finish")
-    remote.click("#finish")
+    finish(remote)
     for page in (remote, camera, screen):
         view(page, "ready")  # in the same roles, for the next game
     expect(camera.locator("body")).to_have_attribute("data-camera", "live")
@@ -783,7 +792,7 @@ def test_every_screen_has_its_own_way_back(run_server, open_device):
     change = page.locator("#role")
     expect(change).to_be_hidden()
     page.click("#pause")
-    change.click()
+    page.click("#role")
     for role in ("camera", "display"):
         join(page, role)
         page.click("#role")
@@ -791,7 +800,7 @@ def test_every_screen_has_its_own_way_back(run_server, open_device):
     page.click("#join-remote")
     page.reload()  # the role is remembered, the way back must still work
     view(page, "remote")
-    change.click()
+    page.click("#role")
     view(page, "join")
 
     # Opened directly, so there is nothing in the history to go back to.

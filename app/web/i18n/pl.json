@@ -43,6 +43,7 @@
   "reset.all": "Cała historia: {times}",
   "reset.stays": "Zapis gier i zdjęcia zostaną na dysku",
   "puzzle.this": "To układamy",
+  "puzzle.notThis": "Jednak nie",
   "puzzle.playing": "Trwa gra",
   "puzzle.now": "{n} z {size}, w trakcie",
   "puzzle.nowUnknown": "{count}, w trakcie",

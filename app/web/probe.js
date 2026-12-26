@@ -4,6 +4,7 @@ import { cameFromApp } from '/back.js';
 import { Board } from '/board.js';
 import { t, translatePage } from '/i18n.js';
 import { probe } from '/screens.js';
+import { screenChanged } from '/taps.js';
 
 const TIMEOUT = 8000;
 const PREVIEW = 5000;
@@ -33,7 +34,7 @@ function render() {
       onTrust: () => { location.href = '/trust.html'; },
       onCamera: () => run('camera', probeCamera),
       onSound: playSounds,
-      onHeard: heard => { asking = false; set('sound', heard === 2 ? 'ok' : 'failed', t(`detail.sound${heard}`)); },
+      onHeard: heard => { asking = false; screenChanged(); set('sound', heard === 2 ? 'ok' : 'failed', t(`detail.sound${heard}`)); },
     }),
   });
 }
@@ -154,7 +155,7 @@ function playSounds() {
     audio ??= new AudioContext();
     audio.resume();
     tone(660);
-    setTimeout(() => { tone(990); asking = true; render(); }, 1500);
+    setTimeout(() => { tone(990); asking = true; screenChanged(); render(); }, 1500);
     set('sound', 'running');
   } catch (error) {
     set('sound', 'failed', `${error.name}: ${error.message}`);

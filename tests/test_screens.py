@@ -48,6 +48,7 @@ STATES = {
     "no puzzles": {"view": None, "puzzles": []},
     "game with this puzzle": {"puzzle": PUZZLE},
     "always": {"view": None},
+    "already chosen": {"view": None, "nextPuzzle": PUZZLE},
     "not started yet": {"view": None, "changes": {"state": "todo", "placed": 0, "times": 0, "games": []}},
     "asked once more": {"view": None, "sure": True},
     "results": {"view": None},
@@ -62,9 +63,10 @@ EXPECTED = {
         WAITING | PLAYING | {"pause", "pause, no connection"},
     ),
     "shelf": {"puzzles", "no puzzles", "no connection"},
-    "card of a puzzle": {"no game", "game", "game with this puzzle", "no connection"},
+    "card of a puzzle": {"no game", "already chosen", "game", "game with this puzzle", "no connection"},
     "details of a puzzle": {
-        "no game", "game", "game with this puzzle", "no connection", "not started yet", "asked once more",
+        "no game", "already chosen", "game", "game with this puzzle", "no connection", "not started yet",
+        "asked once more",
     },  # fmt: skip
     **dict.fromkeys(["photo of the box", "number of pieces"], {"always"}),
     "connectivity probe": {"results", "question about sounds"},
@@ -101,7 +103,7 @@ PIECES = """(screens, name, given, state) => {
             sound: { status: 'waiting', detail: '' },
         }, ...given,
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
-            'Retry', 'Address', 'Mode', 'Shelf', 'Choose', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Reset', 'Take',
+            'Retry', 'Address', 'Mode', 'Shelf', 'Choose', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Reset', 'Unchoose', 'Take',
             'Skip', 'Size', 'Trust', 'Camera', 'Sound', 'Heard'].map(action => [`on${action}`, nothing])),
     });
 }""".replace("ONE_PUZZLE", json.dumps(PUZZLE))
@@ -214,7 +216,7 @@ def test_labels_in_the_table_exist_in_the_interface():
             assert label.isdigit() or f'"{label}"' in texts, label
 
 
-BACK = {"back", "role", "undo"}
+BACK = {"back", "role", "pause"}  # one step out
 
 
 @pytest.mark.parametrize(("screen", "state"), [(screen, state) for screen in EXPECTED for state in EXPECTED[screen]])
@@ -228,10 +230,11 @@ def test_places_and_colours_mean_one_thing(page, screen, state):
                 if place in ("big", "item"):
                     assert tone in ({"back", "window"} if paused else {"blue", "picture", "window"}), id
                     continue
-                assert (place == "topLeft") == (id in BACK), id
+                out = id in BACK and not (id == "pause" and paused)  # then it says "Wznów"
+                assert (place == "topLeft") == out, id
                 if not piece["button"]:
                     assert tone in {"none", "hole"}, id
-                elif id in BACK:
+                elif out:
                     assert tone == "back", id
                 elif id in ("finish", "reset"):
                     assert (place, tone) == ("topRight", "red" if sure else "back")

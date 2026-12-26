@@ -1,4 +1,5 @@
 import asyncio
+import math
 import os
 import threading
 
@@ -80,6 +81,27 @@ def browser():
         browser.close()
 
 
+BUTTONS = """() => document.body.dataset.view + [...document.querySelectorAll('[role=button], .piece')]
+    .filter(button => !button.closest('[hidden]')).map(button => button.getAttribute('aria-label') ?? button.textContent)"""
+
+
+def press_like_a_person(page):
+    """Nobody presses the same place twice in half a second when something else is there already,
+    unless by mistake. The app ignores such a tap, see app/web/taps.js."""
+    click, last = page.click, {}
+
+    def careful(selector, **options):
+        box = page.locator(selector).first.bounding_box() or {"x": 0, "y": 0, "width": 0, "height": 0}
+        place = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        buttons = page.evaluate(BUTTONS)
+        if last and math.dist(place, last["place"]) < 60 and buttons != last["buttons"]:
+            page.wait_for_timeout(550)
+        last.update(place=place, buttons=buttons)
+        click(selector, **options)
+
+    page.click = careful
+
+
 @pytest.fixture
 def open_device(browser):
     """Every device has its own storage, like a separate phone."""
@@ -89,6 +111,8 @@ def open_device(browser):
         context = browser.new_context(viewport={"width": width, "height": height})
         context.add_init_script(COUNT_SOUNDS + script)
         page = context.new_page()
+        page.set_default_timeout(10_000)
+        press_like_a_person(page)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"http://localhost:{port}/")
         return page

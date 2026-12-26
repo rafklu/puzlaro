@@ -9,6 +9,7 @@ import { Shelf } from '/shelf.js';
 import { play, unlock } from '/sound.js';
 import { device, load, newId, save } from '/store.js';
 import { setText } from '/svg.js';
+import { screenChanged } from '/taps.js';
 import { Table } from '/table.js';
 
 const $ = id => document.getElementById(id);
@@ -29,6 +30,7 @@ let quietUntil = 0;
 let invitation = {}; // address for guests and its QR code
 let codeScreen = ''; // the screen for which it was loaded last
 let shown = '';
+let meaning = ''; // what the buttons do now, see taps.js
 // A page of the shelf over the other screens, or null: { name, id, choosing }. `name` is 'shelf',
 // 'card', 'details', 'photo' or 'size'. `choosing` is the game that gets the chosen puzzle, or
 // 'next' for the one that will start. `up` and `base` are places in the history: of the screen
@@ -245,7 +247,7 @@ function piecesOfShelf(name, view) {
   const puzzle = shelf.find(page.id);
   const { choosing } = page;
   const common = {
-    view, puzzle, puzzles: shelf.puzzles, draft: shelf.draft, failed: shelf.failed, busy: shelf.busy, camera, sure: Boolean(sure),
+    view, puzzle, nextPuzzle: table.nextPuzzle, puzzles: shelf.puzzles, draft: shelf.draft, failed: shelf.failed, busy: shelf.busy, camera, sure: Boolean(sure),
     connected: table.connected && !shelf.failed,
     onBack: leavePage,
     onAdd: () => openPage({ name: 'photo', adding: newId(), collection: depth() }),
@@ -254,6 +256,7 @@ function piecesOfShelf(name, view) {
     onEdit: () => editPuzzle(page.id),
     onReset: () => askFirst(() => shelf.reset(page.id), READING_TIME),
     onPlay: () => playPuzzle(page.id),
+    onUnchoose: () => shelf.choose(null),
     onTake: photographBox,
     onSkip: () => askForSize(null),
     onRetry: () => camera.open(),
@@ -312,6 +315,10 @@ function render() {
     document.body.dataset.surface = back ? 'back' : 'front';
     // The bar at the top of the phone gets the colour of the screen.
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
+  }
+  if (meaning !== `${screen} ${page?.id} ${Boolean(sure)}`) {
+    meaning = `${screen} ${page?.id} ${Boolean(sure)}`;
+    screenChanged();
   }
   // Loaded in advance, so that it is ready when a pause comes, and again in every pause.
   const wantsCode = ['remote', 'display', 'camera'].includes(name) ? screen : '';

@@ -37,7 +37,7 @@ Each click means that a piece has been placed and triggers a photo of the table.
 - **The game belongs to the brain, not to a device.** A phone may run out of battery and the game goes on.
 - **No device is mandatory.** One phone is enough to play. Each additional device only adds data.
 - **We work as a team.** No scores, buttons or rankings for individuals.
-- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. They always fill the whole screen, without scrolling. During a pause the big button shows the QR code, "Cofnij" gives way to "Zmień rolę", and "Zakończ grę" appears.
+- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. They always fill the whole screen, without scrolling. During a pause the big button shows the QR code, "Pauza" gives way to "Zmień rolę", "Cofnij" to "Wznów", and "Zakończ grę" appears.
 - **Data stays at home.** Photos do not leave the home network and do not go into git.
 - **Raw photos and events are kept forever.** The analysis can always be recomputed.
 - **Anyone can run it at home.** A ready-made container image, one command, settings in the browser. No assumptions about the author's network, domain or hardware.
@@ -123,7 +123,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses the same three roles, "Układam", "Jestem kamerą" or "Tylko patrzę", and enters at once.
 - **The shelf is optional.** "Półka" is on the first screen, and whoever does not care about it plays as before. The collection is a jigsaw that scrolls: every puzzle lies on four joined pieces, first those in progress, then not solved, solved and given away.
 - A puzzle is added with a photo of the box and the number of pieces: 500, 1000 and 1500 with one tap, others on a form, after a tap on the photo. The name and the rest can be typed later. The phone makes the photo smaller before it sends it.
-- "Zaczynamy" always starts a game. "To układamy" on the card only says which puzzle it is: the one that is on, otherwise the next one, and every device shows its name above "Zaczynamy". After a game "Wybierz puzzle" says what it was, and "Inne puzzle" corrects it.
+- "Zaczynamy" always starts a game. "To układamy" on the card only says which puzzle it is: the one that is on, otherwise the next one, and every device shows its name and photo. On the card of the chosen puzzle the same place has "Jednak nie", and the next game is again without a puzzle. After a game "Wybierz puzzle" says what it was, and "Inne puzzle" corrects it.
 - A puzzle can take many games. Its pieces add up, and it becomes solved when an ended game brings them to 95% of the number on the box, because some clicks are always missed. "Ułożone wcześniej" on the form says the same by hand. The next game then counts from the beginning.
 - "Wyzeruj wynik" in the details counts from zero, for example after a game started by mistake. When the puzzle is in progress, only this attempt is forgotten and earlier results stay. Otherwise the whole history is. The middle says what will be gone before the second tap. The forgotten games get an entry `discard` in their logs and count nowhere, but the logs and the photos stay. A game that is on has to end first.
 - The barcode of the box can be typed on the form. A wrong digit shows at once, because the last one is calculated from the others.
@@ -140,7 +140,8 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - **During a game every role has the same screen.** A role decides only three things: whether the device counts pieces, whether the live picture is under the big piece, and what small note it adds. A device counts pieces when it is a remote, or a camera with a way to count: the space bar of a laptop once it has been used, and later voice commands. Only such a device can undo, pause and end the game. All the states are in "Screens and states".
 - "Zakończ grę" is there only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
 - On a computer the space bar counts a piece and Backspace undoes it, wherever the focus is. This works on the remote and on the camera, which also shows the piece count, so a laptop alone is enough to play. A hint about the space bar is shown until it is used for the first time.
-- A second tap just after "Zaczynamy" or "Układam" does not count a piece, because it may be a double tap.
+- **A double tap is one tap.** Just after a screen changes, a tap in the same place as the one before does nothing. Otherwise the second half of it would press what has just appeared under the finger: "Zaczynamy" after "Układam", "Na pewno?" after "Zakończ grę", "Cofnij" after "Wznów".
+- "Cofnij" does not work when this device has nothing to take back.
 - "Zmień rolę" leads from a role to the choice of roles. Devices that do not count pieces always have it, the others only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
 - A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.
 - After 30 minutes without a click the game closes. The next click resumes it and counts a piece. Someone who opens the app later sees "Gramy dalej" next to "Zaczynamy" after choosing a role. Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
@@ -180,9 +181,9 @@ What is on each screen in each state. A test reads this table and compares it wi
 | display | before the start, ended game with a puzzle | "Zmień rolę" | "Próba łączności" | waiting for the start | ready cameras | empty |
 | display | before the start, waiting game | "Zmień rolę" | "Próba łączności" | waiting for the start | ready cameras | empty |
 | display | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | waiting for the start | ready cameras | empty |
-| counts pieces | game | "Cofnij" | empty | timer, piece count | empty | "Pauza" |
-| counts pieces | camera missing | "Cofnij" | hole "Brak kamery" | timer, piece count | empty | "Pauza" |
-| counts pieces | no connection | "Cofnij" | hole "Bez połączenia" | timer, piece count | empty | "Pauza" |
+| counts pieces | game | "Pauza" | empty | timer, piece count | empty | "Cofnij" |
+| counts pieces | camera missing | "Pauza" | hole "Brak kamery" | timer, piece count | empty | "Cofnij" |
+| counts pieces | no connection | "Pauza" | hole "Bez połączenia" | timer, piece count | empty | "Cofnij" |
 | counts pieces | pause | "Zmień rolę" | "Zakończ grę" | QR code | piece count | "Wznów" |
 | counts pieces | pause, no connection | "Zmień rolę" | "Zakończ grę" | no connection | piece count | "Wznów" |
 | only photos | game | "Zmień rolę" | empty | timer, piece count | empty | empty |
@@ -199,10 +200,12 @@ What is on each screen in each state. A test reads this table and compares it wi
 | shelf | no puzzles | "Wróć" | "Dodaj" | "Dodaj pierwsze puzzle" | empty | empty |
 | shelf | no connection | "Wróć" | hole "Bez połączenia" | puzzles | empty | empty |
 | card of a puzzle | no game | "Wróć" | empty | photo, name | "Szczegóły" | "To układamy" |
+| card of a puzzle | already chosen | "Wróć" | empty | photo, name | "Szczegóły" | "Jednak nie" |
 | card of a puzzle | game | "Wróć" | empty | photo, name | "Szczegóły" | "To układamy" |
 | card of a puzzle | game with this puzzle | "Wróć" | empty | photo, name | "Szczegóły" | text "Trwa gra" |
 | card of a puzzle | no connection | "Wróć" | hole "Bez połączenia" | photo, name | "Szczegóły" | "To układamy" |
 | details of a puzzle | no game | "Wróć" | "Wyzeruj wynik" | photo, name, games | "Popraw" | "To układamy" |
+| details of a puzzle | already chosen | "Wróć" | "Wyzeruj wynik" | photo, name, games | "Popraw" | "Jednak nie" |
 | details of a puzzle | game | "Wróć" | "Wyzeruj wynik" | photo, name, games | "Popraw" | "To układamy" |
 | details of a puzzle | game with this puzzle | "Wróć" | empty | photo, name, games | "Popraw" | text "Trwa gra" |
 | details of a puzzle | not started yet | "Wróć" | empty | photo, name, games | "Popraw" | "To układamy" |
@@ -224,11 +227,11 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 
   | Place | Task | Examples |
   |---|---|---|
-  | top left | back | "Wróć", "Zmień rolę", "Cofnij" |
+  | top left | one step out | "Wróć", "Zmień rolę", "Pauza" |
   | top right | rare things and warnings | "Dodaj", "Półka", "Zakończ grę", "Brak kamery" |
   | middle | the reason to be on this screen | "Układam", "Zaczynamy", the timer, a photo |
   | bottom left | see more | "Szczegóły", "Pokaż statystyki", counters |
-  | bottom right | into the game | "Pauza", "Wznów", "Gramy dalej", "To układamy" |
+  | bottom right | the game, under the thumb | "Cofnij", "Wznów", "Gramy dalej", "To układamy" |
 
   When a screen asks a question, the answers take the free places, but never the top left one. On the first screen that place is empty, because there is nothing to go back to.
 - **Every colour has one meaning.**
@@ -236,8 +239,8 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
   | Colour | Meaning |
   |---|---|
   | blue | the main thing of the screen, always in the middle |
-  | yellow | forward: opens, shows, starts, chooses |
-  | light grey, the cardboard | back: returns, leaves or takes back |
+  | yellow | does something: opens, shows, starts, chooses, takes back a piece |
+  | light grey, the cardboard | one step out: returns, leaves, ends, stops the game |
   | red | only "Na pewno?", because it cannot be undone |
   | black | a hole: something is missing. Never a button |
 
@@ -245,11 +248,11 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - **Every text can be read.** Its contrast with what lies under it is at least 4.5:1, and 3:1 for a button that does not work at the moment. White text is on blue, red, black and the grey board, dark text on yellow, orange and cardboard. Text never lies on a photo as it is: it gets a bar of one colour, or the whole photo gets a blue tint that multiplies its colours, so that no place is lighter than the blue piece. The live picture of a game is the exception, because it has no room for a bar, so its text has a dark outline. A test measures every screen.
 - **Where the middle is about a puzzle, it looks the same everywhere**, on the first screen, before the start and in the details: the photo under the blue tint is the background and the name is the biggest text. Before a game a small line above the name says what a tap does ("Układam", "Zaczynamy") or what we wait for. During a game the middle is about time, so it is plain blue, and the middle of a camera is always its live picture.
 - **The whole board is grey only when the game is paused.** Everywhere else it is orange, so one look at a phone on the table is enough.
-- **"Wróć" goes exactly one screen up**, the same as the "back" gesture of the phone, and is never called anything else. "Zmień rolę" leaves a role and "Cofnij" takes back a piece.
+- **"Wróć" goes exactly one screen up**, the same as the "back" gesture of the phone, and is never called anything else. "Pauza" leads out of the game to the pause, where the same place has "Zmień rolę", and that leads to the first screen. "Cofnij" is not a way back: it takes back a piece.
 - The camera differs from the other screens only in the big piece: instead of blue it shows the live picture, cut out in its shape, with outlined text on it. The picture on the screen is cropped to a square, and the photo covers more.
 - Pages for reading and typing (the certificate, the form of a puzzle, the address of the computer) have a sheet of light pieces joined together in the place of the big piece. It scrolls with the text. The buttons are pieces around it, in the usual places and colours.
 - **One style, scaled to the screen.** A laptop and a tablet show exactly the same pieces as a phone, only bigger, with more orange pieces around. No screen has a separate layout for a big display.
-- On the remote, the big button is in the middle and looks like four blue pieces joined together. The lines between them start at its edge and are gone after a tenth of its width, so that they do not mix with the text. "Cofnij" is one light grey piece at the top left, "Pauza" one yellow piece at the bottom right, far from each other.
+- On the remote, the big button is in the middle and looks like four blue pieces joined together. The lines between them start at its edge and are gone after a tenth of its width, so that they do not mix with the text. "Pauza" is one light grey piece at the top left, "Cofnij" one yellow piece at the bottom right, far from each other.
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of all the pieces changes, also of the orange ones, but not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.

@@ -205,10 +205,11 @@ export function shelf({ puzzles, connected, onBack, onAdd, onPuzzle }) {
 /* The way into the game is at the bottom right, as everywhere. */
 const isOn = (puzzle, view) => view?.status === 'open' && view.puzzle?.id === puzzle.id;
 
-function cornersOfPuzzle({ puzzle, view, connected, onBack, onPlay }, deeper, rare) {
+function cornersOfPuzzle({ puzzle, view, nextPuzzle, connected, onBack, onPlay, onUnchoose }, deeper, rare) {
   const screen = [back(onBack), deeper, ...(rare ? orWarning(rare, { connected }) : warnings({ connected }))];
+  const chosen = view?.status !== 'open' && nextPuzzle?.id === puzzle.id;
   if (isOn(puzzle, view)) screen.push(corner('playing', 'bottomRight', t('puzzle.playing'), undefined, 'none'));
-  else screen.push({ ...corner('play', 'bottomRight', t('puzzle.this'), onPlay), disabled: !connected });
+  else screen.push({ ...corner('play', 'bottomRight', t(chosen ? 'puzzle.notThis' : 'puzzle.this'), chosen ? onUnchoose : onPlay), disabled: !connected });
   return screen;
 }
 
@@ -366,8 +367,9 @@ function cornersOfGame(state, counts, watching) {
   const screen = warnings(state);
   if (counts) {
     screen.push(
-      corner('undo', 'topLeft', t('remote.undo'), state.onUndo, 'back'),
-      corner('pause', 'bottomRight', t('remote.pause'), state.onPause),
+      corner('pause', 'topLeft', t('remote.pause'), state.onPause, 'back'), // one step out of the game
+      // Under the thumb. It takes back only what this device has added.
+      { ...corner('undo', 'bottomRight', t('remote.undo'), state.onUndo), disabled: !state.view.mine },
     );
   } else screen.push(corner('role', 'topLeft', t('role.change'), state.onRole, 'back'));
   if (watching) {

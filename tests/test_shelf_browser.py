@@ -7,7 +7,7 @@ import time
 
 import pytest
 from playwright.sync_api import expect
-from test_app_browser import SETTLED, count, events, start, view
+from test_app_browser import SETTLED, count, events, finish, start, view
 from test_contrast import CONTRAST
 
 JPEG = b"\xff\xd8\xff" + b"box"  # enough for the brain, no browser can show it
@@ -117,8 +117,7 @@ def test_puzzle_chosen_after_the_game(run_server, open_device, tmp_path):
         page.click("#big")
         count(page, ["1 element", "2 elementy", "3 elementy"][number])
     page.click("#pause")
-    page.click("#finish")
-    page.click("#finish")
+    finish(page)
     view(page, "ready")
     for button, puzzle, name in (("Wybierz puzzle", "dog", "Pies"), ("Inne puzzle", "cat", "Kot na oknie")):
         expect(page.locator("#choose")).to_have_attribute("aria-label", button)
@@ -142,8 +141,7 @@ def test_game_that_starts_takes_everyone_from_the_shelf(run_server, open_device,
     a.click("#big")
     b.click("#join-remote")
     a.click("#pause")
-    a.click("#finish")
-    a.click("#finish")
+    finish(a)
     view(b, "ready")
     b.click("#choose")
     view(b, "shelf")
@@ -379,8 +377,7 @@ def test_forgetting_a_game_started_by_mistake(run_server, open_device, tmp_path)
     expect(other.locator("#state")).to_have_text("1 z 5, w trakcie")
     expect(other.locator("#reset")).to_be_hidden()  # not while somebody plays
     page.click("#pause")
-    page.click("#finish")
-    page.click("#finish")
+    finish(page)
     view(page, "ready")
     expect(page.locator("#last")).to_be_visible()
 
@@ -396,8 +393,7 @@ def test_forgetting_a_game_started_by_mistake(run_server, open_device, tmp_path)
     count(page, "0 elementów")
 
     page.click("#pause")
-    page.click("#finish")
-    page.click("#finish")
+    finish(page)
     other.click("#reset")
     expect(other.locator("#big")).to_contain_text("Cała historia: ułożone raz")
     other.wait_for_timeout(300)
@@ -420,3 +416,58 @@ def test_details_fit_when_there_is_a_lot_to_say(run_server, open_device, tmp_pat
     assert min(row["y"] for row in rows) > piece["y"] and max(row["y"] + row["height"] for row in rows) < piece["y"] + piece["height"]
     gaps = [b["y"] - a["y"] for a, b in zip(rows, rows[1:], strict=False)]
     assert min(gaps) >= 13  # the letters do not touch
+
+
+@pytest.mark.parametrize(
+    ("path", "button", "then"),
+    [
+        ([], "#join-remote", "ready"),  # not a game started by mistake
+        ([], "#shelf", "shelf"),
+        (["#join-remote", "#big", "#big"], "#pause", "remote"),  # paused, still in the same role
+        (["#join-remote", "#big", "#big", "#pause"], "#finish", "remote"),  # the question is still there
+        (["#join-remote", "#big", "#big", "#pause"], "#pause", "remote"),  # nothing is taken back
+        (["#shelf"], "#puzzle-puzzle-cat", "card"),
+        (["#shelf", "#puzzle-puzzle-cat"], "#details", "details"),
+        (["#shelf", "#puzzle-puzzle-cat"], "#play", "join"),
+        (["#shelf", "#puzzle-puzzle-cat", "#details"], "#reset", "details"),
+        (["#shelf", "#puzzle-puzzle-cat", "#details"], "#back", "card"),
+        (["#shelf", "#list-add"], "#skip", "size"),
+        (["#shelf", "#list-add", "#skip"], "#size-1500", "card"),
+    ],
+)
+def test_double_tap_is_one_tap(run_server, open_device, tmp_path, path, button, then):
+    put(tmp_path, "cat", "Kot", 5, placed=2)
+    page = open_device(run_server())
+    for step in path:
+        page.click(step)
+        page.wait_for_timeout(SETTLED)
+    box = page.locator(f"{button} .face").bounding_box()
+    page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, delay=30)
+    page.wait_for_timeout(700)
+    view(page, then)
+    if button == "#finish":
+        expect(page.locator("#finish")).to_have_attribute("aria-label", "Na pewno?")
+    if button == "#reset":
+        expect(page.locator("#question")).to_be_visible()
+    if path[-1:] == ["#pause"] and button == "#pause":
+        count(page, "1 element")
+
+
+def test_choice_of_a_puzzle_can_be_taken_back(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot", 500)
+    page = open_device(run_server())
+    open_shelf(page)
+    page.click("#puzzle-puzzle-cat")
+    page.click("#play")
+    view(page, "join")
+    expect(page.locator("#next")).to_have_text("Kot")
+    open_shelf(page)
+    page.click("#puzzle-puzzle-cat")
+    expect(page.locator("#play")).to_have_attribute("aria-label", "Jednak nie")
+    page.wait_for_timeout(SETTLED)
+    page.click("#play")
+    expect(page.locator("#play")).to_have_attribute("aria-label", "To układamy")
+    page.click("#back")
+    page.click("#list-back")
+    view(page, "join")
+    expect(page.locator("#next")).to_be_hidden()
