@@ -379,7 +379,7 @@ def test_buttons_keep_their_places_on_every_screen(run_server, open_device):
 
     def places(page):
         found = {}
-        for piece in ("finish", "role", "status", "guests", "pause"):
+        for piece in ("finish", "role", "status", "pause"):
             if page.locator(f"#{piece}").is_visible():
                 box = page.locator(f"#{piece}").bounding_box()
                 x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -391,9 +391,8 @@ def test_buttons_keep_their_places_on_every_screen(run_server, open_device):
     assert places(b) == {"finish": ("top", "left"), "role": ("top", "right")}
     b.click("#role")
     join(b, "display")
-    playing = {**places(b)}
-    playing.pop("guests", None)
-    assert playing == {
+    assert b.locator("#jigsaw image:visible").count() == 0  # no QR code during the game
+    assert places(b) == {
         "finish": ("top", "left"), "role": ("top", "right"), "pause": ("bottom", "right"),
     }  # fmt: skip
     a.click("#pause")

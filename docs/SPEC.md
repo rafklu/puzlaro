@@ -115,7 +115,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - "Układamy" opens a game and starts the timer. The device that started it becomes a remote.
 - A game can start without choosing a puzzle, and the puzzle can be assigned later.
 - Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses "Klikam", "Jestem kamerą" or "Tylko patrzę".
-- Guests join with a QR code. It is shown on the display, and on the remote only during a pause.
+- Guests join with a QR code. On a laptop or a tablet the display shows it all the time, on phones it appears only during a pause.
 - The brain assigns the time. A click sent after a lost connection carries the phone's time, corrected by the clock difference established when connecting.
 - A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
 - When idle, a photo is taken every 20 s, even if there is no remote. During a pause, none are taken.

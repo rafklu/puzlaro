@@ -123,7 +123,7 @@ export function paused({ view, connected, code, sure, onRole, onFinish, onPause 
   ];
 }
 
-export function display({ view, connected, code, sure, onRole, onFinish, onPause }) {
+export function display({ view, connected, sure, onRole, onFinish, onPause }) {
   const total = duration(view.total_ms);
   const lines = [
     heading(t(view.status === 'idle' ? 'display.waiting' : 'display.total'), connected, -66),
@@ -131,19 +131,12 @@ export function display({ view, connected, code, sure, onRole, onFinish, onPause
     { id: 'count', text: pieces(view.count), size: 20, dy: 56 },
   ];
   if (view.count) lines.push({ text: t('display.since', { time: duration(view.piece_ms) }), size: 17, dy: 82 });
-  const screen = [
+  return [
     { id: 'watch', place: 'big', tone: 'blue', lines },
     corner('role', 'topRight', t('role.change'), onRole),
     finishButton(sure, onFinish),
     pauseButton(false, onPause),
   ];
-  if (connected && code) {
-    screen.push({
-      id: 'guests', place: 'bottomLeft', tone: 'none', label: t('guest.qr'),
-      image: { id: 'guests-code', href: code, size: 90, dy: -45 },
-    });
-  }
-  return screen;
 }
 
 export function camera({ view, connected, sure, onRole, onFinish }) {
