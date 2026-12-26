@@ -4,7 +4,7 @@ A chronicle of your jigsaw puzzles. Puzlaro remembers what you have on the shelf
 
 It runs on your home network, in an ordinary browser. You need no account, and your photos are not sent to the internet.
 
-> Work in progress. The first playable version is described in `docs/KROK-1.md`.
+> Work in progress. The first playable version is described in `docs/STEP-1.md`.
 
 ## Running it
 

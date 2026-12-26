@@ -5,8 +5,8 @@ A jigsaw puzzle chronicle and an app for solving puzzles as a team. It remembers
 ## Before you start
 
 - `docs/SPEC.md`: what we are building and why. Read it before designing a new feature.
-- `docs/KROK-1.md`: current scope (step 1), stages and acceptance criteria. Do not go beyond it.
-- `docs/pilot-wzor.html`: a working model of the remote screen and the sounds.
+- `docs/STEP-1.md`: current scope (step 1), stages and acceptance criteria. Do not go beyond it.
+- `docs/remote-model.html`: a working model of the remote screen and the sounds.
 
 When a decision changes, update `docs/SPEC.md` in the same commit.
 
@@ -36,7 +36,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 
 - Test first, then code, at least for `app/game.py`.
 - Small commits, one topic per commit.
-- After each stage in `docs/KROK-1.md`, stop and give a short list of things to check on a real phone. Do not say that something works on a phone if only a test browser has checked it.
+- After each stage in `docs/STEP-1.md`, stop and give a short list of things to check on a real phone. Do not say that something works on a phone if only a test browser has checked it.
 - Do not commit `data/`, certificates or keys.
 
 ## Commands

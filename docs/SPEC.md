@@ -1,6 +1,6 @@
 # Puzlaro: specification
 
-Design decisions: what we are building and why. The scope of current work is in `docs/KROK-1.md`.
+Design decisions: what we are building and why. The scope of current work is in `docs/STEP-1.md`.
 
 The "brain" is the container. "Remote", "camera" and "display" are device roles.
 
@@ -72,7 +72,8 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 - **Our own certificate by default.** The container creates it on first run. The user accepts the browser warning once per device, as with Synology. This lets the app work on any network without a domain.
 - **Optional certificate import** in the settings (key and certificate), e.g. from Let's Encrypt for the user's own domain. There is no warning then.
-- **The iPhone has to be checked at the start.** According to older reports, Safari opens the page after the warning is accepted but rejects a WebSocket with such a certificate. The client must therefore have a fallback channel (SSE and plain POST), and the "Zaufaj temu serwerowi" (trust this server) screen must let the user download and install the certificate.
+- **An iPhone does not need the certificate installed.** Checked on 2026-12-26 in Safari 27.2: once the warning is accepted, WebSocket, SSE with POST, the camera (3024 x 4032) and a sound played 1.5 s after the tap all work. Installing the certificate from the "Zaufaj temu serwerowi" (trust this server) screen only removes the warning, so it stays optional.
+- **WebSocket is the main channel.** The client keeps SSE and plain POST as a fallback, because older reports say that Safari rejected a WebSocket with such a certificate and we have checked only one version.
 - **The address sets itself.** The container does not know the host's address on the network, but learns it from the first visit. The start page works over HTTP, reads the address it was opened under, creates a certificate for it and redirects to HTTPS. The same address goes into the QR code. Exception: if someone opens the page through `localhost` on the computer running the container, a QR code with that address will not work on a phone. The app must then ask once for the computer's network address and show where to find it. The `HOST_ADDR` variable remains only as an emergency option.
 - The certificate is issued by a local certificate authority (CA) created in the container, separate for each installation. We never build the key into the image.
 - **The CA can sign only local addresses** (private networks, `.local`, `.lan` and similar) and the name under which the app was first opened. Someone who steals the key cannot use it to impersonate a bank. The app will not open under any other name.
@@ -126,7 +127,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 ### Look
 
-Model: `docs/pilot-wzor.html`. It works when opened in a browser.
+Model: `docs/remote-model.html`. It works when opened in a browser.
 
 - **The remote screen is a jigsaw.** The big piece counts a placed piece, and "Cofnij" and "Pauza" are the pieces below it. The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
@@ -199,7 +200,7 @@ Game state can be restored from `events.jsonl` alone. The `data/` directory is o
 
 ## Steps
 
-**Step 1, a game on any set of devices.** Details in `docs/KROK-1.md`.
+**Step 1, a game on any set of devices.** Details in `docs/STEP-1.md`.
 
 **Step 2, the shelf.** A start screen with the whole collection.
 
@@ -255,6 +256,7 @@ They come from a simple timer without a camera. They are suitable as a test scen
 | Name | Puzlaro, Esperanto for "a collection of puzzles" |
 | Licence | MIT |
 | Stack | Python with FastAPI, pages in plain HTML, CSS and JS with no build step. Analysis and voice will also be in Python |
+| Certificate on an iPhone | accepting the warning is enough, installing is optional |
 | Inactivity | the 30 minutes before a game closes automatically do not count towards the timer |
 
-**Open:** whether the fallback channel is enough on an iPhone with our own certificate, or the certificate has to be installed. Stage A of step 1 settles this.
+**Open:** whether the four probes also pass from the home screen icon on an iPhone, and on Android in the browser and from the icon. Nobody has checked these yet.
