@@ -1,6 +1,6 @@
 /* What lies on the pieces of the jigsaw on each screen. The same things are always in the
-   same places: the main thing in the middle, "Zmień rolę" at the top left, "Zakończ grę" at
-   the bottom left and the way into the game at the bottom right. Blue is the main action,
+   same places: the main thing in the middle, "Zakończ grę" at the top left, "Zmień rolę" at
+   the top right and the way into the game at the bottom right. Blue is the main action,
    yellow are the other buttons. */
 import { duration, pieces, t } from '/i18n.js';
 
@@ -29,7 +29,7 @@ const pauseButton = (paused, press) =>
   corner('pause', 'bottomRight', t(paused ? 'remote.resume' : 'remote.pause'), press);
 
 const finishButton = (sure, press, tone = 'yellow') =>
-  corner('finish', 'bottomLeft', t(sure ? 'game.finishSure' : 'game.finish'), press, { tone: sure ? 'red' : tone });
+  corner('finish', 'topLeft', t(sure ? 'game.finishSure' : 'game.finish'), press, { tone: sure ? 'red' : tone });
 
 export function connecting() {
   return [{
@@ -113,9 +113,9 @@ export function paused({ view, connected, code, sure, onRole, onFinish, onPause 
     };
   return [
     { id: 'big', place: 'big', tone: 'back', ...middle },
-    corner('role', 'topLeft', t('role.change'), onRole, { tone: 'back' }),
+    corner('role', 'topRight', t('role.change'), onRole, { tone: 'back' }),
     {
-      id: 'status', place: 'topRight', tone: 'none',
+      id: 'status', place: 'bottomLeft', tone: 'none',
       lines: [{ id: 'status-count', text: number, size: 40, dy: 8 }, { id: 'status-word', text: word, size: 18, dy: 32 }],
     },
     finishButton(sure, onFinish, 'back'),
@@ -133,13 +133,13 @@ export function display({ view, connected, code, sure, onRole, onFinish, onPause
   if (view.count) lines.push({ text: t('display.since', { time: duration(view.piece_ms) }), size: 17, dy: 82 });
   const screen = [
     { id: 'watch', place: 'big', tone: 'blue', lines },
-    corner('role', 'topLeft', t('role.change'), onRole),
+    corner('role', 'topRight', t('role.change'), onRole),
     finishButton(sure, onFinish),
     pauseButton(false, onPause),
   ];
   if (connected && code) {
     screen.push({
-      id: 'guests', place: 'topRight', tone: 'none', label: t('guest.qr'),
+      id: 'guests', place: 'bottomLeft', tone: 'none', label: t('guest.qr'),
       image: { id: 'guests-code', href: code, size: 90, dy: -45 },
     });
   }
@@ -157,7 +157,7 @@ export function camera({ view, connected, sure, onRole, onFinish }) {
         ...soon.map((text, i) => ({ text, size: 18, dy: 54 + i * 24 })),
       ],
     },
-    corner('role', 'topLeft', t('role.change'), onRole),
+    corner('role', 'topRight', t('role.change'), onRole),
     finishButton(sure, onFinish),
   ];
 }

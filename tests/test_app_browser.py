@@ -356,21 +356,53 @@ def test_pages_with_texts_are_sheets_of_joined_pieces(run_server, open_device, w
     page = open_device(port, width, 700)
     page.goto(f"http://localhost:{port}/{path}")
     expect(page.locator("text=Wróć do aplikacji")).to_be_visible()
-    page.wait_for_function("document.getElementById('face').getAttribute('d')")
-    boxes = page.evaluate(
-        """() => Object.fromEntries(['backdrop', 'text', 'face'].map(id => {
-            const { left, right, top, bottom } = document.getElementById(id).getBoundingClientRect();
-            return [id, { left, right, top, bottom }];
-        }))"""
+    # The sheet follows the text in the next frame, so the check waits for it to settle.
+    page.wait_for_function(
+        """width => {
+            const [text, face, board] = ['text', 'face', 'backdrop'].map(
+                id => document.getElementById(id).getBoundingClientRect());
+            return face.left <= text.left && text.right <= face.right
+                && face.top <= text.top && text.bottom <= face.bottom
+                && face.left >= 0 && face.right <= width && board.bottom >= face.bottom;
+        }""",
+        arg=width,
+        timeout=5000,
     )
-    text, face, board = boxes["text"], boxes["face"], boxes["backdrop"]
-    assert face["left"] <= text["left"] and text["right"] <= face["right"]
-    assert face["top"] <= text["top"] and text["bottom"] <= face["bottom"]
-    assert 0 <= face["left"] and face["right"] <= width
-    assert board["bottom"] >= face["bottom"]
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     page.click("text=Wróć do aplikacji")
     view(page, "start")
+
+
+def test_buttons_keep_their_places_on_every_screen(run_server, open_device):
+    port = run_server()
+    a, b = open_device(port), open_device(port)
+
+    def places(page):
+        found = {}
+        for piece in ("finish", "role", "status", "guests", "pause"):
+            if page.locator(f"#{piece}").is_visible():
+                box = page.locator(f"#{piece}").bounding_box()
+                x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+                found[piece] = ("top" if y < 380 else "bottom", "left" if x < 195 else "right")
+        return found
+
+    start(a)
+    join(b, "camera")
+    assert places(b) == {"finish": ("top", "left"), "role": ("top", "right")}
+    b.click("#role")
+    join(b, "display")
+    playing = {**places(b)}
+    playing.pop("guests", None)
+    assert playing == {
+        "finish": ("top", "left"), "role": ("top", "right"), "pause": ("bottom", "right"),
+    }  # fmt: skip
+    a.click("#pause")
+    for page in (a, b):
+        expect(page.locator("#status")).to_be_visible()
+        assert places(page) == {
+            "finish": ("top", "left"), "role": ("top", "right"),
+            "status": ("bottom", "left"), "pause": ("bottom", "right"),
+        }  # fmt: skip
 
 
 def test_phone_display_follows_the_game(run_server, open_device):
