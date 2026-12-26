@@ -7,15 +7,14 @@ main { position: relative; }
 .board { fill: var(--orange); }
 #jigsaw.back .board { fill: var(--board-back); }
 
-/* Text on a piece is dark when the piece is a button, and white when it only informs.
-   The main action and the question before ending are white on a strong colour. */
+/* Text is dark on light colours and white on strong ones. tests/test_contrast.py measures all of it. */
 #jigsaw g { fill: var(--ink); outline: none; -webkit-tap-highlight-color: transparent; }
 #jigsaw g[role=button] { cursor: pointer; }
 #jigsaw g:focus-visible .face { stroke: var(--ink); }
 /* Digits of equal width, so that the timer does not move when they change. */
 #jigsaw text { text-anchor: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
 #jigsaw image { pointer-events: none; clip-path: inset(0 round 12px); }
-#jigsaw :is(.tone-blue, .tone-red, .tone-none, .tone-hole, .tone-window) { fill: #fff; }
+#jigsaw :is(.tone-blue, .tone-red, .tone-hole, .tone-window), #jigsaw.back .tone-none { fill: #fff; }
 /* Text over the live picture has an outline, because the picture may have any colour. */
 #jigsaw .over { paint-order: stroke; stroke: var(--ink); stroke-width: 5px; stroke-linejoin: round; }
 .tone-blue .face { fill: var(--blue); }
@@ -31,4 +30,4 @@ main { position: relative; }
    from the page, because a phone would stop playing it. */
 #preview { position: absolute; left: 50%; top: 50dvh; width: calc(min(100vw / 360, 100dvh / 640) * 360); aspect-ratio: 1; transform: translate(-50%, -50%); object-fit: cover; visibility: hidden; }
 body[data-camera=live] #preview { visibility: visible; }
-.disabled text { opacity: .6; }
+.disabled text { opacity: .75; }

@@ -49,15 +49,15 @@ CONTENTS = {
     "waiting": "waiting for the start",
 }
 
-DESCRIBE = """async ([name, given, state]) => {
-    const screens = await import('/screens.js');
+# The pieces of one screen: (screens, name, given, state) => pieces.
+PIECES = """(screens, name, given, state) => {
     const nothing = () => {};
     const view = 'view' in state ? null : {
         game: 'g', status: state.status ?? 'open', paused: state.paused ?? false, count: 5, mine: 5,
         piece_ms: 21000, total_ms: 900000, photos: 3, stats: null,
         camera: { working: 1, lost: state.lost ?? false },
     };
-    const pieces = screens[name]({
+    return screens[name]({
         view, before: state.before ?? false, cameras: state.cameras ?? 0,
         connected: state.connected ?? true, mode: 'time', waiting: 0, sure: false, keys: false,
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
@@ -65,11 +65,14 @@ DESCRIBE = """async ([name, given, state]) => {
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
             'Retry', 'Address', 'Mode'].map(action => [`on${action}`, nothing])),
     });
-    return pieces.map(({ id, place, tone, label, press, lines = [], image }) => ({
+}"""
+DESCRIBE = f"""async ([name, given, state]) => {{
+    const pieces = ({PIECES})(await import('/screens.js'), name, given, state);
+    return pieces.map(({{ id, place, tone, label, press, lines = [], image }}) => ({{
         id, place, tone, label, button: Boolean(press),
         contents: [...lines.map(line => line.id), image?.id].filter(Boolean),
-    }));
-}"""
+    }}));
+}}"""
 
 
 def table():

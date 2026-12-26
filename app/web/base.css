@@ -9,7 +9,7 @@
   color-scheme: light dark;
   --font: Rubik, system-ui, sans-serif;
   --blue: #1f6fd0; --yellow: #f2a600; --orange: #f47230; --red: #c62828; --ink: #17161a;
-  --board-back: #7d766c; --piece-back: #d6d0c5; /* the cardboard side of the pieces */
+  --board-back: #6f695f; --piece-back: #d6d0c5; /* the cardboard side of the pieces */
   --page: light-dark(#f4f1ec, #17161a);
   --text: light-dark(#17161a, #f4f1ec);
   --quiet: light-dark(#5d5a55, #b5b1aa);
