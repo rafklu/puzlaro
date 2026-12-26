@@ -703,6 +703,29 @@ def test_roles_first_and_then_everyone_starts_together(run_server, open_device, 
     count(remote, "0 elementów")
 
 
+def test_live_picture_reacts_to_a_tap_everywhere(run_server, open_device):
+    """The picture is seen through a hole in the board, but the hole is still a button."""
+    camera = open_device(run_server())
+    camera.click("#join-camera")
+    view(camera, "ready")
+    expect(camera.locator("body")).to_have_attribute("data-camera", "live")
+    box = camera.locator("#big").bounding_box()
+    missed = camera.evaluate(
+        """box => {
+            const missed = [];
+            for (const x of [.25, .4, .5, .6, .75]) for (const y of [.25, .4, .5, .6, .75]) {
+                const hit = document.elementFromPoint(box.x + x * box.width, box.y + y * box.height);
+                if (hit?.closest('g')?.id !== 'big') missed.push([x, y]);
+            }
+            return missed;
+        }""",
+        box,
+    )
+    assert missed == []
+    camera.mouse.click(box["x"] + box["width"] * 0.4, box["y"] + box["height"] * 0.6)
+    view(camera, "camera")
+
+
 def test_role_chosen_before_the_start_survives_a_reload(run_server, open_device):
     port = run_server()
     page = open_device(port)

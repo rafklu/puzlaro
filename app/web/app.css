@@ -23,7 +23,8 @@ main { position: relative; }
 .tone-back .face { fill: var(--piece-back); }
 .tone-none .face { stroke: none; }
 .tone-hole .face { fill: var(--ink); }
-.tone-window .face { fill: none; }
+/* Nothing is painted there, but it must still catch taps. */
+.tone-window .face { fill: none; pointer-events: all; }
 
 /* The live picture lies under the board and is seen through its window. It is never removed
    from the page, because a phone would stop playing it. */
