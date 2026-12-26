@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Puzlaro: wzór ekranu pilota</title>
+<style>body{margin:0;padding:12px;background:#fff}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style>
+</head>
+<body>
+<h2 class="sr-only">Ekran pilota zbudowany z trzech kawałków układanki. Każde naciśnięcie dużego kawałka liczy element i zmienia kształt jego boków.</h2>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500&display=swap">
+<style>
+#pl{display:block;width:100%;max-width:380px;margin:0 auto;border-radius:22px;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-family:Fredoka,sans-serif;font-weight:500}
+#pl g[role=button]{cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+#pl g[role=button]:focus-visible path{stroke:#17161a}
+#pl text{text-anchor:middle;pointer-events:none}
+#big{transition:transform .25s ease-out;transform-origin:180px 219px}
+#big.out{transform:translateY(-7px) rotate(-2.5deg) scale(.96)}
+@media (prefers-reduced-motion:reduce){#big{transition:none}}
+</style>
+<svg id="pl" viewBox="0 0 360 520">
+<rect width="360" height="520" fill="#f47230"/>
+<path id="cut" fill="none" stroke="#fff" stroke-width="3"/>
+<g id="un" role="button" tabindex="0" aria-label="Cofnij"><path fill="#f2a600" stroke="#fff" stroke-width="3"/><text x="86" y="474" font-size="22" style="fill:#17161a">Cofnij</text></g>
+<g id="pa" role="button" tabindex="0" aria-label="Pauza"><path fill="#f2a600" stroke="#fff" stroke-width="3"/><text x="274" y="474" font-size="22" style="fill:#17161a">Pauza</text></g>
+<g id="big" role="button" tabindex="0" aria-label="Element ułożony"><path fill="#1f6fd0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text id="tm" x="180" y="236" font-size="88" style="fill:#fff">0:21</text><text id="ct" x="180" y="270" font-size="20" style="fill:#fff">37 elementów</text></g>
+</svg>
+<p class="sr-only" id="say" aria-live="polite" aria-atomic="true"></p>
+<script>
+{
+/* Dźwięk gra tylko na urządzeniu, na którym wykonano akcję, po potwierdzeniu przez mózg.
+   DEVICE to numer dźwięku przydzielony temu urządzeniu przez mózg. */
+let DEVICE=0;
+const SOUNDS=[
+ {n:'Drewno',w:'triangle',f:820,d:.07,p:[[1,1],[2.7,.35]]},
+ {n:'Dzwonek',w:'sine',f:1319,d:.55,p:[[1,.7],[2.76,.25],[5.4,.1]]},
+ {n:'Kropla',w:'sine',f:480,to:2.4,d:.11,p:[[1,1]]},
+ {n:'Marimba',w:'sine',f:392,d:.3,p:[[1,1],[3.9,.3]]},
+ {n:'Struna',w:'sawtooth',f:196,d:.34,p:[[1,.45],[2.01,.2]]},
+ {n:'Ptaszek',w:'sine',f:2100,to:1.35,d:.07,p:[[1,.55]],twice:.09}];
+let ac=null;
+const note=(s,mul,at)=>{for(const r of s.twice?[0,s.twice]:[0])for(const [k,g] of s.p){const o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime+.01+at+r,d=s.d/(k>1?1.6:1);
+  o.type=s.w;o.frequency.setValueAtTime(s.f*k*mul,t);if(s.to)o.frequency.exponentialRampToValueAtTime(s.f*k*mul*s.to,t+s.d);
+  a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(.35*g,t+.006);a.gain.exponentialRampToValueAtTime(.0001,t+.006+d);o.connect(a).connect(ac.destination);o.start(t);o.stop(t+d+.05)}};
+const SEQ={click:[1],undo:[1,.67],pause:[1,1],resume:[.75,1]};
+const play=(i,what)=>{try{ac??=new AudioContext();ac.resume();SEQ[what].forEach((m,j)=>note(SOUNDS[i],m,j*.17))}catch{}};
+const $=i=>document.getElementById(i),calm=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const E={T:[54,54,306,54,0,-1,34,41],R:[306,54,306,384,1,0,34,41],L:[54,54,54,384,-1,0,34,41],A:[54,384,180,384,0,1,21,26],B:[180,384,306,384,0,1,21,26],V:[180,384,180,520,1,0,17,22]},N=Object.keys(E);
+/* Kształt zależy tylko od gry i numeru elementu: ten sam na każdym pilocie. */
+const GAME='przyklad';let seed=[...GAME].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619),2166136261);
+const R=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const rnd=(a,b)=>a+R()*(b-a),fresh=(e,s)=>({s,o:e==='R'||e==='L'?(R()<.5?rnd(-.29,-.23):rnd(.22,.27)):rnd(-.12,.12),k:rnd(E[e][6],E[e][7]),b:rnd(-7,7),c:rnd(-7,7),l:rnd(-.3,.3)});
+const S=[];const shape=n=>{while(S.length<=n){const p=S.at(-1),q={};N.forEach(e=>q[e]=fresh(e,p?(R()<.6?-p[e].s:p[e].s):R()<.5?1:-1));
+  if(p){const z=Math.floor(R()*3),sd=['T','R','L'].map((_,i,a)=>a[(i+z)%3]);if(sd.filter(e=>q[e].s!==p[e].s).length<2)sd.slice(0,2).forEach(e=>q[e].s=-p[e].s)}S.push(q)}return S[n]};
+const pts=(e,p)=>{const [x1,y1,x2,y2,nx,ny]=E[e],L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L,m=(.5+p.o)*L,K=p.k,s=p.s*K,
+  q=(a,b)=>[x1+ux*a+nx*b,y1+uy*a+ny*b],h=(a,b)=>q(m+a*K+p.l*Math.abs(b*s),b*s);
+  return [q(0,0),q(m*.45,p.b),q(m-1.1*K,p.b),q(m-.62*K,p.b*.4),h(-.2,0),h(-.22,.16),h(-.32,.34),h(-.66,.8),h(-.4,1.15),h(0,1.15),h(.4,1.15),h(.66,.8),h(.32,.34),h(.22,.16),h(.2,0),q(m+.62*K,p.c*.4),q(m+1.1*K,p.c),q(L-(L-m)*.45,p.c),q(L,0)]};
+const f=a=>a.map(v=>v.toFixed(1)).join(' '),cv=P=>{let d='';for(let i=1;i<P.length;i+=3)d+=`C${f(P[i])} ${f(P[i+1])} ${f(P[i+2])}`;return d},rv=P=>[...P].reverse();
+const draw=p=>{const q={};N.forEach(e=>q[e]=pts(e,p[e]));
+  $('big').firstChild.setAttribute('d','M54 54'+cv(q.T)+cv(q.R)+cv(rv(q.B))+cv(rv(q.A))+cv(rv(q.L))+'Z');
+  $('un').firstChild.setAttribute('d','M-4 384H54'+cv(q.A)+cv(q.V)+'V526H-4Z');
+  $('pa').firstChild.setAttribute('d','M364 384H306'+cv(rv(q.B))+cv(q.V)+'V526H364Z');
+  $('cut').setAttribute('d','M0 54H54M306 54H360M54 0V54M306 0V54M54 54'+cv(q.L)+'M54 54'+cv(q.T)+cv(q.R))};
+let n=37,base=21000,t0=performance.now(),run=true,cur=null,raf=0;const hist=[];
+const go=to=>{cancelAnimationFrame(raf);const a=cur,t=performance.now();if(!a||calm){cur=to;return draw(to)}
+  const st=z=>{const u=Math.max(0,Math.min(1,(z-t)/300)),v=1+2.2*Math.pow(u-1,3)+1.2*Math.pow(u-1,2);cur={};N.forEach(e=>{cur[e]={};for(const k in to[e])cur[e][k]=a[e][k]+(to[e][k]-a[e][k])*v});draw(cur);if(u<1)raf=requestAnimationFrame(st);else{cur=to;draw(to)}};raf=requestAnimationFrame(st)};
+const el=()=>base+(run?performance.now()-t0:0);
+const word=n=>n+' '+(n===1?'element':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'elementy':'elementów');
+const show=()=>{const s=Math.floor(el()/1000);$('tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');$('ct').textContent=run?word(n):'Dotknij, by wznowić';$('pa').lastChild.textContent=run?'Pauza':'Wznów';$('big').classList.toggle('out',!run)};
+const pause=()=>{base=el();t0=performance.now();run=!run;show();$('say').textContent=run?'Gramy':'Pauza';play(DEVICE,run?'resume':'pause')};
+const hit=()=>{if(!run)return pause();hist.push(el());base=0;t0=performance.now();n++;go(shape(n));show();$('say').textContent=word(n);play(DEVICE,'click')};
+const undo=()=>{if(!hist.length)return;base=hist.pop()+el();t0=performance.now();n--;go(shape(n));show();$('say').textContent='Cofnięte, '+word(n);play(DEVICE,'undo')};
+[['big',hit],['un',undo],['pa',pause]].forEach(([i,fn])=>{$(i).addEventListener('click',fn);$(i).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})});
+go(shape(n));show();setInterval(show,250);
+}
+</script>
+</body>
+</html>
