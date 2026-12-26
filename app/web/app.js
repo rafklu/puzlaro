@@ -1,9 +1,11 @@
 import { Board, setText } from '/board.js';
+import { Camera } from '/camera.js';
 import { duration, pieces, t, translatePage } from '/i18n.js';
 import { Invitation, loadInvitation } from '/invitation.js';
+import { Outbox } from '/outbox.js';
 import * as screens from '/screens.js';
 import { play, unlock } from '/sound.js';
-import { load, save } from '/store.js';
+import { device, load, newId, save } from '/store.js';
 import { Table } from '/table.js';
 
 const $ = id => document.getElementById(id);
@@ -14,7 +16,7 @@ const SETTLING = 400;
 translatePage();
 
 // The role belongs to one game: in the next one the device is asked again.
-let role = load('role', null); // { game, name }
+let role = load('role', null); // { game, name, camera }, camera: a display that also takes photos
 let starting = false; // this device pressed "Układamy" and becomes a remote
 let greeted = false;
 let sure = 0; // timer: "Zakończ grę" was pressed once and asks again
@@ -22,10 +24,19 @@ let quietUntil = 0;
 let code = null; // picture with the QR code for guests
 let codeScreen = ''; // the screen for which it was loaded last
 let shown = '';
+let mode = 'time'; // what the display on a phone shows: 'time', 'stats' or 'code'
 
-// The display also counts pieces, with the space bar.
-const rolesNow = () => ({ remote: ['remote'], camera: ['camera'], display: ['display', 'remote'] })[role?.name] ?? [];
-const table = new Table(rolesNow);
+const camera = new Camera($('preview'));
+const outbox = new Outbox(() => render());
+// Every device that is not just a remote also counts pieces, with the space bar.
+const table = new Table(() => {
+  const roles = { remote: ['remote'], camera: ['remote'], display: ['display', 'remote'] }[role?.name] ?? [];
+  return {
+    roles: camera.working ? [...roles, 'camera'] : roles,
+    // Also just after a reload, before the camera starts.
+    camera_failed: (camera.wanted || role?.name === 'camera' || Boolean(role?.camera)) && !camera.working,
+  };
+});
 const board = new Board($('jigsaw'));
 const invitation = new Invitation(document.querySelector('[data-invitation]'));
 // A laptop or a tablet has room for a display with everything at once.
@@ -63,11 +74,11 @@ function finish() {
 
 function forgetQuestion() { clearTimeout(sure); sure = 0; }
 
-function setRole(name) {
-  role = name ? { game: table.view().game, name } : null;
+function setRole(name, more = {}) {
+  role = name ? { game: table.view().game, name, ...more } : null;
   save('role', role);
-  table.link.introduce();
   render();
+  table.introduce();
 }
 
 function choose(name) {
@@ -101,7 +112,7 @@ function viewName(view) {
 
 function piecesFor(name, view) {
   const common = {
-    view, code, sure: Boolean(sure), connected: table.connected, starting,
+    view, code, mode, starting, camera, sure: Boolean(sure), connected: table.connected, waiting: outbox.size,
     onPlay: startGame,
     onReturn: () => { act('resume'); choose('remote'); },
     onProbe: () => { location.href = '/probe.html'; },
@@ -109,10 +120,11 @@ function piecesFor(name, view) {
     onUndo: () => act('undo'),
     onPause: togglePause,
     onFinish: finish,
+    onRetry: () => camera.open(),
+    onMode: next => { mode = next; render(); },
   };
   if (name === 'join') return screens.join({ ...common, onRole: choose });
-  const back = view?.paused && ['remote', 'display'].includes(name);
-  return screens[back ? 'paused' : name]({ ...common, onRole: leaveRole });
+  return screens[name === 'remote' && view.paused ? 'paused' : name]({ ...common, onRole: leaveRole });
 }
 
 function render() {
@@ -132,11 +144,14 @@ function render() {
 
   const name = viewName(view);
   const page = name === 'display' && roomy.matches;
-  const back = !page && Boolean(view?.paused) && ['remote', 'display'].includes(name);
+  const back = !page && Boolean(view?.paused) && ['remote', 'display', 'camera'].includes(name);
+  camera.want(name === 'camera' || (name === 'display' && Boolean(role.camera)));
+  document.body.dataset.camera = camera.working ? 'live' : '';
   const screen = `${name} ${page} ${back}`;
   if (screen !== shown) {
     shown = screen;
     forgetQuestion();
+    if (name !== 'display') mode = 'time';
     document.body.dataset.view = name;
     document.body.dataset.surface = page ? 'page' : back ? 'back' : 'front';
     $('page').hidden = !page;
@@ -163,8 +178,15 @@ function showPage(view) {
   setText($('display-piece'), duration(view.piece_ms));
   setText($('display-pause'), t(view.paused ? 'remote.resume' : 'remote.pause'));
   $('display-undo').disabled = view.mine === 0;
-  $('display-notice').hidden = !view.paused && view.status !== 'idle';
-  setText($('display-notice'), t(view.paused ? 'display.paused' : 'display.idle'));
+  const notices = [
+    view.paused && 'display.paused',
+    !view.paused && view.status === 'idle' && 'display.idle',
+    view.camera?.lost && 'camera.lost',
+    camera.problem && `camera.${camera.problem}`,
+  ].filter(Boolean);
+  $('display-notice').hidden = !notices.length;
+  setText($('display-notice'), notices.map(key => t(key)).join('. '));
+  setText($('display-camera'), t(role.camera ? 'camera.off' : 'camera.on'));
   setText($('display-finish'), t(sure ? 'game.finishSure' : 'game.finish'));
   $('display-finish').classList.toggle('sure', Boolean(sure));
 }
@@ -173,6 +195,13 @@ $('display-undo').addEventListener('click', () => act('undo'));
 $('display-pause').addEventListener('click', togglePause);
 $('display-role').addEventListener('click', leaveRole);
 $('display-finish').addEventListener('click', finish);
+$('display-camera').addEventListener('click', () => setRole('display', { camera: !role.camera }));
+
+camera.addEventListener('change', () => queueMicrotask(() => { render(); table.introduce(); }));
+table.addEventListener('photo', async ({ detail: { game, number, reason } }) => {
+  const photo = await camera.take(() => table.link.now());
+  if (photo) outbox.add({ id: newId(), device, game, number, reason, ...photo });
+});
 
 addEventListener('popstate', event => {
   if (table.ready && table.view()) setRole(event.state?.role ?? null);
@@ -180,7 +209,7 @@ addEventListener('popstate', event => {
 
 /* The space bar counts wherever the focus is, so a click on "Cofnij" before it does no harm. */
 addEventListener('keydown', event => {
-  const counts = ['remote', 'display'].includes(document.body.dataset.view);
+  const counts = ['remote', 'display', 'camera'].includes(document.body.dataset.view);
   if (event.key !== ' ' || !counts || event.target.matches?.('input')) return;
   event.preventDefault();
   document.activeElement?.blur();

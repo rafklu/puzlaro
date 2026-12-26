@@ -5,10 +5,19 @@ export function t(key, values = {}) {
   return (texts[key] ?? key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
-/* 1 element, 2 elementy, 5 elementów */
-export function pieces(n) {
+function counted(what, n) {
   const form = plural.select(n);
-  return t(`count.${form === 'one' || form === 'few' ? form : 'many'}`, { n });
+  return t(`${what}.${form === 'one' || form === 'few' ? form : 'many'}`, { n });
+}
+
+/* 1 element, 2 elementy, 5 elementów */
+export const pieces = n => counted('count', n);
+export const photos = n => counted('photo', n);
+
+/* 0,4 s, 11,9 s, 2:10 */
+export function pace(ms) {
+  if (ms >= 59_950) return duration(ms);
+  return `${(ms / 1000).toLocaleString('pl', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 }
 
 export function duration(ms) {

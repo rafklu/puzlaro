@@ -38,6 +38,7 @@ export class Board {
   #shape = null;
   #outlines = null;
   #frame = 0;
+  #open = false;
 
   constructor(svg) {
     this.#svg = svg;
@@ -48,8 +49,9 @@ export class Board {
      back:        shows the grey side of the board.
      pieces:      [{ id, place, tone, lines, image, label, press, disabled }]
        place      'big', 'topLeft', 'topRight', 'bottomLeft' or 'bottomRight'
-       tone       'blue', 'yellow', 'red', 'back' (grey) or 'none' (only what lies on it)
-       lines      [{ id, text, size, dy }], dy from the middle of the piece to the baseline
+       tone       'blue', 'yellow', 'red', 'back' (grey), 'hole' (a missing piece), 'none' (only
+                  what lies on it) or 'window' (the big piece shows what is under the board)
+       lines      [{ id, text, size, dy, dx }], from the middle of the piece to the baseline
        image      { id, href, size, dy }, dy from the middle of the piece to the top edge
        press      what to do on a tap; a piece without it is not a button */
   show({ game, count, back = false, pieces }) {
@@ -66,6 +68,16 @@ export class Board {
     const shown = new Set(pieces.map(piece => piece.id));
     for (const [id, { group }] of this.#items) group.toggleAttribute('hidden', !shown.has(id));
     for (const piece of pieces) this.#update(piece);
+    const open = pieces.some(piece => piece.tone === 'window');
+    if (open !== this.#open) { this.#open = open; this.#cover(); }
+  }
+
+  /* The board itself, with a window cut out in the shape of the big piece when needed. */
+  #cover() {
+    if (!this.#outlines) return;
+    const { width, height } = this.#layout;
+    const all = `M0 0H${width}V${height}H0Z`;
+    set(this.#svg.querySelector('.board'), 'd', this.#open ? all + this.#outlines.big : all);
   }
 
   #item({ id, place }) {
@@ -131,7 +143,7 @@ export class Board {
       set(face, 'd', this.#outlines[piece.place]);
       if (seams) set(seams, 'd', this.#outlines.seams);
     }
-    (piece.lines ?? []).forEach((line, i) => { set(texts[i], 'x', x); set(texts[i], 'y', y + line.dy); });
+    (piece.lines ?? []).forEach((line, i) => { set(texts[i], 'x', x + (line.dx ?? 0)); set(texts[i], 'y', y + line.dy); });
     if (piece.image) { set(image, 'x', x - piece.image.size / 2); set(image, 'y', y + piece.image.dy); }
   }
 
@@ -162,6 +174,7 @@ export class Board {
     this.#shape = shape;
     this.#outlines = outlines(shape, this.#layout);
     set(this.#svg.querySelector('#cut'), 'd', this.#outlines.around);
+    this.#cover();
     for (const item of this.#items.values()) {
       if (item.piece && !item.group.hasAttribute('hidden')) this.#arrange(item);
     }

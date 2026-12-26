@@ -2,7 +2,7 @@
    same places: the main thing in the middle, "Zakończ grę" at the top left, "Zmień rolę" at
    the top right and the way into the game at the bottom right. Blue is the main action,
    yellow are the other buttons. */
-import { duration, pieces, t } from '/i18n.js';
+import { duration, pace, photos, pieces, t } from '/i18n.js';
 
 /* Two short lines instead of one long, because tabs of the neighbours may take up the sides. */
 function halves(text) {
@@ -30,6 +30,19 @@ const pauseButton = (paused, press) =>
 
 const finishButton = (sure, press, tone = 'yellow') =>
   corner('finish', 'topLeft', t(sure ? 'game.finishSure' : 'game.finish'), press, { tone: sure ? 'red' : tone });
+
+/* A piece is missing from the jigsaw: something the game needs is gone. */
+const missing = (id, place, text) => corner(id, place, text, undefined, { tone: 'hole' });
+
+/* A number with a word below it, not a button. */
+function counter(id, place, text) {
+  const [number, ...words] = text.split(' ');
+  const word = words.join(' ');
+  return {
+    id, place, tone: 'none',
+    lines: [{ id: `${id}-count`, text: number, size: 40, dy: 8 }, { id: `${id}-word`, text: word, size: 18, dy: 32 }],
+  };
+}
 
 export function connecting() {
   return [{
@@ -79,7 +92,7 @@ export function join({ view, connected, onRole }) {
 export function remote({ view, connected, onPiece, onUndo, onPause }) {
   const time = duration(view.piece_ms);
   const count = pieces(view.count);
-  return [
+  const screen = [
     {
       id: 'big', place: 'big', tone: 'blue', label: t('remote.piece'), press: onPiece,
       lines: [
@@ -90,12 +103,13 @@ export function remote({ view, connected, onPiece, onUndo, onPause }) {
     corner('undo', 'topLeft', t('remote.undo'), onUndo),
     pauseButton(false, onPause),
   ];
+  if (view.camera?.lost) screen.push(missing('no-camera', 'bottomLeft', t('camera.lost')));
+  return screen;
 }
 
 /* The back of the board. `code` is the picture with the QR code for guests. They cannot join
    while the brain is out of reach, so without a connection there is only a hint. */
 export function paused({ view, connected, code, sure, onRole, onFinish, onPause }) {
-  const [number, word] = pieces(view.count).split(' ');
   const hint = t('remote.tapToResume');
   const middle = connected && code
     ? {
@@ -114,43 +128,90 @@ export function paused({ view, connected, code, sure, onRole, onFinish, onPause 
   return [
     { id: 'big', place: 'big', tone: 'back', ...middle },
     corner('role', 'topRight', t('role.change'), onRole, { tone: 'back' }),
-    {
-      id: 'status', place: 'bottomLeft', tone: 'none',
-      lines: [{ id: 'status-count', text: number, size: 40, dy: 8 }, { id: 'status-word', text: word, size: 18, dy: 32 }],
-    },
+    counter('status', 'bottomLeft', pieces(view.count)),
     finishButton(sure, onFinish, 'back'),
     pauseButton(true, onPause),
   ];
 }
 
-export function display({ view, connected, sure, onRole, onFinish, onPause }) {
-  const total = duration(view.total_ms);
-  const lines = [
-    heading(t(view.status === 'idle' ? 'display.waiting' : 'display.total'), connected, -66),
-    { id: 'total', text: total, size: { 4: 88, 5: 84 }[total.length] ?? 66, dy: 18 },
-    { id: 'count', text: pieces(view.count), size: 20, dy: 56 },
+/* Four numbers about the whole team, one on each of the four joined pieces. */
+function statistics(stats) {
+  if (!stats) return halves(t('stats.soon')).map((text, i) => ({ text, size: 20, dy: i * 28 - 6 }));
+  const places = [[-68, -84], [68, -84], [-68, 62], [68, 62]];
+  const values = [
+    ['average', pace(stats.average_ms)], ['fastest', pace(stats.fastest_ms)],
+    ['longest', pace(stats.longest_ms)], ['recent', stats.recent],
   ];
-  if (view.count) lines.push({ text: t('display.since', { time: duration(view.piece_ms) }), size: 17, dy: 82 });
-  return [
-    { id: 'watch', place: 'big', tone: 'blue', lines },
-    corner('role', 'topRight', t('role.change'), onRole),
-    finishButton(sure, onFinish),
-    pauseButton(false, onPause),
-  ];
+  return values.flatMap(([name, value], i) => {
+    const [dx, dy] = places[i];
+    return [
+      { id: `stats-${name}`, text: String(value), size: 34, dx, dy },
+      ...halves(t(`stats.${name}`)).map((text, line) => ({ text, size: 16, dx, dy: dy + 24 + line * 19 })),
+    ];
+  });
 }
 
-export function camera({ view, connected, sure, onRole, onFinish }) {
-  const soon = halves(t('camera.soon'));
-  return [
-    {
-      id: 'camera', place: 'big', tone: 'blue',
-      lines: [
-        heading(pieces(view.count), connected),
-        { text: t('camera.title'), size: 54, dy: 14 },
-        ...soon.map((text, i) => ({ text, size: 18, dy: 54 + i * 24 })),
-      ],
-    },
-    corner('role', 'topRight', t('role.change'), onRole),
-    finishButton(sure, onFinish),
+/* Only for watching: nothing here changes the game. `mode` is 'time', 'stats' or 'code'. */
+export function display({ view, connected, code, mode, onRole, onMode }) {
+  const tone = view.paused ? 'back' : 'yellow';
+  const middle = { id: 'watch', place: 'big', tone: view.paused ? 'back' : 'blue' };
+  if (mode === 'code' && code && connected) {
+    middle.label = t('guest.qr');
+    middle.image = { id: 'watch-code', href: code, size: 204, dy: -118 };
+    middle.lines = [{ text: t('remote.scan'), size: 19, dy: 112 }];
+  } else if (mode === 'code') {
+    middle.lines = [{ text: t('app.noConnection'), size: 24, dy: 8 }];
+  } else if (mode === 'stats') {
+    middle.lines = statistics(view.stats);
+  } else if (view.paused) {
+    middle.lines = [
+      { text: t('display.paused'), size: 64, dy: 14 },
+      { id: 'count', text: pieces(view.count), size: 20, dy: 54 },
+    ];
+  } else {
+    const total = duration(view.total_ms);
+    middle.lines = [
+      heading(t(view.status === 'idle' ? 'display.waiting' : 'display.total'), connected, -66),
+      { id: 'total', text: total, size: { 4: 88, 5: 84 }[total.length] ?? 66, dy: 18 },
+      { id: 'count', text: pieces(view.count), size: 20, dy: 56 },
+    ];
+    if (view.count) middle.lines.push({ text: t('display.since', { time: duration(view.piece_ms) }), size: 17, dy: 82 });
+  }
+  const toggle = (id, place, name, shown, hidden) =>
+    corner(id, place, t(mode === name ? shown : hidden), () => onMode(mode === name ? 'time' : name), { tone });
+  const screen = [
+    middle,
+    corner('role', 'topRight', t('role.change'), onRole, { tone }),
+    toggle('show-stats', 'bottomLeft', 'stats', 'display.hideStats', 'display.showStats'),
+    toggle('show-code', 'bottomRight', 'code', 'display.hideCode', 'display.showCode'),
   ];
+  if (view.camera?.lost) screen.push(missing('no-camera', 'topLeft', t('camera.lost')));
+  return screen;
+}
+
+/* `camera` is { working, problem }, `waiting` is the number of photos not sent yet. */
+export function camera({ view, connected, sure, camera: { working, problem }, waiting, onRole, onFinish, onRetry }) {
+  const tone = view.paused ? 'back' : 'yellow';
+  const middle = { id: 'camera', place: 'big', tone: 'window', label: t('camera.live') };
+  if (!working) {
+    Object.assign(middle, {
+      tone: 'blue', label: undefined, press: problem ? onRetry : undefined,
+      lines: [
+        { text: t('camera.title'), size: 54, dy: -4 },
+        { id: 'camera-problem', text: t(problem ? `camera.${problem}` : 'camera.opening'), size: 20, dy: 34 },
+        ...(problem ? [{ text: t('camera.retry'), size: 18, dy: 62 }] : []),
+      ],
+    });
+  }
+  const screen = [
+    middle,
+    finishButton(sure, onFinish, tone),
+    corner('role', 'topRight', t('role.change'), onRole, { tone }),
+    counter('photos', 'bottomLeft', photos(view.photos)),
+  ];
+  if (!connected) screen.push(missing('offline', 'bottomRight', t('app.noConnection')));
+  else if (view.paused) {
+    screen.push({ id: 'camera-pause', place: 'bottomRight', tone: 'none', lines: [{ text: t('display.paused'), size: 24, dy: 8 }] });
+  } else if (waiting > 1) screen.push(counter('queue', 'bottomRight', t('camera.queue', { n: waiting })));
+  return screen;
 }

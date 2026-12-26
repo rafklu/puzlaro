@@ -2,7 +2,8 @@
 body[data-surface=front] { background: var(--orange); }
 body[data-surface=back] { background: var(--board-back); }
 body:not([data-surface=page]) { overflow: hidden; overscroll-behavior: none; }
-#jigsaw { display: block; width: 100%; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+main { position: relative; }
+#jigsaw { position: relative; display: block; width: 100%; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .board { fill: var(--orange); }
 #jigsaw.back .board { fill: var(--board-back); }
 
@@ -13,12 +14,20 @@ body:not([data-surface=page]) { overflow: hidden; overscroll-behavior: none; }
 #jigsaw g:focus-visible .face { stroke: var(--ink); }
 #jigsaw text { text-anchor: middle; pointer-events: none; }
 #jigsaw image { pointer-events: none; clip-path: inset(0 round 12px); }
-#jigsaw .tone-blue, #jigsaw .tone-red, #jigsaw .tone-none { fill: #fff; }
+#jigsaw :is(.tone-blue, .tone-red, .tone-none, .tone-hole) { fill: #fff; }
 .tone-blue .face { fill: var(--blue); }
 .tone-yellow .face { fill: var(--yellow); }
 .tone-red .face { fill: var(--red); }
 .tone-back .face { fill: var(--piece-back); }
 .tone-none .face { stroke: none; }
+.tone-hole .face { fill: var(--ink); }
+.tone-window .face { fill: none; }
+
+/* The live picture lies under the board and is seen through its window. It is never removed
+   from the page, because a phone would stop playing it. */
+#preview { position: absolute; left: 50%; top: 50dvh; width: calc(min(100vw / 360, 100dvh / 640) * 360); aspect-ratio: 1; transform: translate(-50%, -50%); object-fit: cover; visibility: hidden; }
+body[data-camera=live] #preview { visibility: visible; }
+body[data-surface=page] #preview { position: fixed; inset: auto 1rem 1rem auto; width: 14rem; transform: none; border-radius: 1rem; }
 .disabled text { opacity: .6; }
 
 /* The display on a big screen. */

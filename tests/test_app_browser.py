@@ -1,5 +1,6 @@
 """The game in Chromium with several devices. Says nothing about real phones."""
 
+import base64
 import json
 import re
 
@@ -337,14 +338,16 @@ def test_texts_fit_on_their_pieces_on_every_mobile_screen(run_server, open_devic
     check(b, "camera", "role", "finish")
     b.click("#role")
     join(b, "display")
-    check(b, "watch", "role", "finish", "pause")
-    b.click("#finish")
-    check(b, "finish")
-    b.click("#pause")
+    a.click("#big")
+    for button in ("#show-stats", "#show-code", "#show-code"):
+        check(b, "watch", "role", "show-stats", "show-code")
+        b.click(button)
+    a.click("#pause")
     check(a, "big", "role", "finish", "pause", "status")
-    check(b, "big", "role", "finish", "pause", "status")
-    b.click("#finish")
-    b.click("#finish")
+    check(b, "watch", "role", "show-stats", "show-code")
+    a.click("#finish")
+    check(a, "finish")
+    a.click("#finish")
     view(a, "start")
     check(a, "play", "probe")
 
@@ -379,7 +382,7 @@ def test_buttons_keep_their_places_on_every_screen(run_server, open_device):
 
     def places(page):
         found = {}
-        for piece in ("finish", "role", "status", "pause"):
+        for piece in ("finish", "role", "status", "photos", "pause", "show-stats", "show-code"):
             if page.locator(f"#{piece}").is_visible():
                 box = page.locator(f"#{piece}").bounding_box()
                 x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -388,20 +391,25 @@ def test_buttons_keep_their_places_on_every_screen(run_server, open_device):
 
     start(a)
     join(b, "camera")
-    assert places(b) == {"finish": ("top", "left"), "role": ("top", "right")}
+    seen = {"finish": ("top", "left"), "role": ("top", "right"), "photos": ("bottom", "left")}
+    assert places(b) == seen
     b.click("#role")
     join(b, "display")
     assert b.locator("#jigsaw image:visible").count() == 0  # no QR code during the game
-    assert places(b) == {
-        "finish": ("top", "left"), "role": ("top", "right"), "pause": ("bottom", "right"),
+    # Only for watching: it cannot end or pause the game.
+    seen = {
+        "role": ("top", "right"), "show-stats": ("bottom", "left"),
+        "show-code": ("bottom", "right"),
     }  # fmt: skip
+    assert places(b) == seen
     a.click("#pause")
-    for page in (a, b):
-        expect(page.locator("#status")).to_be_visible()
-        assert places(page) == {
-            "finish": ("top", "left"), "role": ("top", "right"),
-            "status": ("bottom", "left"), "pause": ("bottom", "right"),
-        }  # fmt: skip
+    expect(a.locator("#status")).to_be_visible()
+    assert places(a) == {
+        "finish": ("top", "left"), "role": ("top", "right"),
+        "status": ("bottom", "left"), "pause": ("bottom", "right"),
+    }  # fmt: skip
+    expect(b.locator("#watch")).to_contain_text("Pauza")
+    assert places(b) == seen
 
 
 def test_phone_display_follows_the_game(run_server, open_device):
@@ -419,6 +427,157 @@ def test_phone_display_follows_the_game(run_server, open_device):
     screen.click("#watch")  # only informs
     screen.wait_for_timeout(300)
     count(phone, "1 element")
+
+
+def test_statistics_and_code_on_the_phone_display(run_server, browser):
+    port = run_server()
+
+    def device():
+        page = browser.new_context(
+            ignore_https_errors=True, viewport={"width": 390, "height": 760}
+        ).new_page()
+        page.goto(f"http://puzlaro.local:{port}/")
+        return page
+
+    phone, screen = device(), device()
+    start(phone)
+    join(screen, "display")
+    screen.click("#show-stats")
+    expect(screen.locator("#watch")).to_contain_text("dwóch elementach")
+    phone.click("#big")
+    phone.wait_for_timeout(1100)
+    phone.click("#big")
+    expect(screen.locator("#stats-recent")).to_have_text("2")
+    expect(screen.locator("#stats-fastest")).to_have_text(re.compile(r"^1,[1-6] s$"))
+    screen.click("#show-code")
+    expect(screen.locator("#watch-code")).to_be_visible()
+    expect(screen.locator("#stats-recent")).to_have_count(0)
+    screen.click("#show-code")
+    expect(screen.locator("#watch-code")).to_be_hidden()
+    expect(screen.locator("#total")).to_be_visible()
+
+
+def photo_files(tmp_path):
+    return sorted(p.name for p in (tmp_path / "games").glob("*/photos/*.jpg"))
+
+
+def wait_for_photos(page, tmp_path, number, seconds):
+    for _ in range(int(seconds * 10)):
+        if len(photo_files(tmp_path)) >= number:
+            break
+        page.wait_for_timeout(100)
+    return photo_files(tmp_path)
+
+
+def test_second_phone_as_a_camera(run_server, open_device, tmp_path):
+    port = run_server()
+    remote, camera = open_device(port), open_device(port)
+    start(remote)
+    join(camera, "camera")
+    first = wait_for_photos(camera, tmp_path, 1, 5)
+    assert first == ["0000_z0001_cisza_kamera-1.jpg"]
+    expect(camera.locator("#photos-count")).to_have_text("1")
+    expect(camera.locator("body")).to_have_attribute("data-camera", "live")
+
+    remote.click("#big")
+    remote.wait_for_timeout(500)
+    remote.click("#big")
+    names = wait_for_photos(camera, tmp_path, 2, 5)
+    assert names[1:] == ["0002_z0002_kamera-1.jpg"]  # one photo for both clicks
+    camera.wait_for_timeout(1500)
+    assert len(photo_files(tmp_path)) == 2
+
+    [path] = (tmp_path / "games").glob("*/photos/0002*.jpg")
+    size = remote.evaluate(
+        """async data => {
+            const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+            const picture = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+            return [picture.width, picture.height];
+        }""",
+        base64.b64encode(path.read_bytes()).decode(),
+    )
+    entry = events(tmp_path)[-1]
+    assert (entry["type"], [entry["width"], entry["height"]]) == ("photo", size)
+    assert size[0] * size[1] >= 1920 * 1080
+
+    remote.click("#pause")
+    remote.wait_for_timeout(2500)
+    assert len(photo_files(tmp_path)) == 2
+
+
+def test_closed_camera_leaves_a_hole_on_the_remote(run_server, open_device, tmp_path):
+    port = run_server()
+    remote, camera, screen = open_device(port), open_device(port), open_device(port)
+    start(remote)
+    join(camera, "camera")
+    join(screen, "display")
+    assert wait_for_photos(camera, tmp_path, 1, 5)
+    expect(remote.locator("#no-camera")).to_be_hidden()
+    camera.close()
+    expect(remote.locator("#no-camera")).to_have_attribute("aria-label", "Brak kamery", timeout=15000)
+    expect(screen.locator("#no-camera")).to_be_visible()
+    remote.click("#big")  # the game goes on
+    count(remote, "1 element")
+
+
+def test_camera_that_changes_its_role_is_not_missed(run_server, open_device, tmp_path):
+    port = run_server()
+    remote, camera = open_device(port), open_device(port)
+    start(remote)
+    join(camera, "camera")
+    assert wait_for_photos(camera, tmp_path, 1, 5)
+    camera.click("#role")
+    view(camera, "join")
+    expect(camera.locator("body")).to_have_attribute("data-camera", "")
+    remote.wait_for_timeout(11500)
+    expect(remote.locator("#no-camera")).to_be_hidden()
+
+
+def test_photos_wait_on_the_phone_until_they_can_be_sent(run_server, open_device, tmp_path):
+    port = run_server()
+    remote, camera = open_device(port), open_device(port)
+    start(remote)
+    camera.route("**/photos/**", lambda route: route.abort())
+    join(camera, "camera")
+    remote.click("#big")
+    camera.wait_for_timeout(2500)
+    expect(camera.locator("#queue-count")).to_have_text("2")
+    assert photo_files(tmp_path) == []
+    camera.unroute("**/photos/**")
+    camera.reload()  # the waiting photos survive it
+    names = wait_for_photos(camera, tmp_path, 2, 8)
+    assert names[:2] == ["0000_z0001_cisza_kamera-1.jpg", "0001_z0002_kamera-1.jpg"]
+
+
+def test_laptop_is_a_camera_a_display_and_a_space_bar_remote(run_server, open_device, tmp_path):
+    port = run_server()
+    laptop = open_device(port, 1200, 800)
+    start(laptop)
+    laptop.go_back()
+    join(laptop, "display")
+    laptop.click("#display-camera")
+    expect(laptop.locator("#display-camera")).to_have_text("Wyłącz kamerę")
+    assert wait_for_photos(laptop, tmp_path, 1, 5)
+    laptop.keyboard.press("Space")
+    expect(laptop.locator("#display-count")).to_have_text("1 element")
+    assert wait_for_photos(laptop, tmp_path, 2, 5)[-1] == "0001_z0002_kamera-1.jpg"
+    laptop.reload()  # it remembers that it is also a camera
+    expect(laptop.locator("#display-camera")).to_have_text("Wyłącz kamerę")
+    laptop.keyboard.press("Space")
+    assert len(wait_for_photos(laptop, tmp_path, 3, 6)) >= 3
+
+
+def test_device_without_a_camera_says_so(run_server, open_device):
+    port = run_server()
+    refused = "navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', window.denied ?? 'NotAllowedError'); };"
+    page = open_device(port, script=refused)
+    start(page)
+    page.go_back()
+    join(page, "camera")
+    expect(page.locator("#camera-problem")).to_have_text("Brak zgody na kamerę")
+    page.evaluate("window.denied = 'NotFoundError'")
+    page.click("#camera")
+    expect(page.locator("#camera-problem")).to_have_text("Nie ma tu kamery")
 
 
 def test_double_tap_on_start_does_not_count_a_piece(run_server, open_device):

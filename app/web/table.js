@@ -50,21 +50,31 @@ export class Table extends EventTarget {
   #receivedAt = 0;
   #pending = load('pending', []);
 
-  constructor(roles) {
+  /* `describe()` returns what the brain should know about this device: { roles, camera_failed }. */
+  constructor(describe) {
     super();
-    this.roles = roles;
+    this.described = '';
     this.ready = false; // true after the first welcome
     this.sound = load('sound', null);
     this.link = new Link({
       hello: () => ({
         device,
-        roles: this.roles(),
+        ...this.#remember(describe()),
         sound: this.sound,
         pending: this.#pending.map(action => action.id),
       }),
       onMessage: message => this.#receive(message),
       onStatus: () => this.#changed(),
     });
+    /* Tells the brain when the role or the camera of this device has changed. */
+    this.introduce = () => {
+      if (this.connected && this.described !== JSON.stringify(describe())) this.link.introduce();
+    };
+  }
+
+  #remember(description) {
+    this.described = JSON.stringify(description);
+    return description;
   }
 
   get connected() { return this.link.connected; }
@@ -92,6 +102,7 @@ export class Table extends EventTarget {
       this.#accept(message);
       this.ready = true;
       for (const action of this.#pending) this.link.send(action);
+      queueMicrotask(this.introduce); // something may have changed while the answer was on its way
     } else if (message.type === 'ack') {
       const action = this.#pending.find(({ id }) => id === message.id);
       this.#keep(this.#pending.filter(({ id }) => id !== message.id));
@@ -101,6 +112,8 @@ export class Table extends EventTarget {
       }
     } else if (message.type === 'state') {
       this.#accept(message);
+    } else if (message.type === 'take_photo') {
+      this.dispatchEvent(new CustomEvent('photo', { detail: message }));
     }
     if (message.type !== 'pong') this.#changed();
   }
