@@ -1,4 +1,5 @@
 import asyncio
+import os
 import threading
 
 import pytest
@@ -94,3 +95,11 @@ def open_device(browser):
 
     yield open_page
     assert errors == []
+
+
+def pytest_runtest_logreport(report):
+    """GitHub shows this next to the result of the run, also to people without an account."""
+    if report.failed and "GITHUB_ACTIONS" in os.environ:
+        reason = str(getattr(report.longrepr, "reprcrash", None) or report.longrepr)[-1500:]
+        reason = reason.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+        print(f"\n::error title={report.nodeid} ({report.when})::{reason}")
