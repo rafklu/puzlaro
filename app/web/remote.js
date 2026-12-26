@@ -7,7 +7,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const DURATION = 300;
 const HALF_TURN = 130; // as in app.css
 // Around the big piece: left or right, above or below.
-const PLACES = { undo: [-1, -1], role: [-1, -1], guest: [1, -1], finish: [-1, 1], pause: [1, 1] };
+const PLACES = { undo: [-1, -1], role: [-1, -1], finish: [-1, 1], pause: [1, 1] };
+const CODE_SIZE = 204;
 
 export function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -22,6 +23,7 @@ export class Remote {
   #frame = 0;
   #paused = null; // which side of the pieces is up
   #turning = false;
+  #code = null; // address of the QR code picture
   #layout = layoutFor(360, 640);
 
   /* `actions`: what to do for each piece, by its identifier.
@@ -34,10 +36,9 @@ export class Remote {
         if (event.key === 'Enter' && !event.repeat) { event.preventDefault(); action(); }
       });
     }
-    $('big').setAttribute('aria-label', t('remote.piece'));
+    setText($('scan'), t('remote.scan'));
     this.label('undo', t('remote.undo'));
     this.label('role', t('role.change'));
-    this.label('guest', t('guest.piece'));
     new ResizeObserver(() => this.#fit()).observe($('jigsaw'));
   }
 
@@ -61,6 +62,10 @@ export class Remote {
     const label = view.paused ? t('remote.tapToResume') : pieces(view.count);
     setText($('count'), connected ? label : `${label}, ${t('remote.offline')}`);
     this.label('pause', t(view.paused ? 'remote.resume' : 'remote.pause'));
+    $('big').setAttribute('aria-label', t(view.paused ? 'remote.tapToResume' : 'remote.piece'));
+    const showsCode = view.paused && Boolean(this.#code);
+    for (const id of ['code', 'scan']) $(id).toggleAttribute('hidden', !showsCode);
+    for (const id of ['timer', 'count']) $(id).toggleAttribute('hidden', showsCode);
   }
 
   /* A pause shows the backs of the pieces, with other buttons on them. */
@@ -71,7 +76,7 @@ export class Remote {
       this.#turning = false;
       $('jigsaw').classList.toggle('back', this.#paused);
       $('undo').toggleAttribute('hidden', this.#paused);
-      for (const id of ['role', 'guest', 'finish']) $(id).toggleAttribute('hidden', !this.#paused);
+      for (const id of ['role', 'finish']) $(id).toggleAttribute('hidden', !this.#paused);
       // New buttons must first be laid out edge-on, or they would appear without turning.
       $('jigsaw').getBoundingClientRect();
       $('jigsaw').classList.remove('turning');
@@ -100,11 +105,10 @@ export class Remote {
     this.#place(id);
   }
 
-  /* The code is small, but a tap makes it big. Without an address there is only the label. */
-  showCode(url) {
-    $('guest-code').toggleAttribute('hidden', !url);
-    $('guest').querySelector('text').toggleAttribute('hidden', Boolean(url));
-    if (url) $('guest-code').setAttribute('href', url);
+  /* The code for guests, shown on the big piece in a pause. Without it the timer stays there. */
+  setCode(code) {
+    this.#code = code;
+    if (code && $('code').getAttribute('href') !== code) $('code').setAttribute('href', code);
   }
 
   #place(id) {
@@ -114,10 +118,6 @@ export class Remote {
     for (const span of $(id).querySelectorAll('tspan')) {
       span.setAttribute('x', x);
       span.setAttribute('y', y + Number(span.dataset.shift));
-    }
-    if (id === 'guest') {
-      $('guest-code').setAttribute('x', x - 44);
-      $('guest-code').setAttribute('y', y - 44);
     }
   }
 
@@ -131,6 +131,8 @@ export class Remote {
     const place = (element, x, y) => { element.setAttribute('x', x); element.setAttribute('y', y); };
     place($('timer'), middle, centre + 22);
     place($('count'), middle, centre + 58);
+    place($('code'), middle - CODE_SIZE / 2, centre - 118);
+    place($('scan'), middle, centre + 112);
     for (const id of Object.keys(PLACES)) {
       this.#place(id);
       const [column, row] = PLACES[id];
@@ -158,7 +160,7 @@ export class Remote {
   #draw(shape) {
     this.#drawn = shape;
     const d = outlines(shape, this.#layout, this.#neighbours);
-    for (const id of ['big', 'undo', 'guest', 'finish', 'pause']) $(id).firstChild.setAttribute('d', d[id]);
+    for (const id of ['big', 'undo', 'finish', 'pause']) $(id).firstChild.setAttribute('d', d[id]);
     $('role').firstChild.setAttribute('d', d.undo);
     $('seams').setAttribute('d', d.seams);
     $('cut').setAttribute('d', d.around);

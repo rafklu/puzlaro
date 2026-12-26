@@ -215,23 +215,23 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
     page = context.new_page()
     page.goto(f"http://puzlaro.local:{port}/")
     start(page)
-    guest = page.locator("#guest")
-    expect(guest).to_be_hidden()
+    code = page.locator("#code")
+    expect(code).to_be_hidden()
     page.click("#pause")
-    expect(page.locator("#guest-code")).to_be_visible()
-    assert "puzlaro.local" in page.locator("#guest-code").get_attribute("href")
-    expect(guest.locator("text")).to_be_hidden()
-    guest.click()
-    big = page.locator("#guest-dialog img")
-    expect(big).to_be_in_viewport(ratio=1)
-    page.wait_for_function("document.querySelector('#guest-dialog img').naturalWidth > 0")
-    assert big.bounding_box()["width"] > 250
-    page.click("text=Zamknij")
-    expect(big).to_be_hidden()
-    guest.click()
-    page.evaluate("document.getElementById('pause').dispatchEvent(new MouseEvent('click'))")
-    expect(big).to_be_hidden()  # the game went on, so the code makes way
-    expect(guest).to_be_hidden()
+    expect(code).to_be_in_viewport(ratio=1)
+    expect(page.locator("#timer")).to_be_hidden()
+    assert "puzlaro.local" in code.get_attribute("href")
+    page.wait_for_timeout(500)
+    box, piece = code.bounding_box(), page.locator("#big path").first.bounding_box()
+    assert box["width"] == pytest.approx(box["height"], abs=1)
+    assert box["width"] > piece["width"] * 0.55
+    assert page.locator("#big").evaluate("g => getComputedStyle(g).transform") in (
+        "none",
+        "matrix(1, 0, 0, 1, 0, 0)",
+    )  # not tilted
+    page.click("#big")
+    expect(code).to_be_hidden()
+    expect(page.locator("#count")).to_have_text("0 elementów")
 
 
 @pytest.mark.parametrize(
@@ -256,7 +256,7 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
                 assert box["x"] + box["width"] < outline["x"] + outline["width"]
                 if piece != "big":  # tabs of the neighbours may take up both sides
                     assert box["width"] < size * 0.66
-        for piece in {"undo", "role", "guest", "finish"} - set(pieces):
+        for piece in {"undo", "role", "finish"} - set(pieces):
             expect(page.locator(f"#{piece}")).to_be_hidden()
 
     check("big", "undo", "pause")
@@ -269,9 +269,9 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
     page.wait_for_timeout(500)  # the pieces turn over
     back = [colour(".board"), colour(".big-piece"), colour(".control-piece")]
     assert not set(front) & set(back)
-    check("big", "role", "guest", "finish", "pause")
+    check("big", "role", "finish", "pause")
     page.click("#finish")
-    check("big", "role", "guest", "finish", "pause")
+    check("big", "role", "finish", "pause")
     page.mouse.move(width / 2, height / 2)
     page.mouse.wheel(0, 500)
     page.wait_for_timeout(500)

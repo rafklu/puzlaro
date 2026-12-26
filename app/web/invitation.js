@@ -7,11 +7,17 @@ function element(tag, properties = {}, ...children) {
   return result;
 }
 
+/* `url` is null when the brain does not know its address yet, `code` is the picture. */
+export async function loadInvitation() {
+  const { url, editable } = await (await fetch('/invitation')).json();
+  return { url, editable, code: url && codeFor(url) };
+}
+
+const codeFor = url => `/invitation.svg?url=${encodeURIComponent(url)}`;
+
 export class Invitation {
-  /* `onCode(address of the picture or null)` is called whenever the code changes. */
-  constructor(container, onCode = () => {}) {
+  constructor(container) {
     this.container = container;
-    this.onCode = onCode;
     this.visible = false;
   }
 
@@ -22,18 +28,16 @@ export class Invitation {
 
   async #load() {
     try {
-      this.#render(await (await fetch('/invitation')).json());
+      this.#render(await loadInvitation());
     } catch {
       this.visible = false; // try again on the next change
     }
   }
 
   #render({ url, editable }) {
-    const code = url && `/invitation.svg?url=${encodeURIComponent(url)}`;
-    this.onCode(code);
     if (!url) { this.#ask(); return; }
     const box = element('div', { className: 'invitation' },
-      element('img', { src: code, alt: t('guest.qr') }),
+      element('img', { src: codeFor(url), alt: t('guest.qr') }),
       element('p', {}, t('guest.scan'), element('br'), url));
     this.container.replaceChildren(box);
     if (editable) {

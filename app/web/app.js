@@ -1,5 +1,5 @@
 import { duration, pieces, t, translatePage } from '/i18n.js';
-import { Invitation } from '/invitation.js';
+import { Invitation, loadInvitation } from '/invitation.js';
 import { Remote, setText } from '/remote.js';
 import { play, unlock } from '/sound.js';
 import { load, save } from '/store.js';
@@ -19,16 +19,14 @@ let greeted = false;
 // The display also counts pieces, with the space bar.
 const rolesNow = () => ({ remote: ['remote'], camera: ['camera'], display: ['display', 'remote'] })[role?.name] ?? [];
 const table = new Table(rolesNow);
-const guestDialog = $('guest-dialog');
 const remote = new Remote({
   big: pressPiece,
   undo: () => act('undo'),
   pause: togglePause,
   role: leaveRole,
-  guest: () => guestDialog.showModal(),
   finish: confirmed(text => remote.label('finish', text)),
 }, () => render());
-const guestInvitation = new Invitation(guestDialog.querySelector('[data-invitation]'), code => remote.showCode(code));
+let codeScreen = ''; // the screen for which the QR code was loaded last
 const displayInvitation = new Invitation(document.querySelector('[data-for=display] [data-invitation]'));
 
 function act(type) {
@@ -128,9 +126,12 @@ function render() {
     $('display-notice').hidden = !view.paused && view.status !== 'idle';
     setText($('display-notice'), t(view.paused ? 'display.paused' : 'display.idle'));
   }
-  const guestsWelcome = name === 'remote' && view.paused;
-  guestInvitation.show(guestsWelcome);
-  if (!guestsWelcome && guestDialog.open) guestDialog.close();
+  // Loaded in advance, so that it is ready when the pieces turn, and again in every pause.
+  const screen = name === 'remote' ? `${name} ${view.paused}` : '';
+  if (screen !== codeScreen) {
+    codeScreen = screen;
+    if (screen) loadInvitation().then(({ code }) => { remote.setCode(code); render(); }, () => { codeScreen = ''; });
+  }
   displayInvitation.show(name === 'display');
 }
 
@@ -158,7 +159,7 @@ addEventListener('popstate', event => {
 /* The space bar counts wherever the focus is, so a click on "Cofnij" before it does no harm. */
 addEventListener('keydown', event => {
   const counts = ['remote', 'display'].includes(document.body.dataset.view);
-  if (event.key !== ' ' || !counts || event.target.closest?.('input, dialog')) return;
+  if (event.key !== ' ' || !counts || event.target.matches?.('input')) return;
   event.preventDefault();
   document.activeElement?.blur();
   if (!event.repeat) pressPiece();

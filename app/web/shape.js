@@ -1,8 +1,8 @@
 /* The remote as a jigsaw: a grid of equal square pieces.
 
        column   0    1
-   row 0       [U]  [G]      U  "Cofnij", in a pause "Zmień rolę";  G  in a pause the QR code
-   row 1       [B]  [B]      B  the big button, made of four pieces
+   row 0       [U]           U  "Cofnij", in a pause "Zmień rolę"
+   row 1       [B]  [B]      B  the big button, made of four pieces, in a pause the QR code
    row 2       [B]  [B]
    row 3       [F]  [P]      F  in a pause "Zakończ grę";  P  "Pauza" or "Wznów"
 
@@ -149,7 +149,6 @@ export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT), neighbour = n
     big: outline(RIM.slice(0, 4), RIM.slice(4)),
     seams: SEAMS.map(line).join(''),
     undo: outline(['h0,0', 'v1,0'], ['h0,1', 'v0,0']),
-    guest: outline(['h1,0', 'v2,0'], ['h1,1', 'v1,0']),
     finish: outline(['h0,3', 'v1,3'], ['h0,4', 'v0,3']),
     pause: outline(['h1,3', 'v2,3'], ['h1,4', 'v1,3']),
     around,
