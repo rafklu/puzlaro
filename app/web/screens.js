@@ -19,7 +19,7 @@ function halves(text) {
 function corner(id, place, text, press, tone = 'yellow') {
   const parts = halves(text);
   const longest = Math.max(...parts.map(part => part.length));
-  const size = longest > 9 ? 18 : longest > 8 ? 20 : 22;
+  const size = longest > 9 ? 17 : longest > 8 ? 19 : 21;
   const lines = parts.map((part, i) => ({
     text: part, size, dy: parts.length === 1 ? 8 : i * 27 - 5,
   }));
@@ -75,7 +75,7 @@ function counter(id, text) {
   const [number, word] = text.split(' ');
   return {
     id, place: 'bottomLeft', tone: 'none', label: text,
-    lines: [{ id: `${id}-count`, text: number, size: 40, dy: 8 }, { id: `${id}-word`, text: word, size: 18, dy: 32 }],
+    lines: [{ id: `${id}-count`, text: number, size: 34, dy: 8 }, { id: `${id}-word`, text: word, size: 17, dy: 32 }],
   };
 }
 
@@ -123,7 +123,7 @@ function middleBefore({ view, connected, starting, onPlay }, watching) {
   }
   return {
     label: t('start.play'), press: onPlay, disabled: !connected || starting,
-    lines: [{ text: t('start.play'), size: 48, dy: 12 }, ...lastResult(view)],
+    lines: [{ text: t('start.play'), size: 46, dy: 12 }, ...lastResult(view)],
   };
 }
 
@@ -170,7 +170,7 @@ function cornersOfPause({ view, sure, onRole, onFinish, onPause }, counts) {
 function middleOfGame({ view, keys, onPiece }, counts, note) {
   const time = duration(view.piece_ms);
   const lines = [
-    { id: 'timer', text: time, size: { 4: 100, 5: 88 }[time.length] ?? 62, dy: 22 },
+    { id: 'timer', text: time, size: { 4: 100, 5: 80, 7: 60 }[time.length] ?? 52, dy: 22 },
     { id: 'count', text: pieces(view.count), size: 20, dy: 58 },
   ];
   if (note) lines.push({ ...note, size: 17, dy: 84 });
@@ -237,7 +237,7 @@ function statistics(stats) {
   return values.flatMap(([name, value], i) => {
     const [dx, dy] = places[i];
     return [
-      { id: `stats-${name}`, text: String(value), size: 34, dx, dy },
+      { id: `stats-${name}`, text: String(value), size: 28, dx, dy },
       ...halves(t(`stats.${name}`)).map((text, line) => ({ text, size: 16, dx, dy: dy + 24 + line * 19 })),
     ];
   });

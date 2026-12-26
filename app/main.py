@@ -32,6 +32,7 @@ log = logging.getLogger("puzlaro")
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("font/woff2", ".woff2")
 
 SSE_KEEPALIVE = 10
 TICK = 0.2

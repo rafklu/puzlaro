@@ -12,7 +12,8 @@ main { position: relative; }
 #jigsaw g { fill: var(--ink); outline: none; -webkit-tap-highlight-color: transparent; }
 #jigsaw g[role=button] { cursor: pointer; }
 #jigsaw g:focus-visible .face { stroke: var(--ink); }
-#jigsaw text { text-anchor: middle; pointer-events: none; }
+/* Digits of equal width, so that the timer does not move when they change. */
+#jigsaw text { text-anchor: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
 #jigsaw image { pointer-events: none; clip-path: inset(0 round 12px); }
 #jigsaw :is(.tone-blue, .tone-red, .tone-none, .tone-hole, .tone-window) { fill: #fff; }
 /* Text over the live picture has an outline, because the picture may have any colour. */

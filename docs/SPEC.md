@@ -201,7 +201,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
 - **A pause turns the pieces over**, all at once and without an animation. They show their grey cardboard side, so it is clear at a glance that the game has stopped. This is the only change of colour. "Wznów" stays yellow, because it leads back to the game. A tap on the QR code does nothing. The piece count is white, because it only informs, while everything that can be pressed has dark text. No time is shown during a pause.
 - Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
-- Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.
+- Font: Rubik everywhere, weight 400 for longer texts and 500 for titles, buttons, numbers and everything on the pieces. The files are in `app/web/fonts/`, so nothing is downloaded from the internet. Fredoka, chosen earlier for titles, has no ą, ć, ę, ń, ś, ź and ż. The digits have equal width, so the timer stands still while it counts.
 - The shelf and settings are calm, and the box photo is the main element.
 - The difficulty map uses shades of one colour, from light (easy) to dark (hard).
 - The jigsaw looks the same in the light and the dark theme of the system. Animations are off when the system asks for reduced motion.
