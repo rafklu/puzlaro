@@ -820,27 +820,88 @@ def test_role_survives_a_reload_and_back_leads_to_the_choice(run_server, open_de
     view(page, "join")
 
 
-def test_shape_depends_only_on_the_game_and_the_piece_number(run_server, open_device):
+def test_shape_depends_only_on_the_number_of_pieces(run_server, open_device):
     page = open_device(run_server())
     result = page.evaluate(
         """async () => {
-            const { outlines, shapesOf } = await import('/shape.js');
-            const [a, b, other] = [shapesOf('one'), shapesOf('one'), shapesOf('two')];
+            // Two copies: one device joins late, the other counts from the start.
+            const [late, early] = [await import('/shape.js?late'), await import('/shape.js?early')];
             const rim = ['h0,1', 'h1,1', 'v2,1', 'v2,2', 'h1,3', 'h0,3', 'v0,2', 'v0,1'];
-            const last = a(200);  // one remote joins late, the other counts from the start
+            const last = late.outlines(late.shapeAfter(200));
             let fewest = rim.length;
-            for (let n = 1; n <= 200; n++) {
-                const turned = rim.filter(name => b(n)(name).s !== b(n - 1)(name).s).length;
-                fewest = Math.min(fewest, turned);
+            for (let n = 1; n <= 1001; n++) {  // also when the shapes start again
+                const [now, before] = [early.shapeAfter(n), early.shapeAfter(n - 1)];
+                fewest = Math.min(fewest, rim.filter(name => now(name).s !== before(name).s).length);
             }
-            return {
-                same: ['big', 'around'].every(
-                    part => outlines(last)[part] === outlines(b(200))[part]
-                ),
-                differs: outlines(last).big !== outlines(other(200)).big,
-                fewest,
-            };
+            const same = early.outlines(early.shapeAfter(200));
+            return { same: ['big', 'around'].every(part => last[part] === same[part]), fewest };
         }"""
     )
-    assert result["same"] and result["differs"]
+    assert result["same"]
     assert result["fewest"] >= 4  # every click is clearly visible
+
+
+# Lines of the jigsaw near the top of the screen, which no screen joins into bigger pieces.
+EDGES = """() => {
+    const cut = [...document.querySelectorAll('#cut, .cut')].find(line => line.getBoundingClientRect().width);
+    const { x, y } = cut.ownerSVGElement.getBoundingClientRect();
+    const scale = cut.ownerSVGElement.getBoundingClientRect().width / cut.ownerSVGElement.viewBox.baseVal.width;
+    return cut.getAttribute('d').split('M').slice(1).map(part => {
+        const numbers = part.match(/-?[\\d.]+/g).map(Number);
+        const points = [];
+        for (let i = 0; i < numbers.length; i += 2) {
+            points.push([x + scrollX + numbers[i] * scale, y + scrollY + numbers[i + 1] * scale]);
+        }
+        return points;
+    }).filter(points => points.every(([, y]) => y < 165));
+}"""
+
+
+def same_background(one, other):
+    assert len(one) == len(other) > 2
+    return all(
+        abs(a - b) < 2  # pages with texts are laid out in whole points
+        for line, twin in zip(one, other, strict=True)
+        for point, second in zip(line, twin, strict=True)
+        for a, b in zip(point, second, strict=True)
+    )
+
+
+def test_only_a_placed_piece_changes_the_background(run_server, open_device):
+    port = run_server()
+    phone, other = open_device(port), open_device(port)
+
+    def background(page=phone):
+        page.wait_for_timeout(400)  # the pieces move for 300 ms
+        return page.evaluate(EDGES)
+
+    start(phone)
+    join(other, "remote")
+    first = background()
+    phone.click("#big")
+    count(other, "1 element")
+    placed = background()
+    assert not same_background(first, placed)
+    assert same_background(placed, background(other))
+
+    phone.click("#undo")
+    count(phone, "0 elementów")
+    assert same_background(first, background())
+    phone.click("#big")
+    count(other, "1 element")
+    phone.click("#pause")
+    assert same_background(placed, background())
+    phone.reload()
+    expect(phone.locator("#finish")).to_be_visible()
+    assert same_background(placed, background())
+    phone.wait_for_timeout(SETTLED)
+    finish(phone)
+    view(phone, "ready")
+    assert same_background(placed, background())
+    phone.wait_for_timeout(SETTLED)
+    phone.click("#big")
+    count(phone, "0 elementów")
+    assert same_background(placed, background())  # another game
+    for path in ["/?shelf", "/trust.html", "/probe.html", "/puzzle.html", "/"]:
+        phone.goto(f"http://localhost:{port}{path}")
+        assert same_background(placed, background()), path

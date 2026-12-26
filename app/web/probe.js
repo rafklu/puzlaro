@@ -4,6 +4,7 @@ import { cameFromApp } from '/back.js';
 import { Board } from '/board.js';
 import { t, translatePage } from '/i18n.js';
 import { probe } from '/screens.js';
+import { load } from '/store.js';
 import { screenChanged } from '/taps.js';
 
 const TIMEOUT = 8000;
@@ -27,7 +28,7 @@ let asking = false; // how many sounds were heard
 
 function render() {
   board.show({
-    game: 'probe', count: 0,
+    placed: load('pieces', 0),
     pieces: probe({
       results, asking, watching: document.body.dataset.camera === 'live',
       onBack: () => { if (cameFromApp()) history.back(); else location.href = '/'; },

@@ -36,6 +36,7 @@ OPEN_PATHS = {
     "/sheet.js",
     "/back.js",
     "/shape.js",
+    "/store.js",
     "/puzlaro-ca.crt",
 }
 

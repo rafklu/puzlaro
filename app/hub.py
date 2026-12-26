@@ -241,6 +241,7 @@ class Hub:
             "state": self._state(connection, now),
             "cameras": self._camera_status(now)["working"],
             "next_puzzle": self.describe(self.brain.next_puzzle),
+            "pieces": self.brain.pieces,
         }
 
     def _state(self, connection: Connection, now: int) -> dict | None:

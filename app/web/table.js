@@ -48,6 +48,7 @@ export function predict(state, receivedAt, pending, now) {
 export class Table extends EventTarget {
   #state = null;
   #receivedAt = 0;
+  #pieces = null;
   #pending = load('pending', []);
 
   /* `describe()` returns what the brain should know about this device: { roles, camera_failed }. */
@@ -82,6 +83,13 @@ export class Table extends EventTarget {
   get connected() { return this.link.connected; }
 
   view() { return predict(this.#state, this.#receivedAt, this.#pending, this.link.now()); }
+
+  /* All the pieces ever placed on this server, with those that wait for a confirmation. Before the
+     brain answers, it is the number from the last visit. */
+  pieces() {
+    if (this.#pieces === null) return load('pieces', 0);
+    return this.#pieces + (this.view()?.count ?? 0) - (this.#state?.count ?? 0);
+  }
 
   start() {
     this.link.send({ type: 'start', id: newId(), utc_offset: -new Date().getTimezoneOffset() });
@@ -120,8 +128,9 @@ export class Table extends EventTarget {
     if (message.type !== 'pong') this.#changed();
   }
 
-  #accept({ state, cameras = 0, next_puzzle: nextPuzzle = null }) {
+  #accept({ state, cameras = 0, next_puzzle: nextPuzzle = null, pieces = 0 }) {
     this.#state = state;
+    this.#pieces = pieces;
     this.cameras = cameras;
     this.nextPuzzle = nextPuzzle;
     this.#receivedAt = this.link.now();

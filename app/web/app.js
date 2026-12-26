@@ -335,10 +335,10 @@ function render() {
   const pieces = piecesFor(name, view);
   const collection = pieces.some(piece => piece.place === 'item');
   document.body.toggleAttribute('data-empty', name === 'shelf' && !collection);
-  if (collection) gallery.show(pieces);
-  // On the shelf the shape of the pieces does not depend on the game.
-  else if (page && name === page.name) board.show({ game: 'shelf', count: 0, back, pieces });
-  else board.show({ game: view?.game ?? 'puzlaro', count: view?.count ?? 0, back, pieces });
+  const placed = table.pieces();
+  if (table.ready && placed !== load('pieces', null)) save('pieces', placed); // for the pages of their own
+  if (collection) gallery.show(pieces, placed);
+  else board.show({ placed, back, pieces });
 }
 
 /* After a reload, or on the way back from a page of its own. */

@@ -53,6 +53,28 @@ def test_repeated_start_does_not_open_another_game(brain):
     assert brain.start("s1", A, START) is False
 
 
+def test_only_a_placed_piece_changes_the_number_of_all_pieces(brain, tmp_path):
+    assert brain.pieces == 0
+    brain.start("s1", A, START)
+    first = brain.current.game.id
+    act(brain, "click", "c1", START + SECOND)
+    act(brain, "click", "c1", START + SECOND)  # sent again
+    act(brain, "click", "c2", START + 2 * SECOND)
+    assert brain.pieces == 2
+    act(brain, "undo", "u1", START + 3 * SECOND)
+    act(brain, "undo", "u2", START + 3 * SECOND, B)  # nothing to take back
+    assert brain.pieces == 1
+    act(brain, "pause", "p", START + 4 * SECOND)
+    act(brain, "finish", "f", START + 5 * SECOND)
+    brain.start("s2", A, START + MINUTE)
+    assert brain.pieces == 1
+    brain.act(first, "click", "late", B, START + 2 * SECOND, START + MINUTE)
+    act(brain, "click", "c3", START + MINUTE + SECOND)
+    assert brain.pieces == 3
+    brain.discard(first, START + 2 * MINUTE)
+    assert brain.pieces == Brain(Storage(tmp_path)).pieces == 3
+
+
 def test_restart_keeps_the_state(brain, tmp_path):
     brain.start("s", A, START)
     act(brain, "click", "c1", START + SECOND)

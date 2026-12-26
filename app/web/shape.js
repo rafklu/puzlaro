@@ -8,8 +8,9 @@
 
    Orange pieces fill the rest and run off the screen. An edge is named by its cell:
    `h0,1` is the top of the cell in column 0, row 1, and `v0,1` is its left side.
-   A shape is a function from the name of an edge to its form. It depends only on the
-   game and the piece number, so all the pieces look the same on every remote. */
+   A shape is a function from the name of an edge to its form. It depends only on
+   the number of pieces placed so far, so it is the same on every device and every screen, and
+   it changes only when somebody places a piece or takes it back. */
 
 export const SIZE = 150;
 // The picture is at least this big, so that all five places fit on the screen.
@@ -20,6 +21,8 @@ const RIM = ['h0,1', 'h1,1', 'v2,1', 'v2,2', 'h1,3', 'h0,3', 'v0,2', 'v0,1'];
 const SEAMS = ['v1,1', 'v1,2', 'h0,2', 'h1,2'];
 // So many sides of the big button turn over at least, so that a change is always visible.
 const LEAST_TURNED = 4;
+// Then the shapes come again from the first one, so that there is no need to count to thousands.
+const ROUND = 1000;
 
 export function layoutFor(screenWidth, screenHeight) {
   const scale = Math.min(screenWidth / WIDTH, screenHeight / HEIGHT);
@@ -58,36 +61,46 @@ function remembered(make) {
   return name => (known[name] ??= make(name));
 }
 
-export function shapesOf(game) {
-  // Sides of the big button's tabs, piece by piece, to be sure that enough of them turn over.
-  const random = randomFrom(game);
-  const rims = [];
-  const shapes = {};
-  const rimAt = n => {
-    while (rims.length <= n) {
-      const last = rims.at(-1);
-      const next = {};
-      for (const name of RIM) {
-        next[name] = last
-          ? (random() < .6 ? -last[name] : last[name])
-          : (random() < .5 ? 1 : -1);
-      }
-      if (last) {
-        const shift = Math.floor(random() * RIM.length);
-        const same = RIM.map((_, i) => RIM[(i + shift) % RIM.length])
-          .filter(name => next[name] === last[name]);
-        const missing = LEAST_TURNED - (RIM.length - same.length);
-        for (const name of same.slice(0, Math.max(0, missing))) next[name] *= -1;
-      }
-      rims.push(next);
+// Sides of the big button's tabs, piece by piece, to be sure that enough of them turn over.
+const random = randomFrom('puzlaro');
+const rims = [];
+function rimAt(n) {
+  while (rims.length <= n) {
+    const last = rims.at(-1);
+    const next = {};
+    for (const name of RIM) {
+      next[name] = last
+        ? (random() < .6 ? -last[name] : last[name])
+        : (random() < .5 ? 1 : -1);
     }
-    return rims[n];
-  };
-  return n => (shapes[n] ??= remembered(name => {
-    const own = randomFrom(`${game} ${n} ${name}`);
+    if (last) {
+      const shift = Math.floor(random() * RIM.length);
+      const same = RIM.map((_, i) => RIM[(i + shift) % RIM.length])
+        .filter(name => next[name] === last[name]);
+      const missing = LEAST_TURNED - (RIM.length - same.length);
+      for (const name of same.slice(0, Math.max(0, missing))) next[name] *= -1;
+    }
+    rims.push(next);
+  }
+  return rims[n];
+}
+
+/* The shape after so many pieces placed in all the games. */
+export function shapeAfter(pieces) {
+  const n = pieces % ROUND;
+  return remembered(name => {
+    const own = randomFrom(`${n} ${name}`);
     const side = own() < .5 ? 1 : -1;
     return freshEdge(own, rimAt(n)[name] ?? side);
-  }));
+  });
+}
+
+/* The same shape for a drawing whose cell 0,0 is somewhere else on the screen. */
+export function shifted(shape, columns, rows) {
+  return name => {
+    const [column, row] = name.slice(1).split(',').map(Number);
+    return shape(`${name[0]}${column + columns},${row + rows}`);
+  };
 }
 
 function points([x1, y1, x2, y2], p) {
@@ -195,7 +208,8 @@ export function sheetOutlines(shape, layout, blocks) {
   const { columns, rows, left, top } = layout;
   const sided = name => {
     const edge = shape(name);
-    const column = name[0] === 'v' ? Number(name.slice(1).split(',')[0]) : null;
+    const [column, row] = name.slice(1).split(',').map(Number);
+    if (name[0] === 'h' || row < 0 || row >= rows) return edge;
     if (column === 0) return { ...edge, s: -1 };
     if (column === columns) return { ...edge, s: 1 };
     return edge;

@@ -7,7 +7,7 @@ import time
 
 import pytest
 from playwright.sync_api import expect
-from test_app_browser import SETTLED, count, events, finish, start, view
+from test_app_browser import EDGES, SETTLED, count, events, finish, same_background, start, view
 from test_contrast import CONTRAST
 
 JPEG = b"\xff\xd8\xff" + b"box"  # enough for the brain, no browser can show it
@@ -361,6 +361,31 @@ def test_details_can_be_read_on_every_photo(run_server, open_device, tmp_path, c
     assert page.evaluate("under => contrast('#fff', `rgb(${under})`)", seen) >= 4.5, seen
     if colour == "#000000":
         assert max(seen) < 120  # the photo is really there, not only the blue piece
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_shelf_changes_its_shape_only_after_a_piece(run_server, open_device, tmp_path, width):
+    put(tmp_path, "cat", "Kot", 500, placed=3)
+    put(tmp_path, "dog", "Pies", 500)
+    port = run_server()
+    reader, player = open_device(port, width), open_device(port)
+    view(reader, "join")
+    reader.wait_for_timeout(SETTLED)  # a new device learns the number of pieces only now
+    before = reader.evaluate(EDGES)
+    open_shelf(reader)
+    reader.wait_for_selector("#gallery .cover")
+    assert same_background(before, reader.evaluate(EDGES))
+    start(player)
+    assert same_background(before, reader.evaluate(EDGES))
+
+    lines = reader.locator("#gallery .cut")
+    shape = lines.get_attribute("d")
+    puzzle = reader.locator("#gallery .cover").first.element_handle()
+    player.click("#big")
+    expect(lines).not_to_have_attribute("d", shape)
+    assert puzzle.evaluate("element => element.isConnected")  # somebody may be pressing it
+    player.click("#undo")
+    expect(lines).to_have_attribute("d", shape)
 
 
 def test_photos_below_the_screen_wait_until_somebody_scrolls(run_server, open_device, tmp_path):

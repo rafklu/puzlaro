@@ -2,7 +2,7 @@
    a screen only says what lies on which piece (see screens.js), and the board draws it.
    Motion as in docs/remote-model.html. */
 import { Cover } from '/cover.js';
-import { blend, layoutFor, outlines, shapesOf } from '/shape.js';
+import { blend, layoutFor, outlines, shapeAfter } from '/shape.js';
 import { create, pressable, set, setText } from '/svg.js';
 
 const DURATION = 300;
@@ -17,9 +17,7 @@ export class Board {
   #svg;
   #items = new Map(); // piece identifier -> its elements and last description
   #layout = layoutFor(360, 640);
-  #shapes = null;
-  #game = null;
-  #count = null;
+  #placed = null;
   #shape = null;
   #outlines = null;
   #frame = 0;
@@ -30,7 +28,7 @@ export class Board {
     new ResizeObserver(() => this.#fit()).observe(svg);
   }
 
-  /* game, count: decide about the shape of all the pieces, the same on every device.
+  /* placed:      all the pieces placed so far. It decides about the shape, see shape.js.
      back:        shows the grey side of the board.
      pieces:      [{ id, place, tone, lines, image, cover, label, press, disabled }]
        place      'big', 'topLeft', 'topRight', 'bottomLeft' or 'bottomRight'
@@ -42,15 +40,10 @@ export class Board {
        image      { id, href, size, dy }, dy from the middle of the piece to the top edge
        cover      a photo and a bar with texts, only on the big piece, see cover.js
        press      what to do on a tap; a piece without it is not a button */
-  show({ game, count, back = false, pieces }) {
-    if (game !== this.#game) {
-      this.#game = game;
-      this.#shapes = shapesOf(game);
-      this.#count = null;
-    }
-    if (count !== this.#count) {
-      this.#count = count;
-      this.#moveTo(this.#shapes(count));
+  show({ placed, back = false, pieces }) {
+    if (placed !== this.#placed) {
+      this.#placed = placed;
+      this.#moveTo(shapeAfter(placed));
     }
     this.#svg.classList.toggle('back', back);
     const shown = new Set(pieces.map(piece => piece.id));

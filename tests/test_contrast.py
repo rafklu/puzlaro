@@ -34,7 +34,7 @@ ON_PIECES = f"""async ([name, given, state]) => {{
     const svg = document.getElementById('jigsaw');
     svg.querySelectorAll(':scope > g').forEach(group => group.remove());
     new (await import('/board.js')).Board(svg).show({{
-        game: 'g', count: 5, back: pieces.some(piece => piece.tone === 'back'), pieces,
+        placed: 5, back: pieces.some(piece => piece.tone === 'back'), pieces,
     }});
     const style = element => getComputedStyle(element);
     return [...svg.querySelectorAll('g:not([hidden]) > text')].map(text => {{

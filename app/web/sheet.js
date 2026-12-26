@@ -6,7 +6,8 @@
 
    A big piece can lie above the sheet: data-place="big". */
 import '/back.js';
-import { SIZE, layoutFor, shapesOf, sheetOutlines } from '/shape.js';
+import { SIZE, layoutFor, shapeAfter, sheetOutlines, shifted } from '/shape.js';
+import { load } from '/store.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const FADE = SIZE / 5; // as on the big button: a tenth of its two pieces
@@ -18,7 +19,7 @@ const $ = id => document.getElementById(id);
 const svg = $('backdrop');
 const sheet = document.querySelector('main');
 const text = $('text');
-const shape = shapesOf(location.pathname)(0);
+const shape = shapeAfter(load('pieces', 0)); // as on the screen from which we came
 const pieces = [...document.querySelectorAll('.piece')].map(element => {
   const face = document.createElementNS(SVG, 'path');
   const seams = document.createElementNS(SVG, 'path');
@@ -70,7 +71,7 @@ function fit() {
   };
   svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
   const blocks = shown.map(({ element }) => blockOf(element, columns, rows, lead));
-  const d = sheetOutlines(shape, layout, blocks);
+  const d = sheetOutlines(shifted(shape, 1 - columns / 2, 1 + lead), layout, blocks);
   $('cut').setAttribute('d', d.around);
   $('face').setAttribute('d', d.face);
   for (const { face, seams } of pieces) { face.setAttribute('d', ''); seams.setAttribute('d', ''); }

@@ -81,6 +81,9 @@ class Brain:
         self._decided = False  # somebody chose the next puzzle, or decided that there is none
         self.to_continue: Callable[[], str | None] = lambda: None  # the shelf knows that
         records = [record for folder in storage.all() if (record := _load(folder))]
+        # All the pieces ever placed here. It decides about the shape of the jigsaw on the screens, so
+        # neither a new game nor a forgotten one changes it.
+        self.pieces = sum(record.game.count for record in records)
         if records:
             self.current = max(records, key=lambda record: record.game.started_at)
         # Games that are not in memory do not change: puzzle and summary by the name of the game.
@@ -156,7 +159,10 @@ class Brain:
         if record is None or type not in ACTIONS:
             return Outcome.IGNORED
         at = max(record.game.started_at, min(at, now))
-        return record.add(Event(type, id, device, at, now))
+        before = record.game.count
+        outcome = record.add(Event(type, id, device, at, now))
+        self.pieces += record.game.count - before
+        return outcome
 
     def request_photo(self, reason: str, now: int) -> Request:
         """Give the next photo its number. The log then shows also photos that never came."""
