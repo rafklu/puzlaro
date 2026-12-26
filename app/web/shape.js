@@ -1,18 +1,18 @@
-/* The remote as a jigsaw: a grid of equal square pieces.
+/* The screen as a jigsaw: a grid of equal square pieces with five places for content.
 
-       column   0    1
-   row 0       [U]  [S]      U  "Cofnij", in a pause "Zmień rolę";  S  in a pause the piece count
-   row 1       [B]  [B]      B  the big button, made of four pieces, in a pause the QR code
-   row 2       [B]  [B]
-   row 3       [F]  [P]      F  in a pause "Zakończ grę";  P  "Pauza" or "Wznów"
+       column      0            1
+   row 0       topLeft      topRight
+   row 1       [ big: four pieces ]
+   row 2       [ joined together  ]
+   row 3       bottomLeft   bottomRight
 
    Orange pieces fill the rest and run off the screen. An edge is named by its cell:
    `h0,1` is the top of the cell in column 0, row 1, and `v0,1` is its left side.
    A shape is a function from the name of an edge to its form. It depends only on the
    game and the piece number, so all the pieces look the same on every remote. */
 
-const SIZE = 150;
-// The picture is at least this big, so that all our pieces fit on the screen.
+export const SIZE = 150;
+// The picture is at least this big, so that all five places fit on the screen.
 const WIDTH = 360;
 const HEIGHT = 640;
 
@@ -115,42 +115,84 @@ function curve(list) {
   return d;
 }
 
-export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT)) {
-  const { width, height, left, top } = layout;
+/* Draws edges of a grid whose cell 0,0 starts at `left`, `top`. */
+function pencil(shape, left, top) {
   const edge = name => {
     const [column, row] = name.slice(1).split(',').map(Number);
     const [x, y] = [left + column * SIZE, top + row * SIZE];
     const line = name[0] === 'h' ? [x, y, x + SIZE, y] : [x, y, x, y + SIZE];
     return points(line, shape(name));
   };
-  const line = name => {
-    const list = edge(name);
-    return `M${pair(list[0])}${curve(list)}`;
+  return {
+    line: name => {
+      const list = edge(name);
+      return `M${pair(list[0])}${curve(list)}`;
+    },
+    /* Closed outline from edges in clockwise order; the bottom and left ones run backwards. */
+    outline: (forward, backward) => {
+      const first = edge(forward[0]);
+      return `M${pair(first[0])}${curve(first)}`
+        + forward.slice(1).map(name => curve(edge(name))).join('')
+        + `${backward.map(name => curve(edge(name).reverse())).join('')}Z`;
+    },
   };
-  /* Closed outline from edges in clockwise order; the bottom and left ones run backwards. */
-  const outline = (forward, backward) => {
-    const first = edge(forward[0]);
-    return `M${pair(first[0])}${curve(first)}`
-      + forward.slice(1).map(name => curve(edge(name))).join('')
-      + `${backward.map(name => curve(edge(name).reverse())).join('')}Z`;
-  };
-  let around = '';
-  const columns = [Math.floor(-left / SIZE), Math.ceil((width - left) / SIZE)];
-  const rows = [Math.floor(-top / SIZE), Math.ceil((height - top) / SIZE)];
-  for (let column = columns[0]; column < columns[1]; column += 1) {
-    for (let row = rows[0]; row < rows[1]; row += 1) {
+}
+
+/* All the lines on the screen, except for those that `isInside` a joined group of pieces. */
+function linesAround({ width, height, left, top }, line, isInside) {
+  let d = '';
+  for (let column = Math.floor(-left / SIZE); column * SIZE < width - left; column += 1) {
+    for (let row = Math.floor(-top / SIZE); row * SIZE < height - top; row += 1) {
       for (const name of [`h${column},${row}`, `v${column},${row}`]) {
-        if (!SEAMS.includes(name)) around += line(name);
+        if (!isInside(name, column, row)) d += line(name);
       }
     }
   }
+  return d;
+}
+
+export function outlines(shape, layout = layoutFor(WIDTH, HEIGHT)) {
+  const { line, outline } = pencil(shape, layout.left, layout.top);
+  const cell = (c, r) => outline([`h${c},${r}`, `v${c + 1},${r}`], [`h${c},${r + 1}`, `v${c},${r}`]);
   return {
     big: outline(RIM.slice(0, 4), RIM.slice(4)),
     seams: SEAMS.map(line).join(''),
-    undo: outline(['h0,0', 'v1,0'], ['h0,1', 'v0,0']),
-    finish: outline(['h0,3', 'v1,3'], ['h0,4', 'v0,3']),
-    pause: outline(['h1,3', 'v2,3'], ['h1,4', 'v1,3']),
-    around,
+    topLeft: cell(0, 0),
+    topRight: cell(1, 0),
+    bottomLeft: cell(0, 3),
+    bottomRight: cell(1, 3),
+    around: linesAround(layout, line, name => SEAMS.includes(name)),
+  };
+}
+
+/* A sheet for longer texts: `columns` x `rows` pieces joined together. The tabs at its sides
+   always stick out, so that the whole width is left for the text. */
+export function sheetOutlines(shape, layout) {
+  const { columns, rows, left, top } = layout;
+  const sided = name => {
+    const edge = shape(name);
+    const column = name[0] === 'v' ? Number(name.slice(1).split(',')[0]) : null;
+    if (column === 0) return { ...edge, s: -1 };
+    if (column === columns) return { ...edge, s: 1 };
+    return edge;
+  };
+  const { line, outline } = pencil(sided, left, top);
+  const across = [...Array(columns).keys()];
+  const down = [...Array(rows).keys()];
+  const seams = names => names.map(line).join('');
+  return {
+    face: outline(
+      [...across.map(c => `h${c},0`), ...down.map(r => `v${columns},${r}`)],
+      [...across.map(c => `h${c},${rows}`).reverse(), ...down.map(r => `v0,${r}`).reverse()],
+    ),
+    // Only the ends of the lines between the joined pieces are visible, at each side of the sheet.
+    top: seams(across.slice(1).map(c => `v${c},0`)),
+    bottom: seams(across.slice(1).map(c => `v${c},${rows - 1}`)),
+    left: seams(down.slice(1).map(r => `h0,${r}`)),
+    right: seams(down.slice(1).map(r => `h${columns - 1},${r}`)),
+    around: linesAround(layout, line, (name, column, row) => (name[0] === 'h'
+      ? column >= 0 && column < columns && row > 0 && row < rows
+      : column > 0 && column < columns && row >= 0 && row < rows)),
   };
 }
 

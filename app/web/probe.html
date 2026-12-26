@@ -2,35 +2,54 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Puzlaro">
+<meta name="theme-color" content="#7d766c">
 <title data-i18n="probe.title">Puzlaro</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/help.css">
+<script type="module" src="/sheet.js"></script>
 <script type="module" src="/probe.js"></script>
 </head>
 <body>
+<svg id="backdrop" aria-hidden="true">
+  <defs>
+    <linearGradient id="fade-left" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-right" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-top" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade-bottom" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path id="cut"/>
+  <path class="face" id="face"/>
+  <path class="seams" id="seams-left" stroke="url(#fade-left)"/>
+  <path class="seams" id="seams-right" stroke="url(#fade-right)"/>
+  <path class="seams" id="seams-top" stroke="url(#fade-top)"/>
+  <path class="seams" id="seams-bottom" stroke="url(#fade-bottom)"/>
+</svg>
 <main>
+<div id="text">
   <h1 data-i18n="probe.title"></h1>
   <p id="localhost" data-i18n="probe.localhost" hidden></p>
   <ul class="results" id="results" aria-live="polite"></ul>
-  <button id="camera" data-i18n="probe.camera"></button>
+  <button class="main" id="camera" data-i18n="probe.camera"></button>
   <video id="preview" playsinline muted hidden></video>
-  <button id="sound" data-i18n="probe.sound"></button>
+  <button class="main" id="sound" data-i18n="probe.sound"></button>
   <fieldset id="heard" hidden>
     <legend data-i18n="probe.soundQuestion"></legend>
-    <button data-heard="2" data-i18n="probe.sound2"></button>
-    <button data-heard="1" data-i18n="probe.sound1"></button>
-    <button data-heard="0" data-i18n="probe.sound0"></button>
+    <button class="plain" data-heard="2" data-i18n="probe.sound2"></button>
+    <button class="plain" data-heard="1" data-i18n="probe.sound1"></button>
+    <button class="plain" data-heard="0" data-i18n="probe.sound0"></button>
   </fieldset>
-  <button id="again" data-i18n="probe.again"></button>
-  <a class="button" href="/trust.html" data-i18n="probe.trust"></a>
-  <a class="button" href="/" data-i18n="trust.back"></a>
+  <button class="plain" id="again" data-i18n="probe.again"></button>
+  <a class="button plain" href="/trust.html" data-i18n="probe.trust"></a>
+  <a class="button control" href="/" data-i18n="trust.back"></a>
   <p class="small"><span data-i18n="probe.mode"></span> <span id="mode"></span></p>
   <p class="small" id="agent"></p>
+</div>
 </main>
 </body>
 </html>

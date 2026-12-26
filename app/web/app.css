@@ -1,78 +1,40 @@
-/* Fredoka and Rubik are used when installed; the files are not in the image yet. */
-:root {
-  color-scheme: light dark;
-  --blue: #1f6fd0; --yellow: #f2a600; --orange: #f47230; --ink: #17161a; --red: #c62828;
-  --board-back: #7d766c; --piece-back: #d6d0c5; /* the cardboard side of the pieces */
-  --page: light-dark(#f4f1ec, #17161a);
-  --text: light-dark(#17161a, #f4f1ec);
-  --quiet: light-dark(#5d5a55, #b5b1aa);
-  --line: light-dark(#c9c4bb, #4a4750);
-}
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; min-height: 100dvh; background: var(--page); color: var(--text); font: 1.05rem/1.45 Rubik, system-ui, sans-serif;
-  padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
-main { max-width: 26rem; margin: 0 auto; }
-h1, button, .figures strong, #jigsaw { font-family: Fredoka, system-ui, sans-serif; font-weight: 500; }
-h1 { font-size: 2.2rem; line-height: 1.15; margin: 1.5rem 0 1rem; }
-button, input { font-size: 1.1rem; border-radius: 1rem; min-height: 3rem; }
-button { display: block; width: 100%; margin: .75rem 0; padding: .6rem 1rem; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-button:disabled { opacity: .5; }
-button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-.main { background: var(--blue); color: #fff; font-size: 1.8rem; min-height: 7rem; }
-.control { background: var(--yellow); color: var(--ink); font-size: 1.25rem; min-height: 4rem; }
-.plain { background: transparent; color: var(--text); border: 2px solid var(--line); }
-.row { display: flex; gap: .75rem; }
-.row > * { flex: 1; min-width: 0; }
-.links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: 2.5rem; font-size: .9rem; }
-a { color: inherit; }
-.hint, .label { color: var(--quiet); font-size: .95rem; }
-.notice { margin: .5rem 0; padding: .6rem 1rem; border-radius: 1rem; background: var(--yellow); color: var(--ink); text-align: center; }
-
-/* The remote fills the screen and never scrolls. */
-body[data-view=remote] { padding: 0; overflow: hidden; background: var(--orange); overscroll-behavior: none; }
-body[data-view=remote] main { max-width: none; }
+/* The jigsaw fills the screen and never scrolls. */
+body[data-surface=front] { background: var(--orange); }
+body[data-surface=back] { background: var(--board-back); }
+body:not([data-surface=page]) { overflow: hidden; overscroll-behavior: none; }
 #jigsaw { display: block; width: 100%; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-#jigsaw .label { font-size: 22px; fill: var(--ink); }
 .board { fill: var(--orange); }
-.big-piece { fill: var(--blue); }
-.control-piece { fill: var(--yellow); }
-#timer, #count { fill: #fff; }
-/* A pause shows the backs of all the pieces at once.
-   Only "Pauza" stays as it is, because it is also the way back to the game. */
 #jigsaw.back .board { fill: var(--board-back); }
-#jigsaw.back g:not(#pause) > :is(.big-piece, .control-piece) { fill: var(--piece-back); }
-#jigsaw.back :is(#timer, #count, #scan) { fill: var(--ink); }
-body[data-view=remote]:has(#jigsaw.back) { background: var(--board-back); }
-#jigsaw image { pointer-events: none; clip-path: inset(0 round 14px); }
-#jigsaw g { cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
-#jigsaw g:focus-visible path { stroke: var(--ink); }
-#jigsaw text { text-anchor: middle; pointer-events: none; }
-#jigsaw.back #finish.sure > .control-piece { fill: var(--red); }
-#jigsaw #finish.sure .label { fill: #fff; }
-.plain.sure { background: var(--red); border-color: var(--red); color: #fff; }
-#jigsaw #big[aria-disabled=true] { cursor: default; }
-/* White, because it only informs: what can be pressed has dark text. */
-#jigsaw #status { fill: #fff; cursor: default; }
 
+/* Text on a piece is dark when the piece is a button, and white when it only informs.
+   The main action and the question before ending are white on a strong colour. */
+#jigsaw g { fill: var(--ink); outline: none; -webkit-tap-highlight-color: transparent; }
+#jigsaw g[role=button] { cursor: pointer; }
+#jigsaw g:focus-visible .face { stroke: var(--ink); }
+#jigsaw text { text-anchor: middle; pointer-events: none; }
+#jigsaw image { pointer-events: none; clip-path: inset(0 round 12px); }
+#jigsaw .tone-blue, #jigsaw .tone-red, #jigsaw .tone-none { fill: #fff; }
+.tone-blue .face { fill: var(--blue); }
+.tone-yellow .face { fill: var(--yellow); }
+.tone-red .face { fill: var(--red); }
+.tone-back .face { fill: var(--piece-back); }
+.tone-none .face { stroke: none; }
+.disabled text { opacity: .6; }
+
+/* The display on a big screen. */
+body[data-surface=page] { background: var(--page); padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
+.page { max-width: 44rem; margin: 0 auto; }
+.page .control { font-size: 1.25rem; min-height: 4rem; }
+.notice { margin: .5rem 0; padding: .6rem 1rem; border-radius: 1rem; background: var(--yellow); color: var(--ink); text-align: center; }
+.figures { text-align: center; }
+.figures p { margin: .4rem 0; }
+.figures .label { display: block; }
+#display-total { font-size: 9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+#display-count { font-size: 3.5rem; }
+#display-piece { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .invitation { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; align-items: center; }
 .invitation img { width: 8rem; height: 8rem; border-radius: .75rem; background: #fff; }
 .invitation p { margin: 0; overflow-wrap: anywhere; }
 .address input { width: 100%; padding: 0 1rem; border: 2px solid var(--line); background: transparent; color: inherit; font-family: inherit; }
 .address label { display: block; margin-bottom: .4rem; }
-
-.figures { text-align: center; }
-.figures p { margin: .4rem 0; }
-.figures .label { display: block; }
-#display-total { font-size: 5rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.figure-count strong { font-size: 2.2rem; }
-#display-piece { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
-
 .offline { position: fixed; inset: auto 0 0; margin: 0; padding: .6rem 1rem max(.6rem, env(safe-area-inset-bottom)); background: var(--ink); color: #fff; text-align: center; font-size: .95rem; }
-.sr-only { position: absolute; top: 0; margin: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-
-@media (min-width: 48rem) {
-  body[data-view=display] main { max-width: 44rem; }
-  body[data-view=display] #display-total { font-size: 9rem; }
-  body[data-view=display] .figure-count strong { font-size: 3.5rem; }
-}

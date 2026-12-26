@@ -27,7 +27,10 @@ OPEN_PATHS = {
     "/trust.js",
     "/i18n.js",
     "/i18n/pl.json",
-    "/style.css",
+    "/base.css",
+    "/help.css",
+    "/sheet.js",
+    "/shape.js",
     "/puzlaro-ca.crt",
 }
 

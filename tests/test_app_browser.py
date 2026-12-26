@@ -43,15 +43,24 @@ def shape(page):
     return page.locator("#big path").first.get_attribute("d")
 
 
+SETTLED = 450  # just after joining, a second tap of a double tap is ignored
+
+
 def start(page):
     page.click("#play")
     view(page, "remote")
+    page.wait_for_timeout(SETTLED)
 
 
 def join(page, role):
     view(page, "join")
-    page.click(f"[data-role={role}]")
+    page.click(f"#join-{role}")
     view(page, role)
+    page.wait_for_timeout(SETTLED)
+
+
+def fill(page, selector):
+    return page.locator(selector).first.evaluate("element => getComputedStyle(element).fill")
 
 
 def events(tmp_path):
@@ -86,15 +95,16 @@ def test_two_remotes(run_server, open_device):
     a.wait_for_timeout(300)
     count(a, "1 element")
 
+    before = a.locator("#timer").text_content()
     b.click("#pause")
     expect(a.locator("#count")).to_have_text("Dotknij, by wznowić")
     expect(a.locator("#finish")).to_be_visible()
     expect(a.locator("#undo")).to_be_hidden()
-    stopped = a.locator("#timer").text_content()
-    a.wait_for_timeout(1300)
-    assert a.locator("#timer").text_content() == stopped
+    a.wait_for_timeout(3000)
     a.click("#big")
     count(b, "1 element")
+    after = a.locator("#timer").text_content()
+    assert int(after[-2:]) - int(before[-2:]) <= 1  # the timer stood still
     expect(b.locator("#finish")).to_be_hidden()
     expect(b.locator("#undo")).to_be_visible()
 
@@ -177,7 +187,7 @@ def test_computer_asks_for_the_address_once(run_server, open_device):
     start(laptop)
     laptop.go_back()
     join(laptop, "display")
-    panel = laptop.locator("[data-for=display] [data-invitation]")
+    panel = laptop.locator("[data-invitation]")
     for wrong in ("localhost", "example.com", "8.8.8.8"):
         panel.locator("input").fill(wrong)
         panel.locator("button").click()
@@ -207,7 +217,7 @@ def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
     finish.click()
     view(a, "start")
     view(b, "start")
-    expect(b.locator("#last")).to_have_text(re.compile(r"^Ostatnia gra: 1 element, 0:0\d$"))
+    expect(b.locator("#last")).to_have_text(re.compile(r"^1 element, 0:0\d$"))
     expect(b.locator("#return")).to_be_hidden()
 
 
@@ -230,15 +240,12 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
     expect(page.locator("#status-count")).to_have_text("1")
     expect(page.locator("#status-word")).to_have_text("element")
 
-    def colour(selector):
-        return page.locator(selector).evaluate("element => getComputedStyle(element).fill")
-
-    assert colour("#status-count") != colour("#role tspan >> nth=0")
+    assert fill(page, "#status-count") != fill(page, "#role text")
     widest = page.evaluate(
         """() => {
             const number = document.getElementById('status-count').cloneNode();
             number.textContent = '8888';
-            document.querySelector('#status text').append(number);
+            document.getElementById('status').append(number);
             const width = number.getComputedTextLength();
             number.remove();
             return width;
@@ -271,36 +278,23 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
     start(page)
     whole = {"x": 0, "y": 0, "width": width, "height": height}
 
-    size = 150 * min(width / 360, height / 640)
+    def colours():
+        return [fill(page, s) for s in (".board", "#big .face", "#pause .face")]
 
-    def check(*pieces):
+    def check(*shown):
         assert page.locator("#jigsaw").bounding_box() == whole
-        for piece in pieces:
-            button = page.locator(f"#{piece}")
-            expect(button).to_be_in_viewport(ratio=0.9)
-            outline = button.locator("path").first.bounding_box()
-            for label in button.locator("text:visible").all():
-                box = label.bounding_box()
-                assert box["x"] > outline["x"]
-                assert box["x"] + box["width"] < outline["x"] + outline["width"]
-                if piece != "big":  # tabs of the neighbours may take up both sides
-                    assert box["width"] < size * 0.66
-        for piece in {"undo", "role", "finish"} - set(pieces):
+        for piece in shown:
+            expect(page.locator(f"#{piece}")).to_be_in_viewport(ratio=0.9)
+        for piece in {"undo", "role", "finish"} - set(shown):
             expect(page.locator(f"#{piece}")).to_be_hidden()
 
     check("big", "undo", "pause")
-    def colour(selector):
-        return page.locator(selector).first.evaluate("element => getComputedStyle(element).fill")
-
-    front = [colour(".board"), colour(".big-piece"), colour(".control-piece")]
-    resume = colour("#pause path")
+    front = colours()
     page.click("#pause")
     expect(page.locator("#finish")).to_be_visible()
-    back = [colour(".board"), colour(".big-piece"), colour(".control-piece")]
-    assert not set(front) & set(back)
-    assert colour("#pause path") == resume  # "Wznów" stays yellow
-    check("big", "role", "finish", "pause")
-    page.click("#finish")
+    back = colours()
+    assert back[0] != front[0] and back[1] != front[1]
+    assert back[2] == front[2]  # "Wznów" stays yellow
     check("big", "role", "finish", "pause")
     page.mouse.move(width / 2, height / 2)
     page.mouse.wheel(0, 500)
@@ -308,9 +302,109 @@ def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, widt
     assert page.locator("#jigsaw").bounding_box() == whole
     page.click("#pause")
     expect(page.locator("#finish")).to_be_hidden()
-    page.wait_for_timeout(500)
-    assert [colour(".board"), colour(".big-piece"), colour(".control-piece")] == front
+    assert colours() == front
     check("big", "undo", "pause")
+
+
+@pytest.mark.parametrize(("width", "height"), [(390, 797), (320, 568), (844, 390)])
+def test_texts_fit_on_their_pieces_on_every_mobile_screen(run_server, open_device, width, height):
+    port = run_server()
+    a, b = open_device(port, width, height), open_device(port, width, height)
+    scale = min(width / 360, height / 640)
+
+    def check(page, *expected):
+        page.wait_for_timeout(400)
+        assert page.evaluate("document.documentElement.scrollHeight") <= height
+        shown = page.locator("#jigsaw > g:visible")
+        assert set(expected) <= {piece.get_attribute("id") for piece in shown.all()}
+        for piece in shown.all():
+            # Tabs of the neighbours may take up both sides of a small piece, and of the
+            # big one everywhere except its middle.
+            corner = piece.locator(".seams").count() == 0
+            for text in piece.locator("text").all():
+                width_there = text.bounding_box()["width"] / scale
+                assert width_there < (98 if corner else 250), text.text_content()
+
+    view(a, "start")
+    check(a, "play", "probe")
+    start(a)
+    a.click("#big")
+    count(a, "1 element")
+    check(a, "big", "undo", "pause")
+    view(b, "join")
+    check(b, "join-remote", "join-camera", "join-display")
+    join(b, "camera")
+    check(b, "camera", "role", "finish")
+    b.click("#role")
+    join(b, "display")
+    check(b, "watch", "role", "finish", "pause")
+    b.click("#finish")
+    check(b, "finish")
+    b.click("#pause")
+    check(a, "big", "role", "finish", "pause", "status")
+    check(b, "big", "role", "finish", "pause", "status")
+    b.click("#finish")
+    b.click("#finish")
+    view(a, "start")
+    check(a, "play", "probe")
+
+
+@pytest.mark.parametrize("width", [320, 390, 900])
+@pytest.mark.parametrize("path", ["probe.html", "trust.html"])
+def test_pages_with_texts_are_sheets_of_joined_pieces(run_server, open_device, width, path):
+    port = run_server()
+    page = open_device(port, width, 700)
+    page.goto(f"http://localhost:{port}/{path}")
+    expect(page.locator("text=Wróć do aplikacji")).to_be_visible()
+    page.wait_for_function("document.getElementById('face').getAttribute('d')")
+    boxes = page.evaluate(
+        """() => Object.fromEntries(['backdrop', 'text', 'face'].map(id => {
+            const { left, right, top, bottom } = document.getElementById(id).getBoundingClientRect();
+            return [id, { left, right, top, bottom }];
+        }))"""
+    )
+    text, face, board = boxes["text"], boxes["face"], boxes["backdrop"]
+    assert face["left"] <= text["left"] and text["right"] <= face["right"]
+    assert face["top"] <= text["top"] and text["bottom"] <= face["bottom"]
+    assert 0 <= face["left"] and face["right"] <= width
+    assert board["bottom"] >= face["bottom"]
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    page.click("text=Wróć do aplikacji")
+    view(page, "start")
+
+
+def test_phone_display_follows_the_game(run_server, open_device):
+    port = run_server()
+    phone, screen = open_device(port), open_device(port)
+    start(phone)
+    join(screen, "display")
+    empty = screen.locator("#cut").get_attribute("d")
+    phone.click("#big")
+    count(screen, "1 element")
+    expect(screen.locator("#total")).to_have_text(re.compile(r"^0:0\d$"))
+    screen.wait_for_timeout(400)
+    phone_shape = phone.locator("#cut").get_attribute("d")
+    assert screen.locator("#cut").get_attribute("d") == phone_shape != empty
+    screen.click("#watch")  # only informs
+    screen.wait_for_timeout(300)
+    count(phone, "1 element")
+
+
+def test_double_tap_on_start_does_not_count_a_piece(run_server, open_device):
+    page = open_device(run_server())
+    page.wait_for_selector("#play")
+    page.evaluate(
+        """async () => {
+            const tap = id => document.getElementById(id)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            tap('play');
+            while (document.body.dataset.view !== 'remote') await new Promise(requestAnimationFrame);
+            tap('big');
+        }"""
+    )
+    page.wait_for_timeout(500)
+    count(page, "0 elementów")
+    page.click("#big")
+    count(page, "1 element")
 
 
 @pytest.mark.parametrize("size", [(390, 797), (390, 664), (320, 568), (768, 1024), (844, 390)])
@@ -337,9 +431,9 @@ def test_every_screen_has_its_own_way_back(run_server, open_device):
     change.click()
     for role in ("camera", "display"):
         join(page, role)
-        page.locator(f"[data-for={role}] [data-change-role]").click()
+        page.click("#role")
     view(page, "join")
-    page.click("[data-role=remote]")
+    page.click("#join-remote")
     page.reload()  # the role is remembered, the way back must still work
     view(page, "remote")
     change.click()

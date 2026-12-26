@@ -84,6 +84,19 @@ def test_certificate_page_works_without_https(run_server, tmp_path):
     assert response.content == CertStore(tmp_path / "certs").ca_der()
 
 
+def test_certificate_page_has_everything_it_needs_without_https(run_server):
+    port = run_server()
+    waiting, seen = ["/trust.html"], set()
+    while waiting:
+        path = waiting.pop()
+        seen.add(path)
+        response = get(port, path)
+        assert response.status_code == 200, path
+        used = re.findall(r"""(?:src=|href=|from |fetch\()["'](/[^"']+)["']""", response.text)
+        waiting += [p for p in used if p not in seen and not p.endswith(".crt")]
+    assert {"/trust.js", "/sheet.js", "/shape.js", "/help.css", "/i18n/pl.json"} <= seen
+
+
 def test_private_keys_are_not_served(run_server):
     port = run_server()
     get(port)

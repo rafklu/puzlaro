@@ -1,34 +1,35 @@
+import { Board, setText } from '/board.js';
 import { duration, pieces, t, translatePage } from '/i18n.js';
 import { Invitation, loadInvitation } from '/invitation.js';
-import { Remote, setText } from '/remote.js';
+import * as screens from '/screens.js';
 import { play, unlock } from '/sound.js';
 import { load, save } from '/store.js';
 import { Table } from '/table.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
+const SURE_TIME = 4000;
+const SETTLING = 400;
 
 translatePage();
-setText($('connecting'), t('app.connecting'));
 
 // The role belongs to one game: in the next one the device is asked again.
 let role = load('role', null); // { game, name }
 let starting = false; // this device pressed "Układamy" and becomes a remote
 let greeted = false;
+let sure = 0; // timer: "Zakończ grę" was pressed once and asks again
+let quietUntil = 0;
+let code = null; // picture with the QR code for guests
+let codeScreen = ''; // the screen for which it was loaded last
+let shown = '';
 
 // The display also counts pieces, with the space bar.
 const rolesNow = () => ({ remote: ['remote'], camera: ['camera'], display: ['display', 'remote'] })[role?.name] ?? [];
 const table = new Table(rolesNow);
-const remote = new Remote({
-  // The QR code is only for scanning: a tap on it must not start the game.
-  big: () => { if (!remote.showsCode) pressPiece(); },
-  undo: () => act('undo'),
-  pause: togglePause,
-  role: leaveRole,
-  finish: confirmed($('finish'), text => remote.label('finish', text)),
-});
-let codeScreen = ''; // the screen for which the QR code was loaded last
-const displayInvitation = new Invitation(document.querySelector('[data-for=display] [data-invitation]'));
+const board = new Board($('jigsaw'));
+const invitation = new Invitation(document.querySelector('[data-invitation]'));
+// A laptop or a tablet has room for a display with everything at once.
+const roomy = matchMedia('(min-width: 48rem) and (min-height: 36rem)');
 
 function act(type) {
   unlock();
@@ -45,22 +46,22 @@ function act(type) {
 }
 
 /* The big piece and the space bar. In a pause they only resume the game. */
-function pressPiece() { act(table.view()?.paused ? 'resume' : 'click'); }
+function pressPiece() {
+  // The second tap of a double tap on "Układamy" or "Klikam" is not a placed piece.
+  if (performance.now() < quietUntil) return;
+  act(table.view()?.paused ? 'resume' : 'click');
+}
+
 function togglePause() { act(table.view()?.paused ? 'resume' : 'pause'); }
 
-/* Ending cannot be undone, so the button turns red and asks once more.
-   Returns what to do on a press. */
-function confirmed(button, setLabel) {
-  let timer = 0;
-  const reset = () => { clearTimeout(timer); timer = 0; button.classList.remove('sure'); setLabel(t('game.finish')); };
-  queueMicrotask(reset);
-  return () => {
-    if (timer) { reset(); act('finish'); return; }
-    button.classList.add('sure');
-    setLabel(t('game.finishSure'));
-    timer = setTimeout(reset, 4000);
-  };
+/* Ending cannot be undone, so the button turns red and asks once more. */
+function finish() {
+  if (sure) { forgetQuestion(); act('finish'); return; }
+  sure = setTimeout(() => { forgetQuestion(); render(); }, SURE_TIME);
+  render();
 }
+
+function forgetQuestion() { clearTimeout(sure); sure = 0; }
 
 function setRole(name) {
   role = name ? { game: table.view().game, name } : null;
@@ -71,6 +72,7 @@ function setRole(name) {
 
 function choose(name) {
   unlock();
+  quietUntil = performance.now() + SETTLING;
   setRole(name);
   // The system "back" gesture leads from a role to the choice of roles.
   history.pushState({ role: name }, '');
@@ -82,11 +84,35 @@ function leaveRole() {
   setRole(null);
 }
 
+function startGame() {
+  unlock();
+  starting = true;
+  table.start();
+  render();
+  setTimeout(() => { starting = false; render(); }, 5000);
+}
+
 function viewName(view) {
   if (!table.ready) return 'connecting';
   if (!view || view.status === 'finished') return 'start';
   if (role?.game === view.game) return role.name;
   return view.status === 'idle' ? 'start' : 'join';
+}
+
+function piecesFor(name, view) {
+  const common = {
+    view, code, sure: Boolean(sure), connected: table.connected, starting,
+    onPlay: startGame,
+    onReturn: () => { act('resume'); choose('remote'); },
+    onProbe: () => { location.href = '/probe.html'; },
+    onPiece: pressPiece,
+    onUndo: () => act('undo'),
+    onPause: togglePause,
+    onFinish: finish,
+  };
+  if (name === 'join') return screens.join({ ...common, onRole: choose });
+  const back = view?.paused && ['remote', 'display'].includes(name);
+  return screens[back ? 'paused' : name]({ ...common, onRole: leaveRole });
 }
 
 function render() {
@@ -105,55 +131,48 @@ function render() {
   }
 
   const name = viewName(view);
-  document.body.dataset.view = name;
-  for (const section of all('[data-for]')) section.hidden = section.dataset.for !== name;
-  $('offline').hidden = table.connected || name === 'connecting' || name === 'remote';
-  for (const button of [$('play'), $('return')]) button.disabled = !table.connected || starting;
-
-  if (name === 'connecting') setText($('connecting'), t('app.connecting'));
-  if (view) for (const element of all('[data-count]')) setText(element, pieces(view.count));
-
-  if (name === 'start') {
-    $('return').hidden = view?.status !== 'idle';
-    $('last').hidden = !view;
-    if (view) setText($('last'), t('start.last', { count: pieces(view.count), time: duration(view.total_ms) }));
+  const page = name === 'display' && roomy.matches;
+  const back = !page && Boolean(view?.paused) && ['remote', 'display'].includes(name);
+  const screen = `${name} ${page} ${back}`;
+  if (screen !== shown) {
+    shown = screen;
+    forgetQuestion();
+    document.body.dataset.view = name;
+    document.body.dataset.surface = page ? 'page' : back ? 'back' : 'front';
+    $('page').hidden = !page;
+    $('jigsaw').toggleAttribute('hidden', page);
+    // The bar at the top of the phone gets the colour of the screen.
+    document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
   }
-  if (name === 'remote') {
-    remote.show(view, table.connected);
+  // Loaded in advance, so that it is ready when a pause comes, and again in every pause.
+  const wantsCode = !page && ['remote', 'display'].includes(name) ? screen : '';
+  if (wantsCode !== codeScreen) {
+    codeScreen = wantsCode;
+    if (wantsCode) loadInvitation().then(loaded => { code = loaded.code; render(); }, () => { codeScreen = ''; });
   }
-  if (name === 'display') {
-    setText($('display-total'), duration(view.total_ms));
-    setText($('display-piece'), duration(view.piece_ms));
-    setText($('display-pause'), t(view.paused ? 'remote.resume' : 'remote.pause'));
-    $('display-undo').disabled = view.mine === 0;
-    $('display-notice').hidden = !view.paused && view.status !== 'idle';
-    setText($('display-notice'), t(view.paused ? 'display.paused' : 'display.idle'));
-  }
-  // Loaded in advance, so that it is ready when the pieces turn, and again in every pause.
-  const screen = name === 'remote' ? `${name} ${view.paused}` : '';
-  if (screen !== codeScreen) {
-    codeScreen = screen;
-    if (screen) loadInvitation().then(({ code }) => { remote.setCode(code); render(); }, () => { codeScreen = ''; });
-  }
-  displayInvitation.show(name === 'display');
+  invitation.show(page);
+  if (page) showPage(view);
+  else board.show({ game: view?.game ?? 'puzlaro', count: view?.count ?? 0, back, pieces: piecesFor(name, view) });
 }
 
-$('play').addEventListener('click', () => {
-  unlock();
-  starting = true;
-  table.start();
-  render();
-  setTimeout(() => { starting = false; render(); }, 5000);
-});
-$('return').addEventListener('click', () => { act('resume'); choose('remote'); });
+/* The display on a big screen. */
+function showPage(view) {
+  $('offline').hidden = table.connected;
+  setText($('display-total'), duration(view.total_ms));
+  setText($('display-count'), pieces(view.count));
+  setText($('display-piece'), duration(view.piece_ms));
+  setText($('display-pause'), t(view.paused ? 'remote.resume' : 'remote.pause'));
+  $('display-undo').disabled = view.mine === 0;
+  $('display-notice').hidden = !view.paused && view.status !== 'idle';
+  setText($('display-notice'), t(view.paused ? 'display.paused' : 'display.idle'));
+  setText($('display-finish'), t(sure ? 'game.finishSure' : 'game.finish'));
+  $('display-finish').classList.toggle('sure', Boolean(sure));
+}
+
 $('display-undo').addEventListener('click', () => act('undo'));
 $('display-pause').addEventListener('click', togglePause);
-for (const button of all('button[data-role]')) button.addEventListener('click', () => choose(button.dataset.role));
-for (const button of all('[data-change-role]')) button.addEventListener('click', leaveRole);
-
-for (const button of all('[data-finish]')) {
-  button.addEventListener('click', confirmed(button, text => setText(button, text)));
-}
+$('display-role').addEventListener('click', leaveRole);
+$('display-finish').addEventListener('click', finish);
 
 addEventListener('popstate', event => {
   if (table.ready && table.view()) setRole(event.state?.role ?? null);
@@ -170,7 +189,9 @@ addEventListener('keydown', event => {
 
 table.addEventListener('change', render);
 table.addEventListener('confirmed', event => play(table.sound, event.detail));
+roomy.addEventListener('change', render);
 setInterval(render, 250);
+render();
 
 /* The screen stays on during a game. The system releases the lock when the page is hidden. */
 let lock = null;

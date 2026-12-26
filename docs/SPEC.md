@@ -124,6 +124,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
 - "Zakończ grę" is on the display, and on the remote only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
 - The display also has "Cofnij" and "Pauza", so that a laptop alone is enough to play. The space bar counts a piece wherever the focus is.
+- A second tap just after "Układamy" or "Klikam" does not count a piece, because it may be a double tap.
 - "Zmień rolę" leads from a role to the choice of roles. It is on the display and the camera, and on the remote only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
 - A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.
 - After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
@@ -136,8 +137,12 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 Model of the sounds, colours and motion: `docs/remote-model.html`. It works when opened in a browser. The layout of the pieces has changed since then and is described here.
 
-- **The remote screen is a jigsaw of equal square pieces** that fills a screen of any proportions. Orange pieces run off its edges.
-- The big button is in the middle and looks like four blue pieces joined together. The lines between them start at its edge and are gone after a tenth of its width, so that they do not mix with the text. "Cofnij" is one yellow piece at the top left, "Pauza" one yellow piece at the bottom right, far from each other.
+- **The jigsaw of the remote is the base style of every mobile screen**: connecting, start, choice of roles, remote, camera and display. It is made of equal square pieces and fills a screen of any proportions, without scrolling. Orange pieces run off its edges. A new screen only says what lies on which piece (`app/web/screens.js`).
+- **The same things are always in the same places.** The main thing is in the middle, "Zmień rolę" at the top left, "Zakończ grę" at the bottom left, and the way into the game ("Pauza", "Wznów", "Wróć do gry") at the bottom right.
+- Blue is the main action, yellow are the other buttons, red asks before ending. Dark text is on buttons, white text on the plain board only informs.
+- Pages with longer texts (the connectivity probe and "Zaufaj temu serwerowi") use the grey side: a sheet of light grey pieces joined together lies on the grey board and scrolls with the text.
+- On a laptop or a tablet the display is a calm page with everything at once, because it has room for it.
+- On the remote, the big button is in the middle and looks like four blue pieces joined together. The lines between them start at its edge and are gone after a tenth of its width, so that they do not mix with the text. "Cofnij" is one yellow piece at the top left, "Pauza" one yellow piece at the bottom right, far from each other.
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of all the pieces changes, also of the orange ones, but not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.

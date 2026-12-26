@@ -5,65 +5,34 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Puzlaro">
-<meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17161a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f47230">
 <title data-i18n="app.title">Puzlaro</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/app.css">
 <script type="module" src="/app.js"></script>
 </head>
-<body data-view="connecting">
+<body data-view="connecting" data-surface="front">
+<h1 class="sr-only" data-i18n="app.title"></h1>
 <main>
-  <section data-for="connecting">
-    <h1 data-i18n="app.title"></h1>
-    <p id="connecting" role="status"></p>
-  </section>
+  <svg id="jigsaw" viewBox="0 0 360 640">
+    <defs>
+      <radialGradient id="fade" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1">
+        <stop offset=".8" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="1" stop-color="#fff"/>
+      </radialGradient>
+    </defs>
+    <rect class="board" width="100%" height="100%"/>
+    <path id="cut"/>
+  </svg>
 
-  <section data-for="start" hidden>
-    <h1 data-i18n="app.title"></h1>
-    <button class="main" id="play" data-i18n="start.play"></button>
-    <button class="control" id="return" data-i18n="start.return" hidden></button>
-    <p id="last" hidden></p>
-    <p class="links">
-      <a href="/trust.html" data-i18n="trust.title"></a>
-      <a href="/probe.html" data-i18n="app.probe"></a>
-    </p>
-  </section>
-
-  <section data-for="join" hidden>
-    <h1 data-i18n="join.title"></h1>
-    <p data-count></p>
-    <button class="main" data-role="remote" data-i18n="join.remote"></button>
-    <button class="control" data-role="camera" data-i18n="join.camera"></button>
-    <button class="control" data-role="display" data-i18n="join.display"></button>
-  </section>
-
-  <section data-for="remote" hidden>
-    <svg id="jigsaw" viewBox="0 0 360 520">
-      <defs>
-        <radialGradient id="fade" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1">
-          <stop offset=".8" stop-color="#fff" stop-opacity="0"/>
-          <stop offset="1" stop-color="#fff"/>
-        </radialGradient>
-      </defs>
-      <rect class="board" width="100%" height="100%"/>
-      <path id="cut" fill="none" stroke="#fff" stroke-width="3"/>
-      <g id="undo" role="button" tabindex="0"><path class="control-piece" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text class="label"></text></g>
-      <g id="role" role="button" tabindex="0"><path class="control-piece" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text class="label"></text></g>
-      <g id="finish" role="button" tabindex="0"><path class="control-piece" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text class="label"></text></g>
-      <g id="pause" role="button" tabindex="0"><path class="control-piece" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text class="label"></text></g>
-      <g id="status" hidden><text><tspan id="status-count" font-size="40"></tspan><tspan id="status-word" font-size="18"></tspan></text></g>
-      <g id="big" role="button" tabindex="0"><path class="big-piece" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path id="seams" fill="none" stroke="url(#fade)" stroke-width="3"/><text id="timer" font-size="88"></text><text id="count" font-size="20"></text><image id="code" width="204" height="204" hidden/><text id="scan" font-size="19" hidden></text></g>
-    </svg>
-  </section>
-
-  <section data-for="display" hidden>
+  <section class="page" id="page" hidden>
     <p class="notice" id="display-notice" role="status" hidden></p>
     <div class="figures">
       <p><span class="label" data-i18n="display.total"></span><strong id="display-total"></strong></p>
-      <p class="figure-count"><strong data-count></strong></p>
+      <p><strong id="display-count"></strong></p>
       <p><span class="label" data-i18n="display.piece"></span><span id="display-piece"></span></p>
     </div>
     <div class="row">
@@ -73,22 +42,12 @@
     <p class="hint" data-i18n="display.space"></p>
     <div data-invitation></div>
     <div class="row">
-      <button class="plain" data-change-role data-i18n="role.change"></button>
-      <button class="plain" data-finish></button>
+      <button class="plain" id="display-role" data-i18n="role.change"></button>
+      <button class="plain" id="display-finish"></button>
     </div>
-  </section>
-
-  <section data-for="camera" hidden>
-    <h1 data-i18n="join.camera"></h1>
-    <p data-i18n="camera.soon"></p>
-    <p data-count></p>
-    <div class="row">
-      <button class="plain" data-change-role data-i18n="role.change"></button>
-      <button class="plain" data-finish></button>
-    </div>
+    <p class="offline" id="offline" role="status" data-i18n="app.offline" hidden></p>
   </section>
 </main>
-<p class="offline" id="offline" role="status" data-i18n="app.offline" hidden></p>
 <p class="sr-only" id="say" aria-live="polite" aria-atomic="true"></p>
 </body>
 </html>
