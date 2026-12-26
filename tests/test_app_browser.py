@@ -216,10 +216,16 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
     page.goto(f"http://puzlaro.local:{port}/")
     start(page)
     code = page.locator("#code")
+    page.click("#big")
+    count(page, "1 element")
     expect(code).to_be_hidden()
+    expect(page.locator("#status")).to_be_hidden()
     page.click("#pause")
     expect(code).to_be_in_viewport(ratio=1)
     expect(page.locator("#timer")).to_be_hidden()
+    expect(page.locator("#status-time")).to_have_text(re.compile(r"^0:0\d$"))
+    expect(page.locator("#status-count")).to_have_text("1")
+    expect(page.locator("#status-word")).to_have_text("element")
     assert "puzlaro.local" in code.get_attribute("href")
     page.wait_for_timeout(500)
     box, piece = code.bounding_box(), page.locator("#big path").first.bounding_box()
@@ -231,7 +237,8 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
     )  # not tilted
     page.click("#big")
     expect(code).to_be_hidden()
-    expect(page.locator("#count")).to_have_text("0 elementów")
+    expect(page.locator("#status")).to_be_hidden()
+    count(page, "1 element")
 
 
 @pytest.mark.parametrize(

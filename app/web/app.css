@@ -48,6 +48,7 @@ body[data-view=remote]:has(#jigsaw.back) { background: var(--board-back); }
 #jigsaw g { cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
 #jigsaw g:focus-visible path { stroke: var(--ink); }
 #jigsaw text { text-anchor: middle; pointer-events: none; }
+#jigsaw #status { fill: var(--ink); cursor: default; }
 
 .invitation { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; align-items: center; }
 .invitation img { width: 8rem; height: 8rem; border-radius: .75rem; background: #fff; }

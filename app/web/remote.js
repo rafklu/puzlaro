@@ -60,8 +60,13 @@ export class Remote {
     setText($('count'), connected ? label : `${label}, ${t('remote.offline')}`);
     this.label('pause', t(view.paused ? 'remote.resume' : 'remote.pause'));
     $('big').setAttribute('aria-label', t(view.paused ? 'remote.tapToResume' : 'remote.piece'));
-    const showsCode = view.paused && Boolean(this.#code);
-    for (const id of ['code', 'scan']) $(id).toggleAttribute('hidden', !showsCode);
+    // Guests cannot join while the brain is out of reach, so then the timer stays in the middle.
+    const showsCode = view.paused && connected && Boolean(this.#code);
+    const [number, word] = pieces(view.count).split(' ');
+    setText($('status-time'), time);
+    setText($('status-count'), number);
+    setText($('status-word'), word);
+    for (const id of ['code', 'scan', 'status']) $(id).toggleAttribute('hidden', !showsCode);
     for (const id of ['timer', 'count']) $(id).toggleAttribute('hidden', showsCode);
   }
 
@@ -111,6 +116,10 @@ export class Remote {
     place($('code'), middle - CODE_SIZE / 2, centre - 118);
     place($('scan'), middle, centre + 112);
     for (const id of Object.keys(PLACES)) this.#place(id);
+    const status = [middle + size / 2, centre - 1.5 * size];
+    place($('status-time'), status[0], status[1] - 8);
+    place($('status-count'), status[0], status[1] + 21);
+    place($('status-word'), status[0], status[1] + 41);
     // The seams of the big button are gone after a tenth of its width.
     $('fade').setAttribute('gradientTransform', `translate(${middle} ${centre}) scale(${size})`);
     if (this.#drawn) this.#draw(this.#drawn);
