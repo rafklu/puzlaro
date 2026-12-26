@@ -8,8 +8,10 @@ function element(tag, properties = {}, ...children) {
 }
 
 export class Invitation {
-  constructor(container) {
+  /* `onCode(address of the picture or null)` is called whenever the code changes. */
+  constructor(container, onCode = () => {}) {
     this.container = container;
+    this.onCode = onCode;
     this.visible = false;
   }
 
@@ -27,9 +29,11 @@ export class Invitation {
   }
 
   #render({ url, editable }) {
+    const code = url && `/invitation.svg?url=${encodeURIComponent(url)}`;
+    this.onCode(code);
     if (!url) { this.#ask(); return; }
     const box = element('div', { className: 'invitation' },
-      element('img', { src: `/invitation.svg?url=${encodeURIComponent(url)}`, alt: t('guest.qr') }),
+      element('img', { src: code, alt: t('guest.qr') }),
       element('p', {}, t('guest.scan'), element('br'), url));
     this.container.replaceChildren(box);
     if (editable) {

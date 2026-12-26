@@ -86,13 +86,15 @@ def test_two_remotes(run_server, open_device):
 
     b.click("#pause")
     expect(a.locator("#count")).to_have_text("Dotknij, by wznowić")
-    expect(a.locator("#paused-panel")).to_be_visible()
+    expect(a.locator("#finish")).to_be_visible()
+    expect(a.locator("#undo")).to_be_hidden()
     stopped = a.locator("#timer").text_content()
     a.wait_for_timeout(1300)
     assert a.locator("#timer").text_content() == stopped
     a.click("#big")
     count(b, "1 element")
-    expect(b.locator("#paused-panel")).to_be_hidden()
+    expect(b.locator("#finish")).to_be_hidden()
+    expect(b.locator("#undo")).to_be_visible()
 
     sounds = {page.evaluate("localStorage['puzlaro.sound']") for page in (a, b)}
     assert len(sounds) == 2
@@ -192,11 +194,11 @@ def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
     start(a)
     join(b, "camera")
     a.click("#big")
-    expect(a.locator("[data-for=remote] [data-finish]")).to_be_hidden()
+    finish = a.locator("#finish")
+    expect(finish).to_be_hidden()
     a.click("#pause")
-    finish = a.locator("[data-for=remote] [data-finish]")
     finish.click()
-    expect(finish).to_have_text("Na pewno zakończyć?")
+    expect(finish).to_have_attribute("aria-label", "Na pewno?")
     view(b, "camera")
     finish.click()
     view(a, "start")
@@ -213,48 +215,63 @@ def test_guest_code_is_on_the_remote_only_in_a_pause(run_server, browser):
     page = context.new_page()
     page.goto(f"http://puzlaro.local:{port}/")
     start(page)
-    code = page.locator("[data-for=remote] .invitation img")
-    expect(code).to_have_count(0)
+    guest = page.locator("#guest")
+    expect(guest).to_be_hidden()
     page.click("#pause")
-    expect(code).to_be_visible()
-    page.wait_for_function("document.querySelector('.invitation img').naturalWidth > 0")
-    page.click("#big")
-    expect(code).to_be_hidden()
+    expect(page.locator("#guest-code")).to_be_visible()
+    assert "puzlaro.local" in page.locator("#guest-code").get_attribute("href")
+    expect(guest.locator("text")).to_be_hidden()
+    guest.click()
+    big = page.locator("#guest-dialog img")
+    expect(big).to_be_in_viewport(ratio=1)
+    page.wait_for_function("document.querySelector('#guest-dialog img').naturalWidth > 0")
+    assert big.bounding_box()["width"] > 250
+    page.click("text=Zamknij")
+    expect(big).to_be_hidden()
+    guest.click()
+    page.evaluate("document.getElementById('pause').dispatchEvent(new MouseEvent('click'))")
+    expect(big).to_be_hidden()  # the game went on, so the code makes way
+    expect(guest).to_be_hidden()
 
 
 @pytest.mark.parametrize(
     ("width", "height"), [(390, 797), (390, 664), (320, 568), (844, 390), (1200, 800)]
 )
-def test_remote_fills_the_screen_and_extras_need_scrolling(run_server, open_device, width, height):
+def test_remote_fills_the_screen_and_never_scrolls(run_server, open_device, width, height):
     page = open_device(run_server(), width, height)
     start(page)
-    panel = page.locator("#paused-panel")
-
-    def jigsaw():
-        return page.locator("#jigsaw").bounding_box()
-
     whole = {"x": 0, "y": 0, "width": width, "height": height}
-    for piece in ("big", "undo", "pause"):
-        shape_box = page.locator(f"#{piece} path").first.bounding_box()
-        for label in page.locator(f"#{piece} text").all():
-            box = label.bounding_box()
-            assert box["x"] > shape_box["x"]
-            assert box["x"] + box["width"] < shape_box["x"] + shape_box["width"]
-    page.mouse.move(width / 2, height / 2)
-    page.mouse.wheel(0, 500)  # nothing to scroll to during the game
-    page.wait_for_timeout(700)  # until the wheel animation ends
-    assert jigsaw() == whole
+
+    size = 150 * min(width / 360, height / 640)
+
+    def check(*pieces):
+        assert page.locator("#jigsaw").bounding_box() == whole
+        for piece in pieces:
+            button = page.locator(f"#{piece}")
+            expect(button).to_be_in_viewport(ratio=0.9)
+            outline = button.locator("path").first.bounding_box()
+            for label in button.locator("text:visible").all():
+                box = label.bounding_box()
+                assert box["x"] > outline["x"]
+                assert box["x"] + box["width"] < outline["x"] + outline["width"]
+                if piece != "big":  # tabs of the neighbours may take up both sides
+                    assert box["width"] < size * 0.66
+        for piece in {"undo", "role", "guest", "finish"} - set(pieces):
+            expect(page.locator(f"#{piece}")).to_be_hidden()
+
+    check("big", "undo", "pause")
     page.click("#pause")
-    expect(panel).to_be_visible()
-    assert jigsaw() == whole
-    expect(panel).not_to_be_in_viewport()
-    page.mouse.wheel(0, 2000)
-    expect(panel.locator("[data-finish]")).to_be_in_viewport(ratio=1)
-    expect(panel.locator("[data-change-role]")).to_be_in_viewport(ratio=1)
-    assert page.evaluate("document.documentElement.scrollWidth") == width
-    page.evaluate("document.getElementById('big').dispatchEvent(new MouseEvent('click'))")
-    expect(panel).to_be_hidden()
-    assert jigsaw() == whole
+    expect(page.locator("#finish")).to_be_visible()
+    check("big", "role", "guest", "finish", "pause")
+    page.click("#finish")
+    check("big", "role", "guest", "finish", "pause")
+    page.mouse.move(width / 2, height / 2)
+    page.mouse.wheel(0, 500)
+    page.wait_for_timeout(500)
+    assert page.locator("#jigsaw").bounding_box() == whole
+    page.click("#pause")
+    expect(page.locator("#finish")).to_be_hidden()
+    check("big", "undo", "pause")
 
 
 @pytest.mark.parametrize("size", [(390, 797), (390, 664), (320, 568), (768, 1024), (844, 390)])
@@ -275,7 +292,7 @@ def test_every_screen_has_its_own_way_back(run_server, open_device):
     port = run_server()
     page = open_device(port, height=664)
     start(page)
-    change = page.locator("[data-for=remote] [data-change-role]")
+    change = page.locator("#role")
     expect(change).to_be_hidden()
     page.click("#pause")
     change.click()

@@ -19,8 +19,17 @@ let greeted = false;
 // The display also counts pieces, with the space bar.
 const rolesNow = () => ({ remote: ['remote'], camera: ['camera'], display: ['display', 'remote'] })[role?.name] ?? [];
 const table = new Table(rolesNow);
-const remote = new Remote({ onPiece: pressPiece, onUndo: () => act('undo'), onPause: togglePause });
-const invitations = [...all('[data-invitation]')].map(container => new Invitation(container));
+const guestDialog = $('guest-dialog');
+const remote = new Remote({
+  big: pressPiece,
+  undo: () => act('undo'),
+  pause: togglePause,
+  role: leaveRole,
+  guest: () => guestDialog.showModal(),
+  finish: confirmed(text => remote.label('finish', text)),
+});
+const guestInvitation = new Invitation(guestDialog.querySelector('[data-invitation]'), code => remote.showCode(code));
+const displayInvitation = new Invitation(document.querySelector('[data-for=display] [data-invitation]'));
 
 function act(type) {
   unlock();
@@ -39,6 +48,18 @@ function act(type) {
 /* The big piece and the space bar. In a pause they only resume the game. */
 function pressPiece() { act(table.view()?.paused ? 'resume' : 'click'); }
 function togglePause() { act(table.view()?.paused ? 'resume' : 'pause'); }
+
+/* Ending cannot be undone, so the button asks once more. Returns what to do on a press. */
+function confirmed(setLabel) {
+  let timer = 0;
+  const reset = () => { clearTimeout(timer); timer = 0; setLabel(t('game.finish')); };
+  queueMicrotask(reset);
+  return () => {
+    if (timer) { reset(); act('finish'); return; }
+    setLabel(t('game.finishSure'));
+    timer = setTimeout(reset, 4000);
+  };
+}
 
 function setRole(name) {
   role = name ? { game: table.view().game, name } : null;
@@ -98,10 +119,6 @@ function render() {
   }
   if (name === 'remote') {
     remote.show(view, table.connected);
-    if ($('paused-panel').hidden === view.paused) {
-      $('paused-panel').hidden = $('more').hidden = !view.paused;
-      scrollTo(0, 0);
-    }
   }
   if (name === 'display') {
     setText($('display-total'), duration(view.total_ms));
@@ -111,8 +128,10 @@ function render() {
     $('display-notice').hidden = !view.paused && view.status !== 'idle';
     setText($('display-notice'), t(view.paused ? 'display.paused' : 'display.idle'));
   }
-  invitations.forEach(invitation =>
-    invitation.show(!invitation.container.closest('[hidden]')));
+  const guestsWelcome = name === 'remote' && view.paused;
+  guestInvitation.show(guestsWelcome);
+  if (!guestsWelcome && guestDialog.open) guestDialog.close();
+  displayInvitation.show(name === 'display');
 }
 
 $('play').addEventListener('click', () => {
@@ -123,23 +142,13 @@ $('play').addEventListener('click', () => {
   setTimeout(() => { starting = false; render(); }, 5000);
 });
 $('return').addEventListener('click', () => { act('resume'); choose('remote'); });
-$('more').setAttribute('aria-label', t('remote.more'));
-$('more').addEventListener('click', () => $('paused-panel').scrollIntoView({ behavior: 'smooth' }));
 $('display-undo').addEventListener('click', () => act('undo'));
 $('display-pause').addEventListener('click', togglePause);
 for (const button of all('button[data-role]')) button.addEventListener('click', () => choose(button.dataset.role));
 for (const button of all('[data-change-role]')) button.addEventListener('click', leaveRole);
 
-/* Ending cannot be undone, so the button asks once more. */
 for (const button of all('[data-finish]')) {
-  let timer = 0;
-  const reset = () => { clearTimeout(timer); timer = 0; setText(button, t('game.finish')); };
-  reset();
-  button.addEventListener('click', () => {
-    if (timer) { reset(); act('finish'); return; }
-    setText(button, t('game.finishSure'));
-    timer = setTimeout(reset, 4000);
-  });
+  button.addEventListener('click', confirmed(text => setText(button, text)));
 }
 
 addEventListener('popstate', event => {
@@ -149,7 +158,7 @@ addEventListener('popstate', event => {
 /* The space bar counts wherever the focus is, so a click on "Cofnij" before it does no harm. */
 addEventListener('keydown', event => {
   const counts = ['remote', 'display'].includes(document.body.dataset.view);
-  if (event.key !== ' ' || !counts || event.target.matches?.('input')) return;
+  if (event.key !== ' ' || !counts || event.target.closest?.('input, dialog')) return;
   event.preventDefault();
   document.activeElement?.blur();
   if (!event.repeat) pressPiece();

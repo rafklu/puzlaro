@@ -11,6 +11,7 @@ The interface is in Polish, so this document quotes its labels in Polish:
 | "Układamy" | let's play: starts a game |
 | "Cofnij" | undo |
 | "Pauza" | pause |
+| "Wznów" | resume |
 | "Zakończ grę" | end the game |
 | "Zmień rolę" | change the role of this device |
 | "Wróć do gry" | return to the game |
@@ -34,7 +35,7 @@ Each click means that a piece has been placed and triggers a photo of the table.
 - **The game belongs to the brain, not to a device.** A phone may run out of battery and the game goes on.
 - **No device is mandatory.** One phone is enough to play. Each additional device only adds data.
 - **We work as a team.** No scores, buttons or rankings for individuals.
-- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. They always fill the whole screen. The QR code, "Zmień rolę" and "Zakończ grę" are below the screen and can be reached by scrolling, only during a pause.
+- **The remote has three things:** the big button, "Cofnij" and "Pauza". Nothing more. They always fill the whole screen, without scrolling. During a pause "Cofnij" gives way to "Zmień rolę", and the QR code and "Zakończ grę" appear on the pieces next to the big button.
 - **Data stays at home.** Photos do not leave the home network and do not go into git.
 - **Raw photos and events are kept forever.** The analysis can always be recomputed.
 - **Anyone can run it at home.** A ready-made container image, one command, settings in the browser. No assumptions about the author's network, domain or hardware.
@@ -140,7 +141,7 @@ Model of the sounds, colours and motion: `docs/remote-model.html`. It works when
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
-- During a pause a small arrow at the bottom shows that there is something below.
+- During a pause all four corners around the big button are yellow: "Zmień rolę" at the top left, the QR code at the top right, "Zakończ grę" at the bottom left and "Wznów" at the bottom right. A tap on the QR code makes it big.
 - During a pause the big piece slides slightly out of the jigsaw.
 - Flat colours, no gradients or shadows, except for the fading lines inside the big button: blue `#1f6fd0` is our piece, yellow `#f2a600` is the controls, orange `#f47230` is the rest of the jigsaw.
 - Fonts: Fredoka for titles and numbers, Rubik for text. Both will be in the image, with no download from the internet. Until the files are added, the system font is used.
