@@ -421,7 +421,7 @@ def test_forgetting_a_game_started_by_mistake(run_server, open_device, tmp_path)
     page.click("#pause")
     finish(page)
     view(page, "ready")
-    expect(page.locator("#last")).to_be_visible()
+    expect(page.locator("#big")).to_contain_text("1 z 5, w trakcie")  # waits for the next game
 
     other.click("#reset")
     expect(other.locator("#reset")).to_have_attribute("aria-label", "Na pewno?")
@@ -429,7 +429,8 @@ def test_forgetting_a_game_started_by_mistake(run_server, open_device, tmp_path)
     other.click("#reset")
     expect(other.locator("#times")).to_have_text("Ułożone raz")
     expect(other.locator("#state")).to_be_hidden()
-    expect(page.locator("#last")).to_be_hidden()  # it is not the last game any more
+    expect(page.locator("#big")).not_to_contain_text("w trakcie")  # it is not the last game any more
+    expect(page.locator("#last")).to_be_hidden()
     page.click("#big")
     view(page, "remote")
     count(page, "0 elementów")
