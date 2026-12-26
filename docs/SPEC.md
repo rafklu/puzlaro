@@ -93,6 +93,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - `puzlaro-update` in that container prepares the new version next to the old one, switches to it and checks if it answers. If not, the previous version comes back, and after an interrupted update the next run brings it back first. It never writes to the data folder.
 - The files of a release have checksums: the script knows the one of the package, `install.sh` the one of `uv`, and `uv.lock` those of the libraries.
 - GitHub builds the image on every push, clones the repository like a stranger and plays a short game against the real container on both platforms: first visit, certificate, pieces, a photo, a restart and an update. Only a version tag publishes it, under the version number and as `latest`.
+- GitHub also tries out the Proxmox installation on every push: with updates that break or get killed, and with stand-ins for the commands of Proxmox. None of this is a Proxmox server, so a change in `create.sh` needs a trial on a real one.
 - The app in the container does not run as root. It takes over the owner of the data folder, so the photos belong to the person who made the folder.
 - First opening: the address and certificate set themselves up, and then "Układamy" is available right away. No mandatory fields or accounts.
 - Other settings are in the app: voice commands, sounds, own certificate, optional PIN.
