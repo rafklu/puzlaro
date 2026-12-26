@@ -572,8 +572,9 @@ def test_second_phone_as_a_camera(run_server, open_device, tmp_path):
     assert size[0] * size[1] >= 1920 * 1080
 
     remote.click("#pause")
+    assert wait_for_photos(camera, tmp_path, 3, 5)[-1] == "0002_z0003_kamera-1.jpg"
     remote.wait_for_timeout(2500)
-    assert len(photo_files(tmp_path)) == 2
+    assert len(photo_files(tmp_path)) == 3  # one in a pause, however long
 
 
 def test_closed_camera_leaves_a_hole_on_the_remote(run_server, open_device, tmp_path):

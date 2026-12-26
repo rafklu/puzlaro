@@ -39,6 +39,7 @@ The first start builds the app and takes a minute or two. Later it starts at onc
 - After placing a piece, press the big blue piece. "Cofnij" takes back your last press, "Pauza" stops the game for everyone.
 - **More players:** they can open the same address and choose "Układam" before you start, or join later. For that press "Pauza" and let them scan the QR code.
 - **Photos of the table:** on another phone or a laptop choose "Jestem kamerą" (I'm a camera) and aim it at the table. It is best to do it before the start: the picture is already there. Connect the phone to a charger and leave the page open. Puzlaro takes a photo after each piece and every 20 seconds when nobody presses anything.
+- **For the analysis that will come later:** print [four markers](docs/markers.pdf) and put them in the corners of the mat. The camera then says how many it sees. Without them everything else works the same.
 - **Just watching:** "Tylko patrzę" shows the time, statistics and the QR code.
 - **Your puzzles:** "Półka" (the shelf) on the first screen shows your collection. "Dodaj" adds a puzzle: show the barcode of the box to the camera, or take a photo of the box and choose the number of pieces. "Wybierz do gry" on its card chooses it for the next game, and after a game "Które to puzzle?" says what it was. A puzzle that you have not finished is chosen by itself. You can skip all this and just play.
 - **What you made:** after the end choose "Sfotografuj puzzle" on any phone and take a photo of the table. It is later on the card of the puzzle.

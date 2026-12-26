@@ -24,6 +24,12 @@ export class Camera extends EventTarget {
   get wanted() { return this.#wanted; }
   get working() { return Boolean(this.stream); }
 
+  /* The live picture and its size, or null. */
+  get picture() {
+    const { videoWidth: width, videoHeight: height } = this.#video;
+    return this.stream && width ? { source: this.#video, width, height } : null;
+  }
+
   /* Turns the camera on or off, as the role of the device needs. */
   want(wanted) {
     if (wanted === this.#wanted) return;

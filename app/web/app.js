@@ -4,6 +4,7 @@ import { Camera } from '/camera.js';
 import { Gallery } from '/gallery.js';
 import { pieces, t, translatePage } from '/i18n.js';
 import { loadInvitation } from '/invitation.js';
+import { ALL, findMarkers, markersOn } from '/markers.js';
 import { Outbox } from '/outbox.js';
 import { Reader } from '/reader.js';
 import * as screens from '/screens.js';
@@ -18,6 +19,7 @@ const $ = id => document.getElementById(id);
 const SURE_TIME = 4000;
 const READING_TIME = 10000; // when there is something to read before the second tap
 const SETTLING = 400;
+const LOOK_FOR_MARKERS = 2000;
 const ROLE_LASTS = 6 * 3600 * 1000;
 const TAKING = ['photo', 'shot']; // pages with the camera
 
@@ -47,6 +49,8 @@ let scanned = null;
 // { game, url, before }: the photo of what we made, taken here. It is on the screen until the brain has
 // a newer one than `before`.
 let fresh = null;
+// How many markers this camera sees, or null for someone who does not use them: then nothing is said.
+let markers = null;
 let scrolled = 0; // how far the collection was scrolled
 let mode = 'time'; // what the display on a phone shows: 'time', 'stats' or 'code'
 
@@ -373,6 +377,7 @@ function piecesFor(name, view) {
   const common = {
     view, invitation, mode, starting, assigned, cameras: table.cameras, nextPuzzle: table.nextPuzzle, before: name === 'ready', camera, keys: computer.matches && !load('space', false),
     counts: Boolean(role?.counts), sure: Boolean(sure), connected: table.connected, waiting: outbox.size,
+    lowSpace: table.lowSpace, markers: role?.name === 'camera' && camera.working && markers !== null ? { seen: markers, all: ALL } : null,
     onPlay: startGame,
     onReturn: () => act('resume'),
     onProbe: () => { location.href = '/probe.html'; },
@@ -454,8 +459,28 @@ function restorePage() {
 camera.addEventListener('change', () => queueMicrotask(() => { render(); table.introduce(); }));
 table.addEventListener('photo', async ({ detail: { game, number, reason } }) => {
   const photo = await camera.take(() => table.link.now());
-  if (photo) outbox.add({ id: newId(), device, game, number, reason, ...photo });
+  if (!photo) return;
+  const found = await markersOn(photo.blob);
+  countMarkers(found);
+  outbox.add({ id: newId(), device, game, number, reason, ...photo, markers: found });
 });
+
+function countMarkers(found) {
+  if (!found) return;
+  if (found.length) save('markers', true);
+  markers = found.length || load('markers', false) ? found.length : null;
+  render();
+}
+
+/* Before the game there is time to aim the camera, so it says at once how many it sees. */
+let looking = false;
+setInterval(async () => {
+  const { picture } = camera;
+  if (looking || document.hidden || role?.name !== 'camera' || document.body.dataset.view !== 'ready' || !picture) return;
+  looking = true;
+  countMarkers(await findMarkers(picture.source, picture.width, picture.height));
+  looking = false;
+}, LOOK_FOR_MARKERS);
 
 addEventListener('popstate', () => { if (table.ready) arrive(); });
 // A page kept by the browser may show old things.

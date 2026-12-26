@@ -145,9 +145,11 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - **After a game any device can take a photo of what we made.** "Sfotografuj puzzle" is on the screen before the next game, in every role, for 6 hours after the end, also when the game closed by itself. Then "Próba łączności" comes back to that place. The photo is at once on the screen of whoever took it, so a bad one is replaced with "Zrób nowe", and the button becomes "Zobacz ułożone", and on the others it is the background of the last result. It waits for a lost connection like the photos of the table.
 - Later the photo is behind "Zobacz ułożone" on the card of the puzzle. When there is none, "Sfotografuj puzzle" is in the same place, so a puzzle left on the table can also be photographed the next day. A puzzle solved over several evenings can have one from each, and the newest is shown. Earlier ones stay on the disk. A puzzle without a photo of the box shows this one instead.
 - A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
-- When idle, a photo is taken every 20 s, even if there is no remote. During a pause, none are taken. A camera that has just joined takes its first photo at once.
+- When idle, a photo is taken every 20 s, even if there is no remote. A pause gets one photo, 1.5 s after it begins, and then none. A game ends from a pause, so its last piece always has a photo. A camera that has just joined takes its first photo at once.
 - The camera uses the highest resolution the browser gives: a photo from the sensor where that is bigger than the live picture, otherwise a frame of the live picture. The resolution is in the log.
 - A photo waits on the device until the brain has it, also after a reload. In small print on its picture the camera shows the number of photos of the game, and how many are waiting if there is more than one.
+- The phone looks for the four markers of the mat in every photo and sends where they are. Without markers nothing changes.
+- When less than 300 MB is left on the disk, photos are refused, so that the log of the game always has room. The warning comes much earlier: when there may be too little space for a photo of 3 MB after every piece that is left.
 - "Cofnij" removes the last click from this device, not someone else's. The photo stays.
 - "Pauza" works for everyone. "Wznów" and the space bar resume the game and do not count a piece.
 - The large timer shows the time since the last piece, the same on every device, and "Cofnij" restores the previous one. The display adds the total game time in small print.
@@ -184,6 +186,7 @@ What is on each screen in each state. A test reads this table and compares it wi
 | choice of roles | camera missing | empty | hole "Brak kamery" | "Układam" | "Jestem kamerą" | "Tylko patrzę" |
 | choice of roles | no connection | empty | hole "Bez połączenia" | "Układam" | "Jestem kamerą" | "Tylko patrzę" |
 | counts pieces, only photos | before the start | "Zmień rolę" | "Półka" | "Zaczynamy", ready cameras | "Próba łączności" | empty |
+| counts pieces, only photos | before the start, little space | "Zmień rolę" | "Półka" | "Zaczynamy", little space | "Próba łączności" | empty |
 | counts pieces, only photos | before the start, puzzle chosen | "Zmień rolę" | "Półka" | "Zaczynamy", chosen puzzle, ready cameras | "Próba łączności" | empty |
 | counts pieces, only photos | before the start, ended game | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Sfotografuj puzzle" | "Które to puzzle?" |
 | counts pieces, only photos | before the start, ended game with a photo | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Zobacz ułożone" | "Które to puzzle?" |
@@ -193,6 +196,7 @@ What is on each screen in each state. A test reads this table and compares it wi
 | counts pieces, only photos | before the start, waiting game | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Sfotografuj puzzle" | "Gramy dalej" |
 | counts pieces, only photos | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | "Zaczynamy", ready cameras | "Próba łączności" | empty |
 | display | before the start | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
+| display | before the start, little space | "Zmień rolę" | "Półka" | waiting for the start, little space | "Próba łączności" | empty |
 | display | before the start, puzzle chosen | "Zmień rolę" | "Półka" | waiting for the start, chosen puzzle, ready cameras | "Próba łączności" | empty |
 | display | before the start, ended game | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Sfotografuj puzzle" | empty |
 | display | before the start, ended game with a photo | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Zobacz ułożone" | empty |
@@ -243,7 +247,7 @@ What is on each screen in each state. A test reads this table and compares it wi
 | connectivity probe | results | "Wróć" | "Certyfikat" | results | "Sprawdź kamerę" | "Zagraj dwa dźwięki" |
 | connectivity probe | question about sounds | "Wróć" | "Dwa" | question | "Jeden" | "Żadnego" |
 
-"Ready cameras" is a note with their number, when there are any. A waiting game is one that closed by itself after 30 minutes. A game of another day ended more than 6 hours ago. An ended game without any pieces counts as no game for "Które to puzzle?". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Zaczynamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address. On the photo of the box a small line says what we know about the barcode: we are looking for it, the database does not have it, or the database does not answer.
+"Ready cameras" is a note with their number, when there are any. "Little space" takes its place on every device when the photos of the game may not fit on the disk. On the camera itself the note says how many markers it sees, but only on a phone that has already seen one. A waiting game is one that closed by itself after 30 minutes. A game of another day ended more than 6 hours ago. An ended game without any pieces counts as no game for "Które to puzzle?". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Zaczynamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address. On the photo of the box a small line says what we know about the barcode: we are looking for it, the database does not have it, or the database does not answer.
 
 ### Look
 
@@ -356,7 +360,7 @@ A photo's name starts with the piece count, and `z0231` is the photo's sequence 
 
 The puzzle of a game is in the log: in `start` when somebody chose it before the game, or in a later entry `puzzle`. The last one is valid. Whether a puzzle is in progress or solved is never written down, it comes from its games (`app/shelf.py`).
 
-The log also has an entry for every photo the brain asked for (`take_photo`) and every one it received (`photo`: file, camera, resolution, time), so a missing photo is visible.
+The log also has an entry for every photo the brain asked for (`take_photo`) and every one it received (`photo`: file, camera, resolution, time, and in `markers` the four points of every marker that the phone saw), so a missing photo is visible.
 
 Game state can be restored from `events.jsonl` alone. The `data/` directory is outside the container (a volume) and in `.gitignore`. A game recorded at a friend's place can be moved home by copying its folder.
 
@@ -374,9 +378,9 @@ Game state can be restored from `events.jsonl` alone. The `data/` directory is o
 - There is no complete public barcode database for jigsaw puzzles, so filling in details by hand must be quick and needed only once.
 - Not every browser has a built-in barcode reader, so the app has its own: a library in `app/web/barcode-detector/`.
 
-**Step 3, analysis.** A separate process run after the game. Details in `docs/STEP-3.md`, also about the markers, which will change. It comes before voice, because the data of a game cannot be recorded again.
+**Step 3, analysis.** A separate process run after the game. Details in `docs/STEP-3.md`. It comes before voice, because the data of a game cannot be recorded again.
 
-- Four markers (e.g. ArUco) at the corners of the mat make it possible to convert each photo to a top view, even from a camera standing to the side. They are ready to print in `docs/markers.pdf`: dictionary `DICT_4X4_50`, identifiers 0 to 3 clockwise from the top left corner of the picture, black square 45 mm.
+- Four markers at the corners of the mat make it possible to convert each photo to a top view, even from a camera standing to the side. They are Micro QR codes, ready to print in `docs/markers.pdf`: the numbers 73501 to 73504 clockwise from the top left corner of the picture, 44 mm wide without the white margin.
 - We divide the photo of the box or of the finished puzzle into a grid with roughly as many cells as there are pieces.
 - We analyse the photos from the end. For each cell we look for the first photo from which it already looks like the finished picture.
 - Each cell gets a time and a confidence rating: "visible" or "inferred, between photos A and B".

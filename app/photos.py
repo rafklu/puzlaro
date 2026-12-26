@@ -13,27 +13,30 @@ class PhotoPlan:
     """Decides when the cameras should take a photo."""
 
     def __init__(self):
-        self._after_click: int | None = None
+        self._waiting: tuple[int, str] | None = None  # when and why, once the hand is gone
         self._last: int | None = None
 
     def clicked(self, now: int) -> None:
         """Clicks that fall within the waiting time share one photo."""
-        if self._after_click is None:
-            self._after_click = now + AFTER_CLICK
+        if self._waiting is None:
+            self._waiting = (now + AFTER_CLICK, "click")
 
-    def due(self, now: int) -> str | None:
-        """Reason to take a photo right now, or None. Ask only while the game is on.
+    def paused(self, now: int) -> None:
+        """A game ends from a pause, so this may be the last photo of all."""
+        self._waiting = (now + AFTER_CLICK, "pause")
 
-        A click just before a pause waits for its photo until the game goes on.
-        """
-        if self._after_click is not None and now >= self._after_click:
-            reason = "click"
+    def due(self, now: int, stopped: bool = False) -> str | None:
+        """Reason to take a photo right now, or None. When the game is `stopped`, only what waits
+        since before it."""
+        if self._waiting is not None and now >= self._waiting[0]:
+            reason = self._waiting[1]
+            self._waiting = None
+        elif stopped:
+            return None
         elif self._last is None or now - self._last >= WHEN_IDLE:
             reason = "idle"
         else:
             return None
-        if reason == "click":
-            self._after_click = None
         self._last = now
         return reason
 
@@ -86,3 +89,20 @@ class Album:
     def file_name(self, request: Request, device: str) -> str:
         idle = "_cisza" if request.reason == "idle" else ""
         return f"{request.count:04}_z{request.number:04}{idle}_kamera-{self.camera(device)}.jpg"
+
+
+def placed(markers: str | None) -> dict:
+    """What the phone says about the markers, for the log: corner of the mat -> its four points
+    (x, y, x, y...). Nothing when it did not look, or when that makes no sense: the photo counts more."""
+    if markers is None:
+        return {}
+    found = {}
+    try:
+        for marker in filter(None, markers.split(";")):
+            corner, *points = map(int, marker.split(","))
+            if corner not in range(1, 5) or len(points) != 8:
+                raise ValueError("bad marker")
+            found[str(corner)] = points
+    except ValueError:
+        return {}
+    return {"markers": found}

@@ -15,18 +15,18 @@ Checked on 26 December 2026 in the code and in the games recorded so far. None o
 | Data | Today | Missing |
 |---|---|---|
 | when each piece was placed | yes, with corrections and pauses | nothing |
-| a photo after each piece | yes, 1.5 s after the click, and every 20 s of silence | the last one: after "Pauza" the waiting photo is never taken when the game ends |
+| a photo after each piece | yes, 1.5 s after the click, and every 20 s of silence | the last one was missing after a quick "Pauza", stage A adds it |
 | a photo of the empty mat | yes, the first one after the start | a check that nothing covers it |
 | the finished picture | "Sfotografuj puzzle", from any phone | nothing |
-| the corners of the mat | markers to print, not used by the app yet | the camera does not say whether it sees them |
+| the corners of the mat | markers to print | the camera did not say whether it saw them, stage A adds it |
 | the number of pieces | on the shelf, or the count | rows and columns, estimated from the shape of the picture |
-| space on the disk | not checked | a warning before a game that may not fit |
+| space on the disk | stage A adds a warning before a game that may not fit | nothing |
 
 A photo takes about 0.7 MB from a laptop (2560 x 1472) and more from an iPhone (3024 x 4032). A game of 1000 pieces is over 1000 photos, so 1 to 3 GB from one camera.
 
 ## Markers
 
-The four markers in `docs/markers.pdf` would need another library, both on the phone and on the server. The reader of barcodes that we already have finds Micro QR codes together with their corners, so the phone can check the mat before the start and the analysis can use the same code.
+The first version of `docs/markers.pdf` had ArUco markers. They would need another library, both on the phone and on the server. The reader of barcodes that we already have finds Micro QR codes together with their corners, so the phone can check the mat before the start and the analysis can use the same code.
 
 Tried in a simulation: a mat of 100 x 70 cm in perspective, a picture of 2560 x 1472, all four codes read or not.
 
@@ -41,22 +41,22 @@ So: Micro QR, 60 mm, one number in each corner, read at two sizes of the picture
 
 ## Stages
 
-### A. Complete data
+### A. Complete data (built, not tried on a real table)
 
 It comes first, because a game cannot be recorded again.
 
 - New markers to print: four Micro QR codes on one A4 page, with a line that says which corner is which. The old file goes away.
 - The camera before the start says how many markers it sees, for example "Widzę 3 z 4 znaczników". It is a small line in the middle, not a condition: "Zaczynamy" works anyway.
 - During a game the markers are read in every photo on the phone, and their positions go to the log with the photo. The analysis then does not have to look for them again.
-- A photo at the start, at every pause and at the end, always, also when a click is still waiting for its own.
+- A photo at the start and at every pause. A game ends from a pause, so this is also the photo of the last piece.
 - A warning when there is less space on the disk than a game of this size may need.
-- A summary in the log at the end of the game: photos asked for and received, photos with all four markers, the longest gap.
+- `python -m app.report` says from the log whether a game is good enough: photos asked for and received, photos with all four markers, the longest gap. Nothing about it is written down, because it all comes from the log.
 
 **Done when:** a short game of 20 pieces on a real table gives a photo for every piece, and at least 9 out of 10 have four markers.
 
 ### B. The first real game
 
-A small puzzle of 100 to 300 pieces, one evening, from an empty mat to the last piece. A tripod or a shelf above the table, a charger, steady light. It checks everything that a simulation cannot: hands, reflections, evening light, a moved phone.
+Then `python -m app.report` tells whether to go on. A small puzzle of 100 to 300 pieces, one evening, from an empty mat to the last piece. A tripod or a shelf above the table, a charger, steady light. It checks everything that a simulation cannot: hands, reflections, evening light, a moved phone.
 
 ### C. Straightened photos and the animation
 

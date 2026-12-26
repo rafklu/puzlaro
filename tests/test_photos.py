@@ -1,6 +1,6 @@
 import pytest
 
-from app.photos import AFTER_CLICK, WHEN_IDLE, Album, PhotoPlan, Request
+from app.photos import AFTER_CLICK, WHEN_IDLE, Album, PhotoPlan, Request, placed
 
 
 @pytest.fixture
@@ -36,11 +36,12 @@ def test_photo_after_a_click_postpones_the_idle_one(plan):
     assert photos(plan, 15_000, 40_000) == [(16_500, "click"), (16_500 + WHEN_IDLE, "idle")]
 
 
-def test_click_just_before_a_pause_gets_its_photo_afterwards(plan):
+def test_a_pause_gets_a_photo_and_then_nothing(plan):
     plan.clicked(5000)
-    # nobody asks during the pause
-    assert plan.due(60_000) == "click"
-    assert plan.due(60_100) is None
+    plan.paused(5500)  # the last piece and "Pauza" right after it share one
+    times = [(now, reason) for now in range(5500, 60_000, 100) if (reason := plan.due(now, stopped=True))]
+    assert times == [(7000, "pause")]
+    assert plan.due(60_000) == "idle"  # the game goes on
 
 
 def test_names_of_files():
@@ -60,3 +61,18 @@ def test_album_is_restored_from_the_log():
     assert album.has(2, "b") and not album.has(2, "a")
     assert album.camera("b") == 2 and album.camera("c") == 3
     assert album.next_request(5, "click") == Request(3, 5, "click")
+
+
+@pytest.mark.parametrize(
+    ("written", "expected"),
+    [
+        (None, {}),
+        ("", {"markers": {}}),
+        ("2,10,20,30,20,30,40,10,40", {"markers": {"2": [10, 20, 30, 20, 30, 40, 10, 40]}}),
+        ("2,10,20", {}),
+        ("5,1,1,2,1,2,2,1,2", {}),
+        ("x", {}),
+    ],
+)
+def test_markers_as_the_phone_writes_them(written, expected):
+    assert placed(written) == expected

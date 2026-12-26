@@ -21,8 +21,9 @@ from app.brain import Brain, UnknownPhoto
 from app.certs import CertStore, HostNotAllowed, is_local
 from app.gate import is_loopback, link, split_host
 from app.hub import Connection, Hub, TooManyConnections
+from app.photos import placed
 from app.puzzles import FOREVER, Puzzles
-from app.requests import ID_PATTERN, SSE_HEADERS, ClientId, small_json, uploaded_jpeg
+from app.requests import ID_PATTERN, SSE_HEADERS, ClientId, free_space, small_json, uploaded_jpeg
 from app.texts import WEB
 
 log = logging.getLogger("puzlaro")
@@ -62,7 +63,7 @@ def create_app(
 ) -> FastAPI:
     """`ask_database`: whether barcodes may be looked up on the internet."""
     puzzles = Puzzles(brain, wall_clock)
-    hub = Hub(brain, wall_clock, puzzles.describe)
+    hub = Hub(brain, wall_clock, puzzles.describe, lambda: free_space(brain.storage.games))
     streams: dict[str, Connection] = {}
     typed_host: str | None = None  # given by hand on the computer with the container
 
@@ -166,8 +167,10 @@ def create_app(
         at: Annotated[int, Query(ge=0, lt=10**14)],
         width: Annotated[int, Query(ge=1, le=20_000)],
         height: Annotated[int, Query(ge=1, le=20_000)],
+        markers: Annotated[str | None, Query(max_length=400)] = None,
     ) -> None:
-        """A photo as the body of the request. Sending it again changes nothing."""
+        """A photo as the body of the request. Sending it again changes nothing. `markers`: where the
+        phone sees the corners of the mat."""
         try:
             folder = brain.photo_folder(game, number, device)
         except UnknownPhoto:
@@ -177,7 +180,7 @@ def create_app(
         async with uploaded_jpeg(request, folder, MAX_PHOTO) as (upload, size):
             brain.add_photo(
                 game, number, id, device, at, wall_clock(), upload,
-                width=width, height=height, bytes=size,
+                width=width, height=height, bytes=size, **placed(markers),
             )  # fmt: skip
         hub.changed()
 

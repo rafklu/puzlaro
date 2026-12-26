@@ -47,6 +47,7 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 ## Commands
 
 - Run: `uv run python -m app`, then open `http://COMPUTER-ADDRESS:8080` on the phone. `PORT` changes the port, `DATA_DIR` the data folder (`data/` by default), and `BARCODE_LOOKUP=off` turns off the questions to the database.
+- Data of a game: `uv run python -m app.report` says whether the last game with photos is good enough for the analysis. `uv run python docs/markers.py` makes the page with markers.
 - Tests: `uv run pytest`. Browser tests use Chromium, Chrome or Edge, and are skipped if none is available.
 - Image: `docker build -t ghcr.io/rafklu/puzlaro .`, then `uv run python tests/container.py` clones the last commit, follows the README and plays a game against the real container (`PUZLARO_PORT` when port 8080 is taken).
 - Proxmox: `uv run python tests/lxc.py` packs the last commit and tries out `proxmox/*.sh` in Debian containers with Docker (a name from `PARTS` runs one part). `uv run python proxmox/pack.py dist` makes the files of a release.

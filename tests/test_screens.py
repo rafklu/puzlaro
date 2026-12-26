@@ -44,6 +44,7 @@ STATES = {
     "before the start, ended game with a puzzle": {**BEFORE, "status": "finished", "puzzle": PUZZLE},
     "before the start, puzzle just named": {**BEFORE, "status": "finished", "puzzle": PUZZLE, "assigned": "g"},
     "before the start, waiting game": {**BEFORE, "status": "idle"},
+    "before the start, little space": {**BEFORE, "view": None, "lowSpace": True},
     "before the start, no connection": {**BEFORE, "view": None, "connected": False},
     "game": {},
     "camera missing": {"lost": True},
@@ -92,6 +93,7 @@ CONTENTS = {
     "waiting": "waiting for the start",
     "next": "chosen puzzle",
     "cameras": "ready cameras",
+    "space": "little space",
 }
 
 # The pieces of one screen: (screens, name, given, state) => pieces.
@@ -108,6 +110,7 @@ PIECES = """(screens, name, given, state) => {
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
         camera: { working: true, problem: null }, starting: false, nextPuzzle: state.nextPuzzle ?? null,
         assigned: state.assigned ?? null, recent: state.recent ?? false, photographed: state.photographed ?? false,
+        lowSpace: state.lowSpace ?? false, markers: null,
         made: ONE_PUZZLE.games[0], fresh: null,
         puzzle: { ...ONE_PUZZLE, ...state.changes }, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
         draft: { id: 'draft', blob: null, url: '/icon-192.png', name: ONE_PUZZLE.name, size: 1000 }, asking: state.asking ?? false,

@@ -6,11 +6,22 @@ const FOLDER = '/barcode-detector/';
 
 let library = null;
 
-/* Loaded only when needed, because it is as big as the rest of the app. */
 async function openLibrary() {
   const { BarcodeDetector, prepareZXingModule } = await import(`${FOLDER}ponyfill.js`);
   await prepareZXingModule({ overrides: { locateFile: file => FOLDER + file }, fireImmediately: true });
-  return new BarcodeDetector({ formats: ['ean_13', 'upc_a'] });
+  return BarcodeDetector;
+}
+
+/* Loaded only when needed, because it is as big as the rest of the app. After a failure the next
+   call tries again. */
+export async function detectorOf(formats) {
+  library ??= openLibrary();
+  try {
+    return new (await library)({ formats });
+  } catch (error) {
+    library = null;
+    throw error;
+  }
 }
 
 export class Reader {
@@ -36,15 +47,12 @@ export class Reader {
     this.#working = true;
     this.#last = null;
     try {
-      library ??= openLibrary();
-      const detector = await library;
+      const detector = await detectorOf(['ean_13', 'upc_a']);
       for (let turn = 0; this.#wanted; turn += 1) {
         if (!document.hidden) this.#consider(await this.#look(detector, turn % 2 ? 2 : 1));
         await new Promise(resolve => setTimeout(resolve, PAUSE));
       }
-    } catch {
-      library = null; // without it a photo still works, and the next visit tries again
-    }
+    } catch { /* without it a photo still works, and the next visit tries again */ }
     this.#working = false;
   }
 

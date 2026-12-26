@@ -1,3 +1,5 @@
+import { written } from '/markers.js';
+
 /* Photos waiting to be sent. They are kept in IndexedDB, so a reload does not lose them. */
 const DELAYS = [1000, 2000, 5000, 10000];
 const TIMEOUT = 60000;
@@ -59,14 +61,15 @@ export class Outbox {
   }
 
   /* True when the photo no longer has to wait: it arrived, or the brain will never take it. */
-  async #upload({ id, device, game, number, reason, at, width, height, blob }) {
+  async #upload({ id, device, game, number, reason, at, width, height, blob, markers }) {
     try {
       const query = new URLSearchParams({ id, device, at, width, height });
+      if (markers) query.set('markers', written(markers)); // also when there are none in the photo
       const path = reason === 'result' ? `/games/${game}/result` : `/photos/${game}/${number}`;
       const response = await fetch(`${path}?${query}`, {
         method: 'POST', body: blob, signal: AbortSignal.timeout(TIMEOUT),
       });
-      return response.ok || [404, 413, 415, 422].includes(response.status);
+      return response.ok || [404, 413, 415, 422, 507].includes(response.status);
     } catch {
       return false;
     }

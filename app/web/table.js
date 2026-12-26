@@ -58,6 +58,7 @@ export class Table extends EventTarget {
     this.described = '';
     this.ready = false; // true after the first welcome
     this.cameras = 0; // working ones, also before the game
+    this.lowSpace = false; // the photos of a game may not fit on the disk
     this.nextPuzzle = null; // chosen on the shelf for the next game: { id, name, size }
     this.sound = load('sound', null);
     this.link = new Link({
@@ -129,11 +130,12 @@ export class Table extends EventTarget {
     if (message.type !== 'pong') this.#changed();
   }
 
-  #accept({ state, cameras = 0, next_puzzle: nextPuzzle = null, pieces = 0 }) {
+  #accept({ state, cameras = 0, next_puzzle: nextPuzzle = null, pieces = 0, low_space: lowSpace = false }) {
     this.#state = state;
     this.#pieces = pieces;
     this.cameras = cameras;
     this.nextPuzzle = nextPuzzle;
+    this.lowSpace = lowSpace;
     this.#receivedAt = this.link.now();
   }
 

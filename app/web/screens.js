@@ -362,7 +362,11 @@ export const remote = state => game(state, { counts: true });
 export const camera = state => game(state, {
   counts: state.counts,
   picture: true,
-  note: () => ({ id: 'photos', text: photos(state.view.photos) + (state.waiting > 1 ? `, ${t('camera.queue', { n: state.waiting })}` : '') }),
+  note: () => ({
+    id: 'photos',
+    text: photos(state.view.photos) + (state.waiting > 1 ? `, ${t('camera.queue', { n: state.waiting })}` : '')
+      + (state.markers && state.markers.seen < state.markers.all ? `, ${t('markers.during', state.markers)}` : ''),
+  }),
 });
 
 export const display = state => game({ ...state, keys: false }, {
@@ -392,7 +396,11 @@ function game(state, { counts = false, picture = false, watching = false, note }
    to aim it. The number of cameras that are ready is a note, like the number of photos later. */
 function middleBefore(state, watching) {
   const middle = watching ? middleOfWaiting(state) : middleOfStart(state);
-  if (state.cameras) middle.lines.push({ id: 'cameras', text: cameras(state.cameras), size: 18, dy: middle.lines.at(-1).dy + 26 });
+  const { lowSpace, markers } = state;
+  // One note at a time, the one that needs somebody to do something first.
+  const note = lowSpace ? ['space', t('space.low')]
+    : markers ? ['markers', t('markers.before', markers)] : state.cameras ? ['cameras', cameras(state.cameras)] : null;
+  if (note) middle.lines.push({ ...fitted(note[1], 18, WIDE), id: note[0], dy: middle.lines.at(-1).dy + 26 });
   return middle;
 }
 
@@ -471,7 +479,7 @@ function middleOfGame({ view, keys, onPiece }, counts, note) {
     { id: 'timer', text: time, size: { 4: 100, 5: 80, 7: 60 }[time.length] ?? 52, dy: 22 },
     { id: 'count', text: pieces(view.count), size: 20, dy: 58 },
   ];
-  if (note) lines.push({ ...note, size: 17, dy: 84 });
+  if (note) lines.push({ ...note, ...fitted(note.text, 17, WIDE, 14), dy: 84 });
   if (keys) lines.push({ id: 'keys', text: t('remote.space'), size: 17, dy: note ? 108 : 84 });
   return { label: t(counts ? 'remote.piece' : 'game.state'), press: counts ? onPiece : undefined, lines };
 }

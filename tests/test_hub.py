@@ -177,20 +177,53 @@ def test_every_camera_gets_the_same_request(room):
     assert requests(c1) == requests(c2) == [(1, "idle"), (2, "idle")]
 
 
-def test_no_photos_in_a_pause_or_after_the_end(room):
+def test_one_photo_in_a_pause_and_none_after_the_end(room):
     a, game = begin(room)
     c = camera(room)
     run(room, 1, a, c)
     received(c)
     room.hub.receive(a, {"type": "pause", "id": "pause-01", "game": game, "at": room.now})
     run(room, 60, a, c)
-    assert requests(c) == []
+    assert requests(c) == [(2, "pause")]
     room.hub.receive(a, {"type": "resume", "id": "resume-1", "game": game, "at": room.now})
     run(room, 1, a, c)
     assert len(requests(c)) == 1
     room.hub.receive(a, {"type": "finish", "id": "finish-1", "game": game, "at": room.now})
     run(room, 60, a, c)
     assert requests(c) == []
+
+
+def test_last_piece_has_a_photo_also_when_the_game_ends_at_once(room):
+    a, game = begin(room)
+    c = camera(room)
+    run(room, 1, a, c)
+    received(c)
+    click(room, a, game, "click-01")
+    room.hub.receive(a, {"type": "pause", "id": "pause-01", "game": game, "at": room.now})
+    room.hub.receive(a, {"type": "finish", "id": "finish-1", "game": game, "at": room.now})
+    run(room, 30, a, c)
+    assert requests(c) == [(2, "pause")]
+    assert room.hub.brain.current.album.request(2).count == 1
+
+
+def test_warning_when_the_photos_may_not_fit(room):
+    a, _ = begin(room)
+    free = [0]
+    room.hub.free_space = lambda: free[0]
+
+    def low():
+        room.hub.changed()
+        return received(a)[-1]["low_space"]
+
+    assert low() is False  # without a camera there are no photos
+    camera(room)
+    assert low() is True
+    free[0] = 5 * 10**9
+    assert low() is False
+    camera(room, "another")
+    assert low() is True
+    room.hub.describe = lambda puzzle: {"id": "puzzle-cat", "size": 500, "placed": 400}
+    assert low() is False
 
 
 def status(room, connection):

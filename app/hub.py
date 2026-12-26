@@ -12,6 +12,7 @@ from collections.abc import Callable
 from app.brain import ACTIONS, Brain
 from app.game import Outcome
 from app.photos import PhotoPlan
+from app.requests import RESERVE
 
 log = logging.getLogger("puzlaro")
 
@@ -20,6 +21,9 @@ SOUNDS = 6
 MAX_CONNECTIONS = 50
 MAX_WAITING = 200
 SILENCE_LIMIT = 30_000
+PHOTO_SIZE = 3_000_000  # from an iPhone, a laptop takes smaller ones
+PHOTOS_PER_PIECE = 1.3  # with those taken when nobody presses anything
+USUAL_PUZZLE = 1000
 CAMERA_SILENCE = 10_000  # a camera page sends a heartbeat every 4 s
 _ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
@@ -73,8 +77,11 @@ class Hub:
         brain: Brain,
         clock: Callable[[], int],
         describe: Callable[[str | None], dict | None] = lambda puzzle: None,
+        free_space: Callable[[], int] | None = None,
     ):
-        """`describe(id)` tells what the screens of the game show about a puzzle."""
+        """`describe(id)` tells what the screens of the game show about a puzzle, `free_space()` how
+        many bytes are left for photos."""
+        self.free_space = free_space
         self.brain = brain
         self.clock = clock
         self.describe = describe
@@ -138,9 +145,9 @@ class Hub:
         if not cameras:
             self._plan = PhotoPlan()  # the next camera starts with a photo at once
             return
-        if state is None or state["status"] != "open" or state["paused"]:
+        if state is None:
             return
-        reason = self._plan.due(now)
+        reason = self._plan.due(now, stopped=state["status"] != "open" or state["paused"])
         if reason is None:
             return
         request = self.brain.request_photo(reason, now)
@@ -214,6 +221,8 @@ class Hub:
         if outcome is Outcome.DONE:
             if message["type"] == "click":
                 self._plan.clicked(now)
+            elif message["type"] == "pause":
+                self._plan.paused(now)
             self._broadcast(now, skip=connection)
 
     def _acknowledge(self, connection: Connection, id: str, outcome: Outcome, now: int) -> None:
@@ -241,8 +250,20 @@ class Hub:
             "state": self._state(connection, now),
             "cameras": self._camera_status(now)["working"],
             "next_puzzle": self.describe(self.brain.next_puzzle),
+            "low_space": self._low_space(now),
             "pieces": self.brain.pieces,
         }
+
+    def _low_space(self, now: int) -> bool:
+        """Whether the photos of the next game, or of the rest of this one, may not fit."""
+        cameras = self._camera_status(now)["working"]
+        if self.free_space is None or not cameras:
+            return False
+        current = self.brain.current
+        playing = current and not current.discarded and current.game.status != "finished"
+        puzzle = self.describe(current.puzzle if playing else self.brain.next_puzzle) or {}
+        pieces = max(0, puzzle["size"] - puzzle["placed"]) if puzzle.get("size") else USUAL_PUZZLE
+        return self.free_space() < RESERVE + pieces * PHOTOS_PER_PIECE * PHOTO_SIZE * cameras
 
     def _state(self, connection: Connection, now: int) -> dict | None:
         state = self.brain.state(now)
