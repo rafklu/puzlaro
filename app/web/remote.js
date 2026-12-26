@@ -64,8 +64,8 @@ export class Remote {
     place($('count'), middle, centre + 58);
     place($('undo').lastChild, middle - size / 2, centre - 1.5 * size + 9);
     place($('pause').lastChild, middle + size / 2, centre + 1.5 * size + 9);
-    // The seams of the big button fade out before they reach the text, which is wider than tall.
-    $('fade').setAttribute('gradientTransform', `translate(${middle} ${centre}) scale(${size * 1.15} ${size * .78})`);
+    // The seams of the big button are gone after a tenth of its width.
+    $('fade').setAttribute('gradientTransform', `translate(${middle} ${centre}) scale(${size})`);
     $('big').style.transformOrigin = `${middle}px ${centre}px`;
     if (this.#drawn) this.#draw(this.#drawn);
   }

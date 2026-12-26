@@ -136,7 +136,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 Model of the sounds, colours and motion: `docs/remote-model.html`. It works when opened in a browser. The layout of the pieces has changed since then and is described here.
 
 - **The remote screen is a jigsaw of equal square pieces** that fills a screen of any proportions. Orange pieces run off its edges.
-- The big button is in the middle and looks like four blue pieces joined together. The lines between them fade out towards the centre, so that they do not mix with the text. "Cofnij" is one yellow piece at the top left, "Pauza" one yellow piece at the bottom right, far from each other.
+- The big button is in the middle and looks like four blue pieces joined together. The lines between them start at its edge and are gone after a tenth of its width, so that they do not mix with the text. "Cofnij" is one yellow piece at the top left, "Pauza" one yellow piece at the bottom right, far from each other.
 - The timer is the largest text, because the phone lies on the table.
 - **After an action the shape of the sides changes, not the colours.** Tabs retract, come out on the other side and shift.
 - The shape depends only on the game identifier and the piece number. It is therefore the same on all remotes, and "Cofnij" restores the previous one.
