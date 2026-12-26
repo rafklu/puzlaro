@@ -79,7 +79,7 @@ def test_puzzle_without_a_photo_and_with_another_number(run_server, open_device)
     page.click("#add")
     page.click("#skip")
     view(page, "size")
-    page.click("#size-other")
+    page.click("#big")  # another number
     page.wait_for_selector("#form:not([hidden])")
     assert page.evaluate("document.activeElement.id") == "size"
     page.keyboard.type("1 0 2")
@@ -93,7 +93,7 @@ def test_puzzle_without_a_photo_and_with_another_number(run_server, open_device)
     page.click("#save")
     view(page, "card")
     expect(page.locator("#big")).to_have_attribute("aria-label", "Mapa, 102 elementy, ułożone")
-    page.click("#turn")
+    page.click("#details")
     view(page, "details")
     for text in ("Mapa", "102 elementy", "Ułożone raz", "Brakuje 3 elementów", "Pożyczone od Ani"):
         expect(page.locator("#big > text", has_text=text).first).to_be_visible()
@@ -146,9 +146,17 @@ def test_game_that_starts_takes_everyone_from_the_shelf(run_server, open_device,
     count(a, "1 element")
 
 
-def test_every_way_back(run_server, open_device, tmp_path):
+@pytest.mark.parametrize("how", ["button", "gesture"])
+def test_every_way_back_goes_one_screen_up(run_server, open_device, tmp_path, how):
     put(tmp_path, "cat", "Kot", 500)
     page = open_device(run_server())
+
+    def back():
+        if how == "button":
+            page.click("#list-back" if page.locator("#list-back").is_visible() else "#back")
+        else:
+            page.go_back()
+
     open_shelf(page)
     page.click("#puzzle-puzzle-cat")
     view(page, "card")
@@ -156,20 +164,65 @@ def test_every_way_back(run_server, open_device, tmp_path):
     view(page, "details")
     page.reload()
     view(page, "details")
-    page.go_back()  # the gesture of the phone
-    view(page, "shelf")
-    page.click("#puzzle-puzzle-cat")
     page.click("#edit")
     page.wait_for_selector("#form:not([hidden])")
-    page.click("#back")
-    view(page, "card")
+    back()
+    for name in ("details", "card", "shelf"):
+        view(page, name)
+        back()
+    view(page, "join")
+
     page.click("#shelf")
     view(page, "shelf")
     page.click("#list-add")
     view(page, "photo")
-    page.click("#shelf")
+    page.click("#skip")
+    for name in ("size", "photo", "shelf"):
+        view(page, name)
+        back()
+    view(page, "join")
+
+    page.click("#join-remote")
+    view(page, "ready")
+    page.click("#probe")
+    expect(page.locator("#trust")).to_be_visible()
+    back()
+    view(page, "ready")
+    page.click("#role") if how == "button" else page.go_back()
+    view(page, "join")
+    assert page.evaluate("history.state?.depth ?? 0") == 0
+
+
+@pytest.mark.parametrize("how", ["button", "gesture"])
+def test_from_a_new_puzzle_back_to_the_collection(run_server, open_device, tmp_path, how):
+    put(tmp_path, "cat", "Kot", 500)
+    page = open_device(run_server())
+    open_shelf(page)
+    page.click("#list-add")
+    page.click("#skip")
+    page.click("#size-1000")
+    view(page, "card")
+    page.click("#back") if how == "button" else page.go_back()
+    view(page, "shelf")  # not to the photo of a puzzle that is already there
+    expect(page.locator("#gallery .cover")).to_have_count(2)
     page.click("#list-back")
     view(page, "join")
+
+
+def test_saving_the_form_goes_one_screen_up(run_server, open_device, tmp_path):
+    put(tmp_path, "cat", "Kot", 500)
+    page = open_device(run_server())
+    open_shelf(page)
+    page.click("#puzzle-puzzle-cat")
+    page.click("#details")
+    page.click("#edit")
+    page.fill("#name", "Kocur")
+    page.click("#save")
+    view(page, "details")
+    expect(page.locator("#name")).to_have_text("Kocur")
+    page.click("#play")
+    view(page, "join")
+    assert page.evaluate("history.state?.depth ?? 0") == 0
 
 
 def test_removing_a_puzzle(run_server, open_device, tmp_path):
@@ -177,7 +230,8 @@ def test_removing_a_puzzle(run_server, open_device, tmp_path):
     page = open_device(run_server())
     page.goto(page.url + "puzzle.html?id=puzzle-cat")
     page.click("#remove")
-    expect(page.locator("#remove")).to_contain_text("Na pewno")
+    expect(page.locator("#remove")).to_have_text("Na pewno?")
+    expect(page.locator("#keeps")).to_be_visible()
     page.click("#remove")
     view(page, "shelf")
     expect(page.locator("#empty")).to_be_visible()

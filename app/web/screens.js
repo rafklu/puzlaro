@@ -25,7 +25,7 @@ function corner(id, place, text, press, tone = 'yellow') {
   const longest = Math.max(...parts.map(part => part.length));
   // In the middle of the height the tabs of the neighbours leave less room.
   const alone = parts.length === 1 && longest > 7;
-  const size = /^\d+$/.test(text) ? 29 : longest > 9 || alone ? 17 : longest > 8 ? 19 : 21;
+  const size = /^\d+$/.test(text) ? 29 : longest > 9 || alone ? 17 : longest > 7 ? 19 : 21;
   const lines = parts.map((part, i) => ({
     text: part, size, dy: parts.length === 1 ? 8 : i * 27 - 5,
   }));
@@ -33,6 +33,7 @@ function corner(id, place, text, press, tone = 'yellow') {
 }
 
 const WIDE = 250; // room for a text on the big piece, between the tabs
+const QUARTER = 122; // and on one of its four pieces
 
 const heading = text => ({ ...fitted(text, 22, WIDE), dy: -56 });
 
@@ -49,6 +50,11 @@ function warnings({ view, connected }) {
   return view?.camera?.lost ? missing('no-camera', t('camera.lost')) : [];
 }
 
+/* The way back: always here, always the same, always one level up. */
+const back = onBack => ({
+  ...corner('back', 'topLeft', t('app.back'), onBack, 'back'),
+});
+
 // Screens outside a game
 
 export function connecting() {
@@ -59,7 +65,7 @@ export function connecting() {
 }
 
 /* The first screen. `view` is the game that is on, otherwise the last one or null. */
-export function choice({ view, connected, nextPuzzle, onRole, onProbe, onShelf }) {
+export function choice({ view, connected, nextPuzzle, onRole, onShelf }) {
   const running = view?.status === 'open';
   return [
     {
@@ -70,7 +76,6 @@ export function choice({ view, connected, nextPuzzle, onRole, onProbe, onShelf }
         ...(running ? [{ text: pieces(view.count), size: 20, dy: 58 }] : lastResult(view)),
       ],
     },
-    corner('probe', 'topLeft', t('app.probe'), onProbe),
     corner('join-camera', 'bottomLeft', t('join.camera'), () => onRole('camera')),
     corner('join-display', 'bottomRight', t('join.display'), () => onRole('display')),
     ...orWarning(corner('shelf', 'topRight', t('shelf.open'), onShelf), { view: running ? view : null, connected }),
@@ -90,6 +95,41 @@ function lastResult(view) {
   return [{ id: 'about', ...fitted(about, 18, WIDE), dy: 58 }, { id: 'last', text: result, size: 18, dy: 82 }];
 }
 
+/* Can this phone play with this server? The results lie as the statistics of a game. */
+export function probe({ results, asking, watching, onBack, onTrust, onCamera, onSound, onHeard }) {
+  const screen = [back(onBack)];
+  if (asking) {
+    const answers = [['topRight', 2], ['bottomLeft', 1], ['bottomRight', 0]];
+    return [
+      { id: 'big', place: 'big', tone: 'blue', label: t('probe.soundQuestion'),
+        lines: halves(t('probe.soundQuestion')).map((text, i) => ({ text, size: 25, dy: i * 34 - 6 })) },
+      ...screen, ...answers.map(([place, heard]) => corner(`heard-${heard}`, place, t(`probe.sound${heard}`), () => onHeard(heard))),
+    ];
+  }
+  const places = { websocket: [-68, -84], sse: [68, -84], camera: [-68, 62], sound: [68, 62] };
+  const middle = watching ? {
+    tone: 'window', label: t('name.camera'),
+    cover: { href: null, tone: 'blue', lines: [{ text: `${t('name.camera')}: ${t(`status.${results.camera.status}`)}`, size: 25 }, { text: results.camera.detail || t('status.running'), size: 18 }] },
+  } : {
+    tone: 'blue', label: t('probe.title'),
+    lines: Object.entries(places).flatMap(([name, [dx, dy]]) => {
+      const { status, detail } = results[name];
+      const rows = detail.length > 14 ? halves(detail) : [detail];
+      return [
+        { id: `probe-${name}`, ...fitted(t(`status.${status}`), 24, QUARTER), dx, dy },
+        { text: t(`name.${name}`), size: 16, dx, dy: dy + 24 },
+        ...rows.map((text, i) => ({ ...fitted(text, 15, QUARTER, 13), dx, dy: dy + 45 + i * 18 })),
+      ];
+    }),
+  };
+  return [
+    { id: 'big', place: 'big', ...middle }, ...screen,
+    corner('trust', 'topRight', t('probe.trust'), onTrust),
+    corner('try-camera', 'bottomLeft', t('probe.camera'), onCamera),
+    corner('try-sound', 'bottomRight', t('probe.sound'), onSound),
+  ];
+}
+
 /* A number with a word below it, not a button. */
 function counter(id, text) {
   const [number, word] = text.split(' ');
@@ -105,11 +145,11 @@ function counter(id, text) {
 function stateOf(puzzle) {
   const count = puzzle.size ? pieces(puzzle.size) : '';
   const together = state => (puzzle.name && count ? t('puzzle.with', { count, state: state.toLowerCase() }) : state);
-  if (puzzle.given) return { tone: 'back', text: together(t('puzzle.given')) };
-  if (puzzle.state === 'done') return { tone: 'blue', text: together(t('puzzle.done')) };
-  if (puzzle.state === 'todo') return { tone: 'back', text: (puzzle.name && count) || t('puzzle.todo') };
+  if (puzzle.given) return { tone: 'blue', text: together(t('puzzle.given')) };
+  if (puzzle.state === 'done') return { tone: 'blue', progress: 1, text: together(t('puzzle.done')) };
+  if (puzzle.state === 'todo') return { tone: 'blue', text: (puzzle.name && count) || t('puzzle.todo') };
   return {
-    tone: 'back',
+    tone: 'blue',
     progress: puzzle.size ? puzzle.placed / puzzle.size : undefined,
     text: puzzle.size ? t('puzzle.now', { n: puzzle.placed, size: puzzle.size })
       : t('puzzle.nowUnknown', { count: pieces(puzzle.placed) }),
@@ -129,7 +169,7 @@ function coverOf(puzzle) {
 /* `puzzles` is null until the brain has sent them. */
 export function shelf({ puzzles, connected, onBack, onAdd, onPuzzle }) {
   const corners = [
-    corner('back', 'topLeft', t('shelf.back'), onBack),
+    back(onBack),
     ...orWarning(corner('add', 'topRight', t('shelf.add'), onAdd), { connected }),
   ];
   if (!puzzles?.length) {
@@ -144,29 +184,25 @@ export function shelf({ puzzles, connected, onBack, onAdd, onPuzzle }) {
 }
 
 /* The way into the game is at the bottom right, as everywhere. */
-function cornersOfPuzzle({ puzzle, view, connected, onShelf, onEdit, onPlay }, turn, tone) {
-  const screen = [
-    corner('shelf', 'topLeft', t('shelf.open'), onShelf, tone),
-    ...orWarning(corner('edit', 'topRight', t('puzzle.edit'), onEdit, tone), { connected }),
-    turn,
-  ];
+function cornersOfPuzzle({ puzzle, view, connected, onBack, onPlay }, deeper) {
+  const screen = [back(onBack), ...warnings({ connected }), deeper];
   const running = view?.status === 'open';
   if (running && view.puzzle?.id === puzzle.id) screen.push(corner('playing', 'bottomRight', t('puzzle.playing'), undefined, 'none'));
-  else screen.push({ ...corner('play', 'bottomRight', t(running ? 'puzzle.this' : 'start.play'), onPlay), disabled: !connected });
+  else screen.push({ ...corner('play', 'bottomRight', t('puzzle.this'), onPlay), disabled: !connected });
   return screen;
 }
 
 export function card(state) {
-  const { puzzle, onTurn } = state;
+  const { puzzle, onDetails } = state;
   return [
-    { id: 'big', place: 'big', tone: 'picture', cover: coverOf(puzzle), label: `${nameOf(puzzle)}, ${stateOf(puzzle).text}`, press: onTurn },
-    ...cornersOfPuzzle(state, corner('turn', 'bottomLeft', t('puzzle.details'), onTurn), 'yellow'),
+    { id: 'big', place: 'big', tone: 'picture', cover: coverOf(puzzle), label: `${nameOf(puzzle)}, ${stateOf(puzzle).text}`, press: onDetails },
+    ...cornersOfPuzzle(state, corner('details', 'bottomLeft', t('puzzle.details'), onDetails)),
   ];
 }
 
 /* The grey side of the same card. */
 export function details(state) {
-  const { puzzle, onTurn } = state;
+  const { puzzle, connected, onEdit } = state;
   const rows = [];
   const row = (id, text, size, space) => rows.push({ id, ...fitted(text, size, WIDE), space });
   const long = nameOf(puzzle).length > 22;
@@ -187,37 +223,37 @@ export function details(state) {
     return { id, text, size, dy };
   });
   return [
-    { id: 'big', place: 'big', tone: 'back', lines, label: nameOf(puzzle), press: onTurn },
-    ...cornersOfPuzzle(state, corner('turn', 'bottomLeft', t('puzzle.picture'), onTurn, 'back'), 'back'),
+    { id: 'big', place: 'big', tone: 'blue', lines, label: nameOf(puzzle) },
+    ...cornersOfPuzzle(state, { ...corner('edit', 'bottomLeft', t('puzzle.edit'), onEdit), disabled: !connected }),
   ];
 }
 
 /* Adding a puzzle: first the photo of the box, then the number of pieces. */
-export function photo({ camera: { working, problem }, onShelf, onTake, onSkip, onRetry }) {
+export function photo({ camera: { working, problem }, onBack, onTake, onSkip, onRetry }) {
   const middle = working ? {
     tone: 'window', label: t('box.take'), press: onTake,
     cover: { href: null, tone: 'blue', lines: [{ text: t('box.take'), size: 26 }, { text: t('box.how'), size: 18 }] },
   } : middleWithoutPicture(problem, onRetry);
   return [
     { id: 'big', place: 'big', ...middle },
-    corner('shelf', 'topLeft', t('shelf.open'), onShelf),
+    back(onBack),
     corner('skip', 'bottomRight', t('box.skip'), onSkip),
   ];
 }
 
-const USUAL_SIZES = { topLeft: 500, topRight: 1000, bottomLeft: 1500 };
+const USUAL_SIZES = { topRight: 500, bottomLeft: 1000, bottomRight: 1500 };
 
-export function size({ draft, failed, busy, onSize, onAgain }) {
-  const hint = { id: 'hint', text: t(failed ? 'size.failed' : 'size.again'), size: 17 };
+export function size({ draft, failed, busy, onBack, onSize }) {
+  const hint = { id: 'hint', text: t(failed ? 'size.failed' : 'size.other'), size: 17 };
   const question = t('size.question');
   const middle = draft.url
-    ? { tone: 'picture', cover: { href: draft.url, tone: 'back', lines: [{ text: question, size: 26 }, hint] } }
-    : { tone: 'blue', lines: [{ text: question, size: 34, dy: 12 }, ...(failed ? [{ ...hint, dy: 52 }] : [])] };
+    ? { tone: 'picture', cover: { href: draft.url, tone: 'blue', lines: [{ text: question, size: 26 }, hint] } }
+    : { tone: 'blue', lines: [{ text: question, size: 34, dy: 6 }, { ...hint, dy: 44 }] };
   return [
-    { id: 'big', place: 'big', label: question, press: draft.url ? onAgain : undefined, ...middle },
+    { id: 'big', place: 'big', label: question, press: () => onSize(null), disabled: busy, ...middle },
+    back(onBack),
     ...Object.entries(USUAL_SIZES).map(([place, count]) => (
       { ...corner(`size-${count}`, place, String(count), () => onSize(count)), disabled: busy })),
-    { ...corner('size-other', 'bottomRight', t('size.other'), () => onSize(null)), disabled: busy },
   ];
 }
 
@@ -272,8 +308,11 @@ function middleBefore({ view, connected, nextPuzzle, starting, onPlay }, watchin
   };
 }
 
-function cornersBefore({ view, connected, nextPuzzle, starting, cameras: ready, onRole, onReturn, onChoose }, watching) {
-  const screen = [corner('role', 'topLeft', t('role.change'), onRole), ...warnings({ connected })];
+function cornersBefore({ view, connected, nextPuzzle, starting, cameras: ready, onRole, onReturn, onChoose, onProbe }, watching) {
+  const screen = [
+    corner('role', 'topLeft', t('role.change'), onRole, 'back'),
+    ...orWarning(corner('probe', 'topRight', t('app.probe'), onProbe), { connected }),
+  ];
   if (ready) screen.push(counter('cameras', cameras(ready)));
   if (view?.status === 'idle' && !watching) {
     screen.push({ ...corner('return', 'bottomRight', t('start.return'), onReturn), disabled: !connected || starting });
@@ -288,10 +327,10 @@ function cornersOfGame(state, counts, watching) {
   const screen = warnings(state);
   if (counts) {
     screen.push(
-      corner('undo', 'topLeft', t('remote.undo'), state.onUndo),
+      corner('undo', 'topLeft', t('remote.undo'), state.onUndo, 'back'),
       corner('pause', 'bottomRight', t('remote.pause'), state.onPause),
     );
-  } else screen.push(corner('role', 'topLeft', t('role.change'), state.onRole));
+  } else screen.push(corner('role', 'topLeft', t('role.change'), state.onRole, 'back'));
   if (watching) {
     const toggle = (id, place, mode, show, hide) => corner(
       id, place, t(state.mode === mode ? hide : show), () => state.onMode(state.mode === mode ? 'time' : mode));

@@ -30,7 +30,8 @@ let codeScreen = ''; // the screen for which it was loaded last
 let shown = '';
 // A page of the shelf over the other screens, or null: { name, id, choosing }. `name` is 'shelf',
 // 'card', 'details', 'photo' or 'size'. `choosing` is the game that gets the chosen puzzle, or
-// 'next' for the one that will start.
+// 'next' for the one that will start. `up` and `base` are places in the history: of the screen
+// above, and of the one from which the shelf was opened.
 let page = null;
 let scrolled = 0; // how far the collection was scrolled
 let mode = 'time'; // what the display on a phone shows: 'time', 'stats' or 'code'
@@ -93,47 +94,82 @@ function setRole(name) {
   table.introduce();
 }
 
-function choose(name) {
-  unlock();
-  quietUntil = performance.now() + SETTLING;
-  setRole(name);
-  // The system "back" gesture leads from a role to the choice of roles.
-  history.pushState({ role: name }, '');
+/* Every screen is an entry in the history, so the "back" gesture and "Wróć" do the same thing. An
+   app opened from the home screen icon has no gesture, so every screen needs its own way back. */
+const depth = () => history.state?.depth ?? 0;
+
+function enter(state) { history.pushState({ ...state, depth: depth() + 1 }, ''); }
+
+/* Back to the entry `to`. When it is not in the history, because the app was opened further on
+   (then `to` may be -1), `state` takes the place of this one. */
+function goUp(to, state) {
+  const steps = depth() - to;
+  if (steps > 0 && to >= 0) history.go(-steps);
+  else {
+    history.replaceState({ ...state, depth: 0 }, '');
+    arrive();
+  }
 }
 
-/* An app opened from the home screen icon has no "back", so every role has a button for this. */
-function leaveRole() {
-  history.replaceState(null, '');
-  setRole(null);
-}
+/* A photo does not survive a reload, so it has to be taken again. */
+const withoutPhoto = asked => ({ ...asked, name: 'photo', up: asked.collection });
 
-/* The pages of the shelf are in the history too, so the "back" gesture works, but every page also
-   has its own button. */
-function openPage(next, how = 'pushState') {
+/* Shows what the current entry says. */
+function arrive() {
   if (page?.name === 'shelf') scrolled = scrollY;
-  page = next;
-  history[how]({ role: role?.name, page }, '');
+  page = history.state?.page ?? null;
+  // The puzzle is already on the shelf: its photo is not taken again.
+  if (page?.adding && added.has(page.adding)) { history.back(); return; }
+  if (page?.name === 'size' && !shelf.draft) page = withoutPhoto(page);
   if (page && page.name !== 'size') shelf.load();
+  const name = history.state?.role ?? null;
+  if (name !== (role?.name ?? null)) setRole(name);
   render();
   table.introduce();
   if (page?.name === 'shelf') scrollTo(0, scrolled);
 }
 
-const leavePage = next => openPage(next, 'replaceState');
+function choose(name) {
+  unlock();
+  quietUntil = performance.now() + SETTLING;
+  setRole(name);
+  enter({ role: name });
+}
+
+const leaveRole = () => goUp(depth() - 1, {});
+
+function openPage(next) {
+  const up = depth();
+  enter({ role: role?.name, page: { base: up, ...page, up, ...next } });
+  arrive();
+}
+
+/* The screen above, for an app opened directly on this one. */
+const ABOVE = { shelf: null, card: 'shelf', details: 'card', photo: 'shelf', size: 'photo' };
+
+function leavePage() {
+  const above = ABOVE[page.name];
+  goUp(page.up ?? 0, { role: role?.name, page: above && { ...page, name: above } });
+}
+
+/* From any page of the shelf to the screen from which it was opened. */
+const leaveShelf = () => goUp(page.base ?? 0, { role: role?.name });
+
+const added = new Set(); // photos of boxes that already became puzzles
 
 /* From the collection: either the card of the puzzle, or the answer to "which one is it". */
 async function choosePuzzle(id) {
   const { choosing } = page;
   if (!choosing) openPage({ name: 'card', id });
-  else if (await assignTo(choosing, id)) leavePage(null);
+  else if (await assignTo(choosing, id)) leaveShelf();
 }
 
 const assignTo = (game, id) => (game === 'next' ? shelf.choose(id) : shelf.assign(game, id));
 
-/* "Układamy" on the card. When a game is on, it gets this puzzle. */
+/* "To układamy". When a game is on, it gets this puzzle. */
 async function playPuzzle(id) {
   const view = table.view();
-  if (await assignTo(view?.status === 'open' ? view.game : 'next', id)) leavePage(null);
+  if (await assignTo(view?.status === 'open' ? view.game : 'next', id)) leaveShelf();
 }
 
 async function photographBox() {
@@ -144,7 +180,7 @@ async function photographBox() {
 
 function askForSize(blob) {
   shelf.begin(blob);
-  openPage({ ...page, name: 'size' });
+  openPage({ name: 'size' });
 }
 
 /* `count` is null when it is not one of the usual numbers: then the form asks for it. */
@@ -154,7 +190,11 @@ async function addPuzzle(count) {
   if (!await shelf.add(count)) return;
   if (choosing && !await assignTo(choosing, id)) return;
   shelf.forget();
-  leavePage(choosing ? null : { name: 'card', id });
+  added.add(page.adding);
+  if (choosing) { leaveShelf(); return; }
+  // The card takes the place of the question, and leads back to the collection.
+  history.replaceState({ role: role?.name, depth: depth(), page: { name: 'card', id, base: page.base, up: page.collection } }, '');
+  arrive();
   if (count === null) editPuzzle(id);
 }
 
@@ -193,7 +233,7 @@ function followGame(view) {
   if (open && !role.game) {
     role.game = view.game;
     quietUntil = performance.now() + SETTLING;
-    if (page) { page = null; history.replaceState({ role: role.name }, ''); }
+    if (page) { leaveShelf(); page = null; }
   } else if (role.game === view?.game && view.status === 'finished') {
     Object.assign(role, { game: null, at: Date.now() });
   } else return;
@@ -206,18 +246,16 @@ function piecesOfShelf(name, view) {
   const common = {
     view, puzzle, puzzles: shelf.puzzles, draft: shelf.draft, failed: shelf.failed, busy: shelf.busy, camera,
     connected: table.connected && !shelf.failed,
-    onBack: () => leavePage(null),
-    onShelf: () => leavePage({ name: 'shelf', choosing }),
-    onAdd: () => openPage({ name: 'photo', choosing }),
+    onBack: leavePage,
+    onAdd: () => openPage({ name: 'photo', adding: newId(), collection: depth() }),
     onPuzzle: choosePuzzle,
-    onTurn: () => leavePage({ ...page, name: name === 'card' ? 'details' : 'card' }),
+    onDetails: () => openPage({ name: 'details' }),
     onEdit: () => editPuzzle(page.id),
     onPlay: () => playPuzzle(page.id),
     onTake: photographBox,
     onSkip: () => askForSize(null),
     onRetry: () => camera.open(),
     onSize: addPuzzle,
-    onAgain: () => leavePage({ name: 'photo', choosing }),
   };
   // Just after opening, or when somebody else has removed it.
   if ((name === 'card' || name === 'details') && !puzzle) return screens.shelf({ ...common, puzzles: null });
@@ -239,7 +277,7 @@ function piecesFor(name, view) {
     onPause: togglePause,
     onFinish: finish,
     onRetry: () => camera.open(),
-    onAddress: () => { location.href = '/address.html'; },
+    onAddress: () => { location.href = `/address.html${view.paused ? '?paused' : ''}`; },
     onMode: next => { mode = next; render(); },
   };
   if (name === 'connecting') return screens.connecting();
@@ -253,13 +291,14 @@ function render() {
     greeted = true;
     if (role && isOld(view)) role = null;
     restorePage();
+    if (!role && history.state?.role) history.replaceState({ page, depth: depth() }, '');
     // After a reload the entry is already in the history.
-    if (role && !history.state?.role) history.pushState({ role: role.name }, '');
+    if (role && !history.state?.role && !page) enter({ role: role.name });
   }
   if (table.ready) followGame(view);
 
   const name = viewName(view);
-  const back = name === 'details' || (Boolean(view?.paused) && ['remote', 'display', 'camera'].includes(name));
+  const back = Boolean(view?.paused) && ['remote', 'display', 'camera'].includes(name);
   camera.want(name === 'photo' || (role?.name === 'camera' && ['ready', 'camera'].includes(name)));
   document.body.dataset.camera = camera.working ? 'live' : '';
   const screen = `${name} ${role?.name} ${back}`;
@@ -287,13 +326,13 @@ function render() {
   else board.show({ game: view?.game ?? 'puzlaro', count: view?.count ?? 0, back, pieces });
 }
 
-/* After a reload, or on the way back from the form of a puzzle. */
+/* After a reload, or on the way back from a page of its own. */
 function restorePage() {
   const id = new URLSearchParams(location.search).get('puzzle');
-  if (id) history.replaceState({ role: role?.name, page: { name: 'card', id } }, '', '/');
-  else if (location.search === '?shelf') history.replaceState({ role: role?.name, page: { name: 'shelf' } }, '', '/');
+  const opened = id ? { name: 'card', id, base: -1 } : location.search === '?shelf' ? { name: 'shelf', base: -1 } : null;
+  if (opened) history.replaceState({ role: role?.name, page: opened, depth: 0 }, '', '/');
   page = history.state?.page ?? null;
-  if (page?.name === 'size' && !shelf.draft) page = { ...page, name: 'photo' }; // the photo is gone
+  if (page?.name === 'size') page = withoutPhoto(page);
   if (page) shelf.load();
 }
 
@@ -303,18 +342,18 @@ table.addEventListener('photo', async ({ detail: { game, number, reason } }) => 
   if (photo) outbox.add({ id: newId(), device, game, number, reason, ...photo });
 });
 
-addEventListener('popstate', event => {
-  if (!table.ready) return;
-  page = event.state?.page ?? null;
-  if (page?.name === 'size' && !shelf.draft) page = { ...page, name: 'photo' };
-  if (page) shelf.load();
-  const name = event.state?.role ?? null;
-  if (name !== (role?.name ?? null)) setRole(name);
-  else render();
-  table.introduce();
-});
+addEventListener('popstate', () => { if (table.ready) arrive(); });
+// A page kept by the browser may show old things.
+addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
-shelf.addEventListener('change', render);
+shelf.addEventListener('change', () => {
+  // Somebody has removed the puzzle that is on the screen.
+  if (page?.id && shelf.puzzles && !shelf.failed && !shelf.find(page.id)) {
+    history.replaceState({ role: role?.name, depth: depth(), page: { name: 'shelf', up: page.collection ?? 0, base: page.base } }, '');
+    page = history.state.page;
+  }
+  render();
+});
 
 /* On a computer the space bar counts a piece and Backspace undoes it, wherever the focus is. */
 addEventListener('keydown', event => {

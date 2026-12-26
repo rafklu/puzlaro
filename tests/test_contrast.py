@@ -52,12 +52,13 @@ ON_PIECES = f"""async ([name, given, state]) => {{
 }}"""
 
 # Every text of an ordinary page. Where nothing is painted, the grey sheet lies under it.
-ON_A_PAGE = """() => [...document.querySelectorAll('#text *')]
+ON_A_PAGE = """() => [...document.querySelectorAll('#text *, .piece')]
     .filter(element => [...element.childNodes].some(node => node.nodeType === 3 && node.data.trim()))
     .map(element => {
         let under = element;
         while (under && getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;
-        const sheet = getComputedStyle(document.getElementById('face')).fill;
+        const tone = { back: 'back', yellow: 'yellow', blue: 'blue', red: 'red' }[element.dataset.tone];
+        const sheet = getComputedStyle(tone ? document.querySelector(`.face.${tone}`) : document.getElementById('face')).fill;
         const colour = under && under !== document.documentElement ? getComputedStyle(under).backgroundColor : sheet;
         return { text: element.textContent, disabled: false, contrast: contrast(getComputedStyle(element).color, colour) };
     })"""
@@ -123,11 +124,15 @@ def test_other_texts_on_pieces(board, screen):
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("path", ["probe.html", "trust.html", "address.html", "puzzle.html?id=unknown"])
+@pytest.mark.parametrize("path", ["trust.html", "address.html", "puzzle.html?id=puzzle-cat"])
 def test_texts_on_pages(browser, port, path, scheme):
     page = browser.new_page(color_scheme=scheme)
+    page.request.put(f"http://localhost:{port}/puzzles/puzzle-cat", data={"size": 500})
     page.add_init_script(CONTRAST)
     page.goto(f"http://localhost:{port}/{path}")
-    page.wait_for_function("document.querySelector('h1').textContent !== ''")
+    page.wait_for_function("document.querySelector('h1').textContent !== '' && document.querySelector('.face.back')")
+    if "puzzle" in path:
+        page.click("#remove")
+        page.wait_for_selector(".face.red", state="attached")
     check(page.evaluate(ON_A_PAGE))
     page.close()

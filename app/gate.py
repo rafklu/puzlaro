@@ -34,6 +34,7 @@ OPEN_PATHS = {
     "/fonts/rubik-latin-ext-400-normal.woff2",
     "/fonts/rubik-latin-ext-500-normal.woff2",
     "/sheet.js",
+    "/back.js",
     "/shape.js",
     "/puzlaro-ca.crt",
 }

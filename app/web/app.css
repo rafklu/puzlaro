@@ -39,8 +39,8 @@ body[data-camera=live] #preview { visibility: visible; }
 .on-blue .band { fill: var(--blue); }
 .jigsaw .on-blue text { fill: #fff; }
 .jigsaw .on-back text { fill: var(--ink); }
-.rest { fill: #a9a295; }
-.done { fill: var(--blue); }
+.rest { fill: #16529c; }
+.done { fill: #fff; }
 .line { stroke: #fff; }
 .cover image, .cover path, .cover rect { pointer-events: none; }
 

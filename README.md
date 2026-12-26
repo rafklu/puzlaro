@@ -82,7 +82,7 @@ To update it, run `docker pull ghcr.io/rafklu/puzlaro`, `docker rm -f puzlaro` a
 - **"Ten adres nie jest obsługiwany"** (this address is not supported). Open the address of the computer from step 2. Names other than local ones work only if you used them the very first time.
 - **The camera does not start.** Allow the browser to use it in the settings of the phone, then press the big piece to try again.
 - **The black piece "Bez połączenia"** means that the phone has lost the server. You can keep pressing: the pieces will be added when the connection is back.
-- **To check a phone,** open "Próba łączności" on the first screen. It tries the connection, the camera and the sound. There you can also install the certificate, so that the warning never comes back.
+- **To check a phone,** choose a role and open "Próba łączności", before the start of a game. It tries the connection, the camera and the sound. There you can also install the certificate, so that the warning never comes back.
 
 ## Security
 

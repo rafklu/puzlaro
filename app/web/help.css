@@ -1,21 +1,25 @@
-/* Pages with longer texts: a sheet of joined pieces on the grey side of the jigsaw.
+/* Pages with longer texts: a sheet of joined pieces in the middle of the jigsaw.
    The colours of the pieces do not depend on the theme, so neither does the text. */
 :root { color-scheme: light; --text: var(--ink); --quiet: #4f4a43; --line: #a0988b; }
-html { background: var(--board-back); }
+html { background: var(--orange); }
+html.paused { background: var(--board-back); }
 body { position: relative; padding: calc(2.75rem + env(safe-area-inset-top)) 0 calc(2.75rem + env(safe-area-inset-bottom)); overflow-x: hidden; }
 #backdrop { position: absolute; top: 0; left: 0; width: 100%; z-index: -1; }
 #face { fill: var(--piece-back); }
+/* The buttons are pieces of the jigsaw: their shapes are drawn by sheet.js, below the texts. */
+.piece { position: absolute; z-index: 1; display: grid; place-content: center; min-height: 0; margin: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font-family: inherit; font-weight: 500; line-height: 1.28; text-align: center; text-decoration: none; text-wrap: balance; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.piece:is([data-tone=blue], [data-tone=red]) { color: #fff; }
+.piece:disabled { opacity: .75; }
+.face.back { fill: var(--piece-back); }
+.face.yellow { fill: var(--yellow); }
+.face.blue { fill: var(--blue); }
+.face.red { fill: var(--red); }
 main { display: grid; align-content: center; margin: 0 auto; }
 #text { padding: 2.25rem 1rem; }
 h1 { margin: 0 0 .75rem; font-size: 1.6rem; line-height: 1.2; }
 h2 { margin: 1.25rem 0 .25rem; font-size: 1.25rem; }
 ol { margin: .25rem 0; padding-left: 1.4rem; }
 li { margin: .4rem 0; }
-.results { list-style: none; margin: 0 0 1rem; padding: 0; }
-.results li { margin: 0; padding: .6rem 0; border-bottom: 2px solid var(--line); }
-.status { font-weight: 500; }
-fieldset { margin: .75rem 0; border: 2px solid var(--line); border-radius: 1rem; }
-video { display: block; width: 100%; border-radius: 1rem; }
 .small { color: var(--quiet); font-size: .85rem; overflow-wrap: anywhere; }
 .address label, .fields label { display: block; font-weight: 500; }
 .fields label { margin: .9rem 0; }
@@ -23,6 +27,5 @@ video { display: block; width: 100%; border-radius: 1rem; }
 .fields .tick input { flex: none; width: 1.6rem; height: 1.6rem; min-height: 0; margin: 0; accent-color: var(--blue); }
 .fields img { display: block; width: 100%; max-height: 14rem; object-fit: cover; border-radius: 1rem; }
 .fields textarea { padding: .6rem 1rem; border-radius: 1rem; font-size: 1.1rem; }
-.fields input[type=file] { padding: .6rem; font-size: 1rem; }
 #problem:empty { display: none; }
-:is(.address, .fields) :is(input:not([type=checkbox]), textarea) { width: 100%; margin-top: .4rem; padding: 0 1rem; border: 2px solid var(--line); background: #fff; color: inherit; font-family: inherit; }
+:is(.address, .fields) :is(input:not([type=checkbox], [type=file]), textarea) { width: 100%; margin-top: .4rem; padding: 0 1rem; border: 2px solid var(--line); background: #fff; color: inherit; font-family: inherit; }

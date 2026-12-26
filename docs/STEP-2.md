@@ -17,9 +17,9 @@ Nothing here may add a step before the first click. Whoever does not care about 
 
 ### B. Screens
 
-- The collection, the card, the details on the grey side.
+- The collection, the card, the details.
 - Adding: a photo of the box, then the number of pieces. Two taps for 500, 1000 and 1500 pieces.
-- "Układamy" on the card chooses the puzzle for the next game. "Wybierz puzzle" after a game says what it was.
+- "To układamy" on the card chooses the puzzle for the next game. "Wybierz puzzle" after a game says what it was.
 - A page with a form: name, number of pieces, missing pieces, a note, solved earlier, given away.
 
 ### C. Barcodes

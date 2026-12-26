@@ -20,6 +20,7 @@ SCREENS = {
     "details of a puzzle": [("details", {})],
     "photo of the box": [("photo", {})],
     "number of pieces": [("size", {})],
+    "connectivity probe": [("probe", {})],
 }
 PUZZLE = {
     "id": "puzzle-cat", "name": "Kot na oknie", "size": 1000, "missing": 1, "note": "Od babci", "given": False,
@@ -46,10 +47,11 @@ STATES = {
     "no puzzles": {"view": None, "puzzles": []},
     "game with this puzzle": {"puzzle": PUZZLE},
     "always": {"view": None},
+    "results": {"view": None},
+    "question about sounds": {"view": None, "asking": True},
 }
 PLAYING = {"game", "camera missing", "no connection"}
 WAITING = {name for name in STATES if name.startswith("before")}
-SHELF = {"shelf", "card of a puzzle", "details of a puzzle", "photo of the box", "number of pieces"}
 EXPECTED = {
     "choice of roles": {"no game", "ended game", "waiting game"} | PLAYING,
     **dict.fromkeys(
@@ -62,6 +64,7 @@ EXPECTED = {
         {"no game", "game", "game with this puzzle", "no connection"},
     ),
     **dict.fromkeys(["photo of the box", "number of pieces"], {"always"}),
+    "connectivity probe": {"results", "question about sounds"},
 }
 # Names of texts and pictures in the middle.
 CONTENTS = {
@@ -88,10 +91,15 @@ PIECES = """(screens, name, given, state) => {
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
         camera: { working: true, problem: null }, starting: false, nextPuzzle: state.nextPuzzle ?? null,
         puzzle: ONE_PUZZLE, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
-        draft: { id: 'draft', blob: null, url: '/icon-192.png' }, ...given,
+        draft: { id: 'draft', blob: null, url: '/icon-192.png' }, asking: state.asking ?? false,
+        results: {
+            websocket: { status: 'ok', detail: '166 ms' }, sse: { status: 'running', detail: '' },
+            camera: { status: 'failed', detail: 'przeglądarka blokuje kamerę na tej stronie' },
+            sound: { status: 'waiting', detail: '' },
+        }, ...given,
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
-            'Retry', 'Address', 'Mode', 'Shelf', 'Choose', 'Back', 'Add', 'Puzzle', 'Turn', 'Edit', 'Take',
-            'Skip', 'Size', 'Again'].map(action => [`on${action}`, nothing])),
+            'Retry', 'Address', 'Mode', 'Shelf', 'Choose', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Take',
+            'Skip', 'Size', 'Trust', 'Camera', 'Sound', 'Heard'].map(action => [`on${action}`, nothing])),
     });
 }""".replace("ONE_PUZZLE", json.dumps(PUZZLE))
 DESCRIBE = f"""async ([name, given, state]) => {{
@@ -128,9 +136,12 @@ def corner(piece):
 
 def middle(piece, screen):
     if screen in ("card of a puzzle", "details of a puzzle"):
-        assert piece["label"].startswith(PUZZLE["name"]) and piece["button"]
+        assert piece["label"].startswith(PUZZLE["name"])
+        assert piece["button"] == (screen == "card of a puzzle")
         return ["photo", "name"] if piece["tone"] == "picture" else ["name", "games"]
-    if screen in SHELF:
+    if screen == "connectivity probe":
+        return ["results" if len(piece["contents"]) == 4 else "question"]
+    if screen in ("shelf", "photo of the box", "number of pieces"):
         return [f'"{piece["label"]}"']
     found = [CONTENTS[item] for item in piece["contents"] if item in CONTENTS]
     if screen == "choice of roles" or piece["label"] == "Układamy":
@@ -192,3 +203,28 @@ def test_labels_in_the_table_exist_in_the_interface():
     for row in table():
         for label in re.findall(r'"([^"]+)"', " ".join(row.values[2])):
             assert label.isdigit() or f'"{label}"' in texts, label
+
+
+BACK = {"back", "role", "undo"}
+
+
+@pytest.mark.parametrize(("screen", "state"), [(screen, state) for screen in EXPECTED for state in EXPECTED[screen]])
+def test_places_and_colours_mean_one_thing(page, screen, state):
+    """The rules are in "Look" in docs/SPEC.md."""
+    paused = STATES[state].get("paused", False)
+    for sure in (False, True):
+        for function, given in SCREENS[screen]:
+            for piece in page.evaluate(DESCRIBE, [function, {"sure": sure, **given}, STATES[state]]):
+                id, place, tone = piece["id"], piece["place"], piece["tone"]
+                if place in ("big", "item"):
+                    assert tone in ({"back", "window"} if paused else {"blue", "picture", "window"}), id
+                    continue
+                assert (place == "topLeft") == (id in BACK), id
+                if not piece["button"]:
+                    assert tone in {"none", "hole"}, id
+                elif id in BACK:
+                    assert tone == "back", id
+                elif id == "finish":
+                    assert (place, tone) == ("topRight", "red" if sure else "back")
+                else:
+                    assert tone == "yellow", id

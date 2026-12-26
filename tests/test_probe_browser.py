@@ -18,28 +18,31 @@ def test_all_four_probes_pass_over_https(run_server, browser, caplog):
     assert page.url == f"https://{NAME}:{port}/probe.html"
 
     def probe(name):
-        return page.locator(f"[data-probe={name}]")
+        return page.locator(f"#probe-{name}")
 
-    expect(probe("websocket")).to_have_attribute("data-status", "ok")
-    expect(probe("sse")).to_have_attribute("data-status", "ok")
+    expect(probe("websocket")).to_have_text("działa")
+    expect(probe("sse")).to_have_text("działa")
 
-    page.click("#camera")
-    expect(probe("camera")).to_have_attribute("data-status", "ok")
-    expect(probe("camera")).to_contain_text(" x ")
+    page.click("#try-camera")
+    expect(page.locator("body")).to_have_attribute("data-camera", "live")
+    expect(page.locator("#big")).to_contain_text(" x ")
+    expect(probe("camera")).to_have_text("działa", timeout=9000)
 
-    page.click("#sound")
-    page.click("[data-heard='2']")
-    expect(probe("sound")).to_have_attribute("data-status", "ok")
+    page.click("#try-sound")
+    page.click("#heard-2")
+    expect(probe("sound")).to_have_text("działa")
 
     page.wait_for_timeout(1000)
     assert '"sound": {"status": "ok"' in caplog.messages[-1]
     assert errors == []
 
-    page.click("text=Zaufaj temu serwerowi")
+    page.click("#trust")
     expect(page.locator("h1")).to_have_text("Zaufaj temu serwerowi")
     with page.expect_download() as download:
-        page.click("text=Pobierz certyfikat")
+        page.click("#download")
     assert download.value.suggested_filename == "puzlaro-ca.crt"
+    page.click("#back")  # one screen up, not to the beginning
+    expect(probe("websocket")).to_have_text("działa")
 
 
 def test_failed_websocket_does_not_stop_the_other_channel(run_server, browser):
@@ -48,5 +51,5 @@ def test_failed_websocket_does_not_stop_the_other_channel(run_server, browser):
     page = browser.new_context(ignore_https_errors=True).new_page()
     page.route_web_socket("**/probe/ws", lambda socket: socket.close())
     page.goto(f"http://{NAME}:{port}/probe.html")
-    expect(page.locator("[data-probe=websocket]")).to_have_attribute("data-status", "failed")
-    expect(page.locator("[data-probe=sse]")).to_have_attribute("data-status", "ok")
+    expect(page.locator("#probe-websocket")).to_have_text("nie działa")
+    expect(page.locator("#probe-sse")).to_have_text("działa")

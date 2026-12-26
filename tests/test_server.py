@@ -92,9 +92,10 @@ def test_certificate_page_has_everything_it_needs_without_https(run_server):
         seen.add(path)
         response = get(port, path)
         assert response.status_code == 200, path
-        used = re.findall(r"""(?:src=|href=|from |fetch\(|url\()["'](/[^"']+)["']""", response.text)
-        waiting += [p for p in used if p not in seen and not p.endswith(".crt")]
-    assert {"/trust.js", "/sheet.js", "/shape.js", "/help.css", "/i18n/pl.json"} <= seen
+        used = re.findall(r"""(?:src=|href=|from |import |fetch\(|url\()["'](/[^"']+)["']""", response.text)
+        # The probe is one screen up, in the app, so it has the certificate already.
+        waiting += [p for p in used if p not in seen and not p.endswith((".crt", "/probe.html"))]
+    assert {"/trust.js", "/sheet.js", "/shape.js", "/back.js", "/help.css", "/i18n/pl.json"} <= seen
     assert {f"/fonts/{file.name}" for file in (WEB / "fonts").glob("*.woff2")} <= seen
 
 

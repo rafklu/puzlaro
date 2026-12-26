@@ -1,6 +1,12 @@
+/* Checks what a phone can do with this server. A page of its own, so that it works also when the
+   game does not. */
+import { cameFromApp } from '/back.js';
+import { Board } from '/board.js';
 import { t, translatePage } from '/i18n.js';
+import { probe } from '/screens.js';
 
 const TIMEOUT = 8000;
+const PREVIEW = 5000;
 const $ = id => document.getElementById(id);
 // crypto.randomUUID needs a secure context, and this page may run without one.
 const clientId = [...crypto.getRandomValues(new Uint8Array(12))]
@@ -15,17 +21,28 @@ const results = {
 
 class ProbeError extends Error {}
 
+const board = new Board($('jigsaw'));
+let asking = false; // how many sounds were heard
+
 function render() {
-  $('results').replaceChildren(...Object.entries(results).map(([name, { status, detail }]) => {
-    const item = document.createElement('li');
-    const label = document.createElement('span');
-    label.className = 'status';
-    label.textContent = t(`status.${status}`);
-    item.dataset.probe = name;
-    item.dataset.status = status;
-    item.append(`${t(`name.${name}`)}: `, label, detail ? ` (${detail})` : '');
-    return item;
-  }));
+  board.show({
+    game: 'probe', count: 0,
+    pieces: probe({
+      results, asking, watching: document.body.dataset.camera === 'live',
+      onBack: () => { if (cameFromApp()) history.back(); else location.href = '/'; },
+      onTrust: () => { location.href = '/trust.html'; },
+      onCamera: () => run('camera', probeCamera),
+      onSound: playSounds,
+      onHeard: heard => { asking = false; set('sound', heard === 2 ? 'ok' : 'failed', t(`detail.sound${heard}`)); },
+    }),
+  });
+}
+
+/* The live picture under the big piece, as when a photo of a box is taken. */
+function watch(live) {
+  document.body.dataset.camera = live ? 'live' : '';
+  document.body.dataset.view = live ? 'photo' : 'probe';
+  render();
 }
 
 let reportTimer = 0;
@@ -104,16 +121,16 @@ async function probeCamera() {
   });
   const video = $('preview');
   video.srcObject = stream;
-  video.hidden = false;
   try {
     await video.play();
+    watch(true);
     return `${video.videoWidth} x ${video.videoHeight}`;
   } finally {
     setTimeout(() => {
       for (const track of stream.getTracks()) track.stop();
       video.srcObject = null;
-      video.hidden = true;
-    }, 5000);
+      watch(false);
+    }, PREVIEW);
   }
 }
 
@@ -137,25 +154,12 @@ function playSounds() {
     audio ??= new AudioContext();
     audio.resume();
     tone(660);
-    setTimeout(() => { tone(990); $('heard').hidden = false; }, 1500);
+    setTimeout(() => { tone(990); asking = true; render(); }, 1500);
     set('sound', 'running');
   } catch (error) {
     set('sound', 'failed', `${error.name}: ${error.message}`);
   }
 }
-
-$('localhost').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-$('mode').textContent = t(standalone ? 'probe.modeStandalone' : 'probe.modeBrowser');
-$('agent').textContent = navigator.userAgent;
-$('camera').addEventListener('click', () => run('camera', probeCamera));
-$('sound').addEventListener('click', playSounds);
-$('again').addEventListener('click', () => location.reload());
-$('heard').addEventListener('click', event => {
-  const heard = event.target.dataset.heard;
-  if (heard === undefined) return;
-  $('heard').hidden = true;
-  set('sound', heard === '2' ? 'ok' : 'failed', t(`detail.sound${heard}`));
-});
 
 translatePage();
 render();

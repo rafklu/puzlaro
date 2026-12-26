@@ -1,4 +1,5 @@
 /* The details of a puzzle, typed on an ordinary form. */
+import { cameFromApp } from '/back.js';
 import { t, translatePage } from '/i18n.js';
 import { boxOf, loadPuzzles, remove, saveBox, saveDetails } from '/shelf.js';
 
@@ -27,7 +28,7 @@ function show(puzzle) {
   $('solved').checked = Boolean(puzzle.solved_at);
   $('picture').hidden = !puzzle.box;
   if (puzzle.box) $('picture').src = boxOf(puzzle);
-  for (const part of ['form', 'remove']) $(part).hidden = false;
+  for (const part of ['form', 'remove', 'picture-button', 'save']) $(part).hidden = false;
   if (!puzzle.size) $('size').focus();
 }
 
@@ -60,22 +61,30 @@ try {
       say(null);
       try {
         await save(puzzle);
-        location.replace(`/?puzzle=${id}`);
+        // One screen up, where the new details are read again.
+        if (cameFromApp()) history.back();
+        else location.replace(`/?puzzle=${id}`);
       } catch (error) {
         say(error instanceof RangeError ? 'form.wrong' : 'form.failed');
         $('save').disabled = false;
       }
     });
   } else $('gone').hidden = false;
-} catch { say('form.failed'); $('form').hidden = false; $('save').disabled = true; }
+} catch { say('form.failed'); $('form').hidden = false; }
 
+/* As "Zakończ grę": the piece turns red and asks once more. */
 let sure = 0;
+function ask(asking) {
+  $('remove').textContent = t(asking ? 'game.finishSure' : 'form.remove');
+  $('remove').dataset.tone = asking ? 'red' : 'back';
+  $('keeps').hidden = !asking;
+}
 $('remove').addEventListener('click', async () => {
   if (!sure) {
-    $('remove').textContent = t('form.removeSure');
-    sure = setTimeout(() => { sure = 0; $('remove').textContent = t('form.remove'); }, SURE_TIME);
+    ask(true);
+    sure = setTimeout(() => { sure = 0; ask(false); }, SURE_TIME);
     return;
   }
   clearTimeout(sure);
-  try { await remove(id); location.replace('/?shelf'); } catch { say('form.failed'); }
+  try { await remove(id); location.replace('/?shelf'); } catch { sure = 0; ask(false); say('form.failed'); }
 });

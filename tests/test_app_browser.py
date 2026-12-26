@@ -209,10 +209,10 @@ def test_computer_asks_for_the_address_once(run_server, open_device):
     expect(laptop.locator("h1")).to_have_text("Adres komputera")
     for wrong in ("localhost", "example.com", "8.8.8.8"):
         laptop.fill("#address", wrong)
-        laptop.click("#form button")
+        laptop.click("#save")
         expect(laptop.locator("#problem")).to_have_text("To nie wygląda na adres w sieci domowej.")
     laptop.fill("#address", "192.168.1.20")
-    laptop.click("#form button")
+    laptop.click("#save")
     view(laptop, "display")
     laptop.click("#show-code")
     expect(laptop.locator("#code")).to_be_visible()
@@ -349,9 +349,9 @@ def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, widt
                 assert width_there < (98 if corner else 250), text.text_content()
 
     view(a, "join")
-    check(a, "join-remote", "join-camera", "join-display", "probe")
+    check(a, "join-remote", "join-camera", "join-display", "shelf")
     b.click("#join-camera")
-    check(b, "big", "role", "cameras")
+    check(b, "big", "role", "cameras", "probe")
     b.click("#role")
     start(a)
     a.click("#big")
@@ -386,27 +386,36 @@ def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, widt
 
 
 @pytest.mark.parametrize("width", [320, 390, 900])
-@pytest.mark.parametrize("path", ["probe.html", "trust.html"])
-def test_pages_with_texts_are_sheets_of_joined_pieces(run_server, open_device, width, path):
+@pytest.mark.parametrize("path", ["trust.html", "address.html", "puzzle.html?id=puzzle-cat"])
+def test_pages_with_texts_are_sheets_with_pieces_around(run_server, open_device, width, path):
     port = run_server()
     page = open_device(port, width, 700)
+    page.request.put(f"http://localhost:{port}/puzzles/puzzle-cat", data={"size": 500})
     page.goto(f"http://localhost:{port}/{path}")
-    expect(page.locator("text=Wróć do aplikacji")).to_be_visible()
+    expect(page.locator("#back")).to_be_visible()
     # The sheet follows the text in the next frame, so the check waits for it to settle.
     page.wait_for_function(
         """width => {
-            const [text, face, board] = ['text', 'face', 'backdrop'].map(
-                id => document.getElementById(id).getBoundingClientRect());
+            const box = element => element.getBoundingClientRect();
+            const [text, face, board] = ['text', 'face', 'backdrop'].map(id => box(document.getElementById(id)));
+            const pieces = [...document.querySelectorAll('.piece:not([hidden])')];
+            const drawn = [...document.querySelectorAll('.face:not(#face)')].filter(path => path.getAttribute('d'));
+            const middle = ({ left, right, top, bottom }) => [(left + right) / 2, (top + bottom) / 2];
+            // Every button lies on a piece of its own, outside the sheet.
+            const onPieces = pieces.every(piece => drawn.some(path => {
+                const [[x, y], [a, b]] = [middle(box(piece)), middle(box(path))];
+                return Math.abs(x - a) < 30 && Math.abs(y - b) < 30;
+            }));
             return face.left <= text.left && text.right <= face.right
                 && face.top <= text.top && text.bottom <= face.bottom
-                && face.left >= 0 && face.right <= width && board.bottom >= face.bottom;
+                && face.left >= 0 && face.right <= width && board.bottom >= face.bottom
+                && pieces.length > 1 && drawn.length === pieces.length && onPieces;
         }""",
         arg=width,
         timeout=5000,
     )
     assert page.evaluate("document.documentElement.scrollWidth") <= width
-    page.click("text=Wróć do aplikacji")
-    view(page, "join")
+    assert page.locator("button:not(.piece), a:not(.piece)").count() == 0
 
 
 def test_every_role_shows_the_same_game(run_server, browser):
@@ -771,10 +780,11 @@ def test_every_screen_has_its_own_way_back(run_server, open_device):
     change.click()
     view(page, "join")
 
-    for path in ("probe.html", "trust.html"):
+    # Opened directly, so there is nothing in the history to go back to.
+    for path, up in (("trust.html", "/probe.html"), ("probe.html", "/"), ("address.html", "/"), ("puzzle.html?id=x", "/")):
         page.goto(f"http://localhost:{port}/{path}")
-        page.click("text=Wróć do aplikacji")
-        view(page, "join")
+        page.click("#back")
+        page.wait_for_url(f"http://localhost:{port}{up}")
 
 
 def test_role_survives_a_reload_and_back_leads_to_the_choice(run_server, open_device):

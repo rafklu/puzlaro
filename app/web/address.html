@@ -17,6 +17,7 @@
 <body>
 <svg id="backdrop" aria-hidden="true">
   <defs>
+    <radialGradient id="fade-big" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1"><stop offset=".8" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></radialGradient>
     <linearGradient id="fade-left" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <linearGradient id="fade-right" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <linearGradient id="fade-top" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
@@ -29,17 +30,17 @@
   <path class="seams" id="seams-top" stroke="url(#fade-top)"/>
   <path class="seams" id="seams-bottom" stroke="url(#fade-bottom)"/>
 </svg>
+<a class="piece" id="back" data-place="topLeft" data-tone="back" href="/" data-i18n="app.back"></a>
 <main>
 <div id="text">
   <h1 data-i18n="guest.title"></h1>
   <p data-i18n="guest.where"></p>
   <form class="address" id="form">
     <label><span data-i18n="guest.address"></span><input id="address" inputmode="decimal" autocomplete="off" required></label>
-    <button class="main" data-i18n="guest.save"></button>
     <p id="problem" role="alert"></p>
   </form>
-  <a class="button control" href="/" data-i18n="trust.back"></a>
 </div>
 </main>
+<button class="piece" id="save" form="form" data-place="bottomRight" data-tone="yellow" data-i18n="guest.save"></button>
 </body>
 </html>
