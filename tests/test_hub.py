@@ -114,3 +114,135 @@ def test_device_must_introduce_itself_first(room):
     connection = room.hub.connect()
     room.hub.receive(connection, {"type": "start", "id": "start-01"})
     assert room.hub.brain.current is None
+
+
+# Cameras
+
+
+def camera(room, name="camera"):
+    connection, _ = room.join(name, roles=["camera"])
+    return connection
+
+
+def begin(room):
+    a, _ = room.join("a", roles=["remote"])
+    room.hub.receive(a, {"type": "start", "id": "start-01"})
+    return a, received(a)[-1]["state"]["game"]
+
+
+def run(room, seconds, *alive, step=200):
+    """Lets the time pass. Devices in `alive` keep sending heartbeats."""
+    for _ in range(int(seconds * 1000 / step)):
+        room.now += step
+        if room.now % 4000 < step:
+            for connection in alive:
+                room.hub.receive(connection, {"type": "heartbeat"})
+        room.hub.tick()
+
+
+def requests(connection):
+    return [
+        (m["number"], m["reason"]) for m in received(connection) if m["type"] == "take_photo"
+    ]
+
+
+def click(room, connection, game, id):
+    message = {"type": "click", "id": id, "game": game, "at": room.now}
+    room.hub.receive(connection, message)
+
+
+def test_camera_photographs_after_clicks_and_when_idle(room):
+    a, game = begin(room)
+    c = camera(room)
+    run(room, 1, a, c)
+    assert requests(c) == [(1, "idle")]
+    click(room, a, game, "click-01")
+    run(room, 1, a, c)
+    click(room, a, game, "click-02")
+    assert requests(c) == []
+    run(room, 1, a, c)
+    assert requests(c) == [(2, "click")]
+    run(room, 41, a, c)
+    assert requests(c) == [(3, "idle"), (4, "idle")]
+    assert requests(a) == []
+
+
+def test_every_camera_gets_the_same_request(room):
+    a, _ = begin(room)
+    c1, c2 = camera(room, "one"), camera(room, "two")
+    run(room, 21, a, c1, c2)
+    assert requests(c1) == requests(c2) == [(1, "idle"), (2, "idle")]
+
+
+def test_no_photos_in_a_pause_or_after_the_end(room):
+    a, game = begin(room)
+    c = camera(room)
+    run(room, 1, a, c)
+    received(c)
+    room.hub.receive(a, {"type": "pause", "id": "pause-01", "game": game, "at": room.now})
+    run(room, 60, a, c)
+    assert requests(c) == []
+    room.hub.receive(a, {"type": "resume", "id": "resume-1", "game": game, "at": room.now})
+    run(room, 1, a, c)
+    assert len(requests(c)) == 1
+    room.hub.receive(a, {"type": "finish", "id": "finish-1", "game": game, "at": room.now})
+    run(room, 60, a, c)
+    assert requests(c) == []
+
+
+def status(room, connection):
+    room.hub._broadcast(room.now)
+    return received(connection)[-1]["state"]["camera"]
+
+
+def test_game_without_a_camera_does_not_miss_it(room):
+    a, _ = begin(room)
+    run(room, 60, a)
+    assert status(room, a) == {"working": 0, "lost": False}
+
+
+def test_closed_camera_is_reported_within_15_seconds(room):
+    a, _ = begin(room)
+    c = camera(room)
+    run(room, 5, a, c)
+    assert status(room, a) == {"working": 1, "lost": False}
+    room.hub.disconnect(c)
+    run(room, 2, a)
+    assert status(room, a)["lost"] is False  # it may be just a short break
+    received(a)
+    run(room, 13, a)
+    # announced without being asked
+    states = [m["state"] for m in received(a) if m["type"] == "state"]
+    assert states[-1]["camera"] == {"working": 0, "lost": True}
+    camera(room)
+    assert status(room, a) == {"working": 1, "lost": False}
+
+
+def test_camera_that_changed_its_role_is_not_missed(room):
+    a, _ = begin(room)
+    c = camera(room)
+    room.hub.receive(c, {"type": "hello", "device": "device-camera", "roles": ["display"]})
+    run(room, 60, a, c)
+    assert status(room, a)["lost"] is False
+
+
+def test_camera_that_broke_down_is_missed(room):
+    a, _ = begin(room)
+    c = camera(room)
+    room.hub.receive(
+        c, {"type": "hello", "device": "device-camera", "roles": [], "camera_failed": True}
+    )
+    run(room, 15, a, c)
+    assert status(room, a)["lost"] is True
+
+
+def test_another_phone_can_replace_a_lost_camera(room):
+    a, _ = begin(room)
+    c = camera(room, "old")
+    run(room, 5, a, c)
+    room.hub.disconnect(c)
+    run(room, 15, a)
+    assert status(room, a)["lost"] is True
+    new = camera(room, "new")
+    run(room, 15, a, new)
+    assert status(room, a) == {"working": 1, "lost": False}

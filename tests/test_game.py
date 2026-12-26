@@ -234,3 +234,33 @@ def test_replay_gives_the_same_state(table):
     table.do("click", 50 * MINUTE, A)
     now = 51 * MINUTE
     assert table.replayed().state(now) == table.game.state(now)
+
+
+# Statistics
+
+
+def test_statistics_need_two_pieces(table):
+    table.do("click", 10 * SECOND)
+    assert table.game.stats(20 * SECOND) is None
+
+
+def test_statistics_count_play_time_only(table):
+    table.do("click", 10 * SECOND)
+    table.do("click", 12 * SECOND, B)
+    table.do("pause", 20 * SECOND)
+    table.do("resume", 20 * MINUTE)
+    table.do("click", 20 * MINUTE + 10 * SECOND)  # 18 s of play after the previous one
+    stats = table.game.stats(20 * MINUTE + 30 * SECOND)
+    assert stats == {
+        "average_ms": 10 * SECOND,
+        "fastest_ms": 2 * SECOND,
+        "longest_ms": 18 * SECOND,
+        "recent": 3,
+    }
+
+
+def test_recent_pieces_are_those_from_the_last_ten_minutes(table):
+    for minute in (1, 2, 11, 12, 13):
+        table.do("click", minute * MINUTE)
+    assert table.game.stats(12 * MINUTE + 30 * SECOND)["recent"] >= 2
+    assert table.game.stats(21 * MINUTE + 30 * SECOND)["recent"] == 2

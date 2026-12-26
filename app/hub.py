@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 from app.brain import ACTIONS, Brain
 from app.game import Outcome
+from app.photos import PhotoPlan
 
 log = logging.getLogger("puzlaro")
 
@@ -19,6 +20,7 @@ SOUNDS = 6
 MAX_CONNECTIONS = 50
 MAX_WAITING = 200
 SILENCE_LIMIT = 30_000
+CAMERA_SILENCE = 10_000  # a camera page sends a heartbeat every 4 s
 _ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
@@ -71,6 +73,11 @@ class Hub:
         self.clock = clock
         self.connections: list[Connection] = []
         self._sounds: dict[str, int] = {}
+        self._plan = PhotoPlan()
+        # Cameras of the current game and when each was last heard. One that was closed or lost
+        # its connection stays here, so that the remotes can warn about it.
+        self._cameras: dict[str, int] = {}
+        self._announced: dict | None = None
 
     def connect(self) -> Connection:
         if len(self.connections) >= MAX_CONNECTIONS:
@@ -88,6 +95,8 @@ class Hub:
         """Handle one message. Malformed ones are dropped without an answer."""
         now = self.clock()
         connection.last_seen = now
+        if "camera" in connection.roles:
+            self._cameras[connection.device] = now
         try:
             kind = message["type"]
             if kind == "hello":
@@ -108,13 +117,57 @@ class Hub:
         for connection in list(self.connections):
             if now - connection.last_seen > SILENCE_LIMIT:
                 self.disconnect(connection)
-        if self.brain.tick(now):
+        if self.brain.tick(now) or self._camera_status(now) != self._announced:
             self._broadcast(now)
+        self._photograph(now)
+
+    def photo_added(self) -> None:
+        self._broadcast(self.clock())
+
+    def _photograph(self, now: int) -> None:
+        state = self.brain.state(now)
+        cameras = [c for c in self.connections if "camera" in c.roles]
+        if not cameras:
+            self._plan = PhotoPlan()  # the next camera starts with a photo at once
+            return
+        if state is None or state["status"] != "open" or state["paused"]:
+            return
+        reason = self._plan.due(now)
+        if reason is None:
+            return
+        request = self.brain.request_photo(reason, now)
+        for camera in cameras:
+            camera.send(
+                {
+                    "type": "take_photo",
+                    "game": state["game"],
+                    "number": request.number,
+                    "reason": reason,
+                }
+            )
+
+    def _camera_status(self, now: int) -> dict:
+        heard = [now - at <= CAMERA_SILENCE for at in self._cameras.values()]
+        return {"working": sum(heard), "lost": not all(heard)}
+
+    def _follow_camera(self, connection: Connection, message: dict, now: int) -> None:
+        device = connection.device
+        if "camera" in connection.roles:
+            if device not in self._cameras:
+                # A new camera replaces those that are gone.
+                self._cameras = {
+                    d: at for d, at in self._cameras.items() if now - at <= CAMERA_SILENCE
+                }
+            self._cameras[device] = now
+        elif not message.get("camera_failed"):
+            # The device chose another role. One whose camera broke down is still missed.
+            self._cameras.pop(device, None)
 
     def _hello(self, connection: Connection, message: dict, now: int) -> None:
         device = _id(message["device"])
         connection.roles = ROLES.intersection(message.get("roles", []))
         connection.device = device
+        self._follow_camera(connection, message, now)
         connection.sound = self._assign_sound(device, message.get("sound"))
         # Actions recorded just before the connection broke. The device still holds
         # them as pending and would otherwise count them twice until they are resent.
@@ -137,7 +190,9 @@ class Hub:
     def _start(self, connection: Connection, message: dict, now: int) -> None:
         id = _id(message["id"])
         offset = _int(message.get("utc_offset", 0), -14 * 60, 14 * 60)
-        self.brain.start(id, connection.device, now, offset)
+        if self.brain.start(id, connection.device, now, offset):
+            self._cameras = {}
+            self._plan = PhotoPlan()
         self._acknowledge(connection, id, Outcome.DONE, now)
         self._broadcast(now, skip=connection)
 
@@ -149,6 +204,8 @@ class Hub:
         )
         self._acknowledge(connection, id, outcome, now)
         if outcome is Outcome.DONE:
+            if message["type"] == "click":
+                self._plan.clicked(now)
             self._broadcast(now, skip=connection)
 
     def _acknowledge(self, connection: Connection, id: str, outcome: Outcome, now: int) -> None:
@@ -165,6 +222,7 @@ class Hub:
         )
 
     def _broadcast(self, now: int, skip: Connection | None = None) -> None:
+        self._announced = self._camera_status(now)
         for connection in self.connections:
             if connection is not skip and connection.device:
                 connection.send(
@@ -175,6 +233,7 @@ class Hub:
         state = self.brain.state(now)
         if state:
             state["mine"] = self.brain.current.game.count_of(connection.device)
+            state["camera"] = self._camera_status(now)
         return state
 
     def _assign_sound(self, device: str, wanted) -> int:

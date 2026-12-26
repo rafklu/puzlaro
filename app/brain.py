@@ -4,11 +4,16 @@ One game is current at a time. Events that arrive late for an earlier game are
 still recorded in that game's log.
 """
 
+import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from app.game import Event, Game, Outcome
+from app.photos import Album, Request
 from app.storage import GameFolder, Storage
+
+log = logging.getLogger("puzlaro")
 
 BRAIN = "brain"
 ACTIONS = {"click", "undo", "pause", "resume", "finish"}
@@ -18,6 +23,7 @@ ACTIONS = {"click", "undo", "pause", "resume", "finish"}
 class Record:
     game: Game
     folder: GameFolder
+    album: Album = field(default_factory=Album)
 
     def add(self, event: Event, **details) -> Outcome:
         if self.game.seen(event.id):
@@ -27,10 +33,18 @@ class Record:
 
 
 def _load(folder: GameFolder) -> Record | None:
-    game = Game(folder.id)
-    for event in folder.events():
-        game.apply(event)
-    return None if game.status == "new" else Record(game, folder)
+    record = Record(Game(folder.id), folder)
+    for event, details in folder.records():
+        record.game.apply(event)
+        try:
+            record.album.restore(details)
+        except (KeyError, TypeError):
+            log.warning("Skipping a damaged photo entry in %s", folder.id)
+    return None if record.game.status == "new" else record
+
+
+class UnknownPhoto(Exception):
+    """Nobody asked for this photo."""
 
 
 class Brain:
@@ -68,6 +82,47 @@ class Brain:
         at = max(record.game.started_at, min(at, now))
         return record.add(Event(type, id, device, at, now))
 
+    def request_photo(self, reason: str, now: int) -> Request:
+        """Give the next photo its number. The log then shows also photos that never came."""
+        record = self.current
+        request = record.album.next_request(record.game.count, reason)
+        self._add_own(
+            "take_photo", now, number=request.number, count=request.count, reason=reason
+        )
+        record.album.add_request(request)
+        return request
+
+    def photo_folder(self, game_id: str, number: int, device: str) -> Path | None:
+        """Where to upload a photo, or None if the same one is already there."""
+        record = self._find(game_id)
+        if record is None or record.album.request(number) is None:
+            raise UnknownPhoto
+        return None if record.album.has(number, device) else record.folder.photos
+
+    def add_photo(
+        self, game_id: str, number: int, id: str, device: str, at: int, now: int, upload: Path, **size
+    ) -> None:
+        """Keep an uploaded photo: first the file, then its entry in the log."""
+        record = self._find(game_id)
+        album = record.album
+        if album.has(number, device):
+            upload.unlink(missing_ok=True)
+            return
+        request = album.request(number)
+        name = album.file_name(request, device)
+        record.folder.write_photo(name, upload)
+        at = max(record.game.started_at, min(at, now))
+        record.add(
+            Event("photo", id, device, at, now),
+            number=number,
+            count=request.count,
+            reason=request.reason,
+            camera=album.camera(device),
+            file=name,
+            **size,
+        )
+        album.add_photo(number, device)
+
     def tick(self, now: int) -> bool:
         """Close a forgotten game. Returns True if it has just been closed."""
         deadline = self.current.game.idle_deadline() if self.current else None
@@ -77,7 +132,13 @@ class Brain:
         return True
 
     def state(self, now: int) -> dict | None:
-        return self.current.game.state(now) if self.current else None
+        if self.current is None:
+            return None
+        return {
+            **self.current.game.state(now),
+            "photos": self.current.album.size,
+            "stats": self.current.game.stats(now),
+        }
 
     def _add_own(self, type: str, at: int, received: int | None = None, **details) -> None:
         event = Event(type, uuid.uuid4().hex, BRAIN, at, received or at)

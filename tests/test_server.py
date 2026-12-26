@@ -212,6 +212,46 @@ def test_invitation_uses_the_address_of_the_visitor(run_server):
     assert code.content == get(port, "/invitation.svg", host="localhost").content
 
 
+def wait_for(ws, kind):
+    while True:
+        message = json.loads(ws.recv(timeout=5))
+        if message["type"] == kind:
+            return message
+
+
+def test_photo_from_request_to_file(run_server, tmp_path):
+    port = run_server()
+    base, local = f"http://127.0.0.1:{port}", {"Host": f"localhost:{port}"}
+    photo = b"\xff\xd8\xff" + b"x" * 3_000_000
+    with connect(f"ws://127.0.0.1:{port}/ws") as ws:
+        ws.send(json.dumps({"type": "hello", "device": CLIENT, "roles": ["camera"]}))
+        ws.send(json.dumps({"type": "start", "id": "start-01"}))
+        request = wait_for(ws, "take_photo")
+        assert (request["number"], request["reason"]) == (1, "idle")
+        url = f"{base}/photos/{request['game']}/1"
+        query = {"id": "photo-01", "device": CLIENT, "at": 1, "width": 3024, "height": 4032}
+
+        def send(url=url, content=photo, **changes):
+            return httpx.post(
+                url, params=query | changes, content=content, headers=local, timeout=20
+            ).status_code
+
+        assert send() == 204
+        assert wait_for(ws, "state")["state"]["photos"] == 1
+        assert send() == 204  # sent again after a lost answer
+        assert send(id="photo-02") == 204  # the same camera, the same request
+        assert send(url.removesuffix("1") + "2") == 404
+        assert send(f"{base}/photos/2020-01-01_0000/1") == 404
+        assert send(id="../../x") == 422
+        assert send(device="another-01", content=b"<svg/>") == 415
+    folder = tmp_path / "games" / request["game"]
+    assert [p.name for p in (folder / "photos").iterdir()] == ["0000_z0001_cisza_kamera-1.jpg"]
+    assert (folder / "photos" / "0000_z0001_cisza_kamera-1.jpg").read_bytes() == photo
+    log = [json.loads(x) for x in (folder / "events.jsonl").read_text("utf-8").splitlines()]
+    assert [e["type"] for e in log] == ["start", "take_photo", "photo"]
+    assert (log[-1]["width"], log[-1]["height"], log[-1]["bytes"]) == (3024, 4032, len(photo))
+
+
 def test_pages_use_only_existing_texts():
     texts = json.loads((WEB / "i18n" / "pl.json").read_text(encoding="utf-8"))
     used = set()

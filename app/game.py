@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 IDLE_LIMIT = 30 * 60 * 1000
+RECENT = 10 * 60 * 1000
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,20 @@ class Game:
             "count": self.count,
             "piece_ms": max(0, self._played(now) - self._played(since)),
             "total_ms": self._played(now),
+        }
+
+    def stats(self, now: int) -> dict | None:
+        """Pace of the whole team, in play time. None until there is something to compare."""
+        if self.count < 2:
+            return None
+        moments = sorted(self._played(click.at) for click in self._clicks)
+        gaps = [b - a for a, b in zip([0, *moments], moments, strict=False)]
+        played = self._played(now)
+        return {
+            "average_ms": round(moments[-1] / len(moments)),
+            "fastest_ms": min(gaps[1:]),
+            "longest_ms": max(gaps),
+            "recent": sum(moment > played - RECENT for moment in moments),
         }
 
     def idle_deadline(self) -> int | None:

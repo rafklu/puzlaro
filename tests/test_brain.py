@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from app.brain import Brain
+from app.brain import Brain, UnknownPhoto
 from app.game import IDLE_LIMIT, Outcome
 from app.storage import Storage
 
@@ -183,3 +183,68 @@ def test_first_game(brain, tmp_path):
     assert (end["count"], end["piece_ms"], end["total_ms"]) == (194, 0, 38 * MINUTE)
     assert len(lines(tmp_path, brain.current.game.id)) == 195
     assert Brain(Storage(tmp_path)).state(moments[-1] + 7000) == brain.state(moments[-1] + 7000)
+
+
+# Photos
+
+
+def upload(tmp_path, content=b"\xff\xd8\xff photo"):
+    path = tmp_path / "upload.part"
+    path.write_bytes(content)
+    return path
+
+
+def test_photo_is_saved_with_its_entry_and_survives_a_restart(brain, tmp_path):
+    brain.start("s", A, START)
+    game = brain.current.game.id
+    act(brain, "click", "c", START + SECOND)
+    request = brain.request_photo("click", START + 2500)
+    folder = brain.photo_folder(game, request.number, B)
+    folder.mkdir()
+    brain.add_photo(
+        game, 1, "p1", B, START + 2600, START + 3000, upload(tmp_path), width=3024, height=4032
+    )
+    assert (folder / "0001_z0001_kamera-1.jpg").read_bytes() == b"\xff\xd8\xff photo"
+    entry = lines(tmp_path, game)[-1]
+    assert entry["type"] == "photo"
+    assert (entry["file"], entry["width"], entry["at"]) == (
+        "0001_z0001_kamera-1.jpg", 3024, START + 2600,
+    )  # fmt: skip
+
+    again = Brain(Storage(tmp_path))
+    assert again.state(START + MINUTE) == brain.state(START + MINUTE)
+    assert again.state(START + MINUTE)["photos"] == 1
+    assert again.photo_folder(game, 1, B) is None  # already there
+    assert again.request_photo("idle", START + 23 * SECOND).number == 2
+
+
+def test_photo_after_an_undo_does_not_replace_an_earlier_one(brain, tmp_path):
+    brain.start("s", A, START)
+    game = brain.current.game.id
+    names = []
+    for i, action in enumerate(["click", "undo", "click"]):
+        now = START + (i + 1) * 3 * SECOND
+        act(brain, action, f"a{i}", now)
+        number = brain.request_photo("click", now + 1500).number
+        brain.photo_folder(game, number, B).mkdir(exist_ok=True)
+        brain.add_photo(game, number, f"p{i}", B, now + 1600, now + 1700, upload(tmp_path))
+        names.append(lines(tmp_path, game)[-1]["file"])
+    assert names == [
+        "0001_z0001_kamera-1.jpg", "0000_z0002_kamera-1.jpg", "0001_z0003_kamera-1.jpg",
+    ]  # fmt: skip
+
+
+def test_photo_nobody_asked_for_is_refused(brain):
+    brain.start("s", A, START)
+    for game, number in [(brain.current.game.id, 1), ("2020-01-01_0000", 1), ("../x", 1)]:
+        with pytest.raises(UnknownPhoto):
+            brain.photo_folder(game, number, B)
+
+
+def test_photos_do_not_change_the_game(brain):
+    brain.start("s", A, START)
+    act(brain, "click", "c", START + SECOND)
+    before = brain.state(START + MINUTE)
+    brain.request_photo("idle", START + 20 * SECOND)
+    assert brain.state(START + MINUTE) == before
+    assert brain.current.game.idle_deadline() == START + SECOND + IDLE_LIMIT

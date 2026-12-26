@@ -5,22 +5,25 @@ import io
 import json
 import logging
 import mimetypes
+import os
 import time
+import uuid
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Annotated
 
 import segno
-from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import probe
-from app.brain import Brain
+from app.brain import Brain, UnknownPhoto
 from app.certs import CertStore, HostNotAllowed, is_local
 from app.gate import is_loopback, link, split_host
 from app.hub import Connection, Hub, TooManyConnections
-from app.requests import SSE_HEADERS, ClientId, small_json
+from app.requests import ID_PATTERN, SSE_HEADERS, ClientId, small_json
 from app.texts import WEB
 
 log = logging.getLogger("puzlaro")
@@ -31,6 +34,9 @@ mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 SSE_KEEPALIVE = 10
+TICK = 0.2
+MAX_PHOTO = 40 * 1024 * 1024
+JPEG = b"\xff\xd8\xff"
 
 # After an update the browser must not mix old and new files.
 REVALIDATE = {"Cache-Control": "no-cache"}
@@ -57,7 +63,7 @@ def create_app(
 
     async def keep_ticking() -> None:
         while True:
-            await asyncio.sleep(1)
+            await asyncio.sleep(TICK)
             try:
                 hub.tick()
             except Exception:
@@ -142,6 +148,49 @@ def create_app(
         if connection is None:
             raise HTTPException(404)
         hub.receive(connection, message)
+
+    @app.post("/photos/{game}/{number}", status_code=204)
+    async def upload_photo(
+        game: str,
+        number: int,
+        request: Request,
+        id: Annotated[str, Query(pattern=ID_PATTERN)],
+        device: Annotated[str, Query(pattern=ID_PATTERN)],
+        at: Annotated[int, Query(ge=0, lt=10**14)],
+        width: Annotated[int, Query(ge=1, le=20_000)],
+        height: Annotated[int, Query(ge=1, le=20_000)],
+    ) -> None:
+        """A photo as the body of the request. Sending it again changes nothing."""
+        try:
+            folder = brain.photo_folder(game, number, device)
+        except UnknownPhoto:
+            raise HTTPException(404) from None
+        if folder is None:
+            return
+        folder.mkdir(exist_ok=True)
+        # Unfinished uploads are hidden files, so they never look like photos.
+        upload = folder / f".{uuid.uuid4().hex}.part"
+        size, head = 0, b""
+        try:
+            with upload.open("wb") as file:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > MAX_PHOTO:
+                        raise HTTPException(413)
+                    if len(head) < len(JPEG):
+                        head += chunk[: len(JPEG)]
+                    file.write(chunk)
+                file.flush()
+                await asyncio.to_thread(os.fsync, file.fileno())
+            if not head.startswith(JPEG):
+                raise HTTPException(415)
+            brain.add_photo(
+                game, number, id, device, at, wall_clock(), upload,
+                width=width, height=height, bytes=size,
+            )  # fmt: skip
+        finally:
+            upload.unlink(missing_ok=True)
+        hub.photo_added()
 
     def invitation(request: Request) -> str | None:
         """Address for guests. A phone cannot open `localhost`, so use a known one instead."""

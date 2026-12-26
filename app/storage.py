@@ -43,7 +43,16 @@ class GameFolder:
             file.flush()
             os.fsync(file.fileno())
 
-    def events(self) -> Iterator[Event]:
+    def write_photo(self, name: str, photo: Path) -> None:
+        """Move a finished upload to its place. The file appears whole or not at all."""
+        photo.replace(self.photos / name)
+
+    @property
+    def photos(self) -> Path:
+        return self.path / "photos"
+
+    def records(self) -> Iterator[tuple[Event, dict]]:
+        """Events in the order of the log, each with all the details written there."""
         if not self._events.exists():
             return
         for number, line in enumerate(self._events.read_bytes().split(b"\n"), 1):
@@ -51,7 +60,7 @@ class GameFolder:
                 continue
             try:
                 record = json.loads(line)
-                yield Event(
+                event = Event(
                     str(record["type"]),
                     str(record["id"]),
                     str(record["device"]),
@@ -60,6 +69,8 @@ class GameFolder:
                 )
             except (ValueError, KeyError, TypeError):
                 log.warning("Skipping damaged line %d in %s", number, self._events)
+                continue
+            yield event, record
 
 
 class Storage:

@@ -8,7 +8,8 @@ from fastapi import HTTPException, Path, Request
 MAX_BODY = 64 * 1024
 SSE_HEADERS = {"Content-Type": "text/event-stream", "Cache-Control": "no-store"}
 
-ClientId = Annotated[str, Path(pattern=r"^[A-Za-z0-9-]{8,64}$")]
+ID_PATTERN = r"^[A-Za-z0-9-]{8,64}$"
+ClientId = Annotated[str, Path(pattern=ID_PATTERN)]
 
 
 async def small_json(request: Request) -> dict:
