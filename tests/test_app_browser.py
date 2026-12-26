@@ -199,6 +199,8 @@ def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
     a.click("#pause")
     finish.click()
     expect(finish).to_have_attribute("aria-label", "Na pewno?")
+    red = finish.locator("path").evaluate("path => getComputedStyle(path).fill")
+    assert red == "rgb(198, 40, 40)"
     view(b, "camera")
     finish.click()
     view(a, "start")

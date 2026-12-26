@@ -1,7 +1,7 @@
 /* Fredoka and Rubik are used when installed; the files are not in the image yet. */
 :root {
   color-scheme: light dark;
-  --blue: #1f6fd0; --yellow: #f2a600; --orange: #f47230; --ink: #17161a;
+  --blue: #1f6fd0; --yellow: #f2a600; --orange: #f47230; --ink: #17161a; --red: #c62828;
   --board-back: #a69f94; --piece-back: #d6d0c5; /* the cardboard side of the pieces */
   --page: light-dark(#f4f1ec, #17161a);
   --text: light-dark(#17161a, #f4f1ec);
@@ -48,6 +48,9 @@ body[data-view=remote]:has(#jigsaw.back) { background: var(--board-back); }
 #jigsaw g { cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
 #jigsaw g:focus-visible path { stroke: var(--ink); }
 #jigsaw text { text-anchor: middle; pointer-events: none; }
+#jigsaw.back #finish.sure > .control-piece { fill: var(--red); }
+#jigsaw #finish.sure .label { fill: #fff; }
+.plain.sure { background: var(--red); border-color: var(--red); color: #fff; }
 #jigsaw #status { fill: var(--ink); cursor: default; }
 
 .invitation { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; align-items: center; }

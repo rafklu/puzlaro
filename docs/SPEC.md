@@ -122,7 +122,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - "Cofnij" removes the last click from this device, not someone else's. The photo stays.
 - "Pauza" works for everyone. Clicking the big piece during a pause only resumes the game and does not count a piece.
 - The large timer on the remote shows the time since the last piece, and "Cofnij" restores the previous one. The total game time is on the display.
-- "Zakończ grę" is on the display, and on the remote only during a pause. It asks once more, because an ended game cannot be resumed.
+- "Zakończ grę" is on the display, and on the remote only during a pause. It turns red and asks once more, because an ended game cannot be resumed.
 - The display also has "Cofnij" and "Pauza", so that a laptop alone is enough to play. The space bar counts a piece wherever the focus is.
 - "Zmień rolę" leads from a role to the choice of roles. It is on the display and the camera, and on the remote only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
 - A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.

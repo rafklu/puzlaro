@@ -24,7 +24,7 @@ const remote = new Remote({
   undo: () => act('undo'),
   pause: togglePause,
   role: leaveRole,
-  finish: confirmed(text => remote.label('finish', text)),
+  finish: confirmed($('finish'), text => remote.label('finish', text)),
 });
 let codeScreen = ''; // the screen for which the QR code was loaded last
 const displayInvitation = new Invitation(document.querySelector('[data-for=display] [data-invitation]'));
@@ -47,13 +47,15 @@ function act(type) {
 function pressPiece() { act(table.view()?.paused ? 'resume' : 'click'); }
 function togglePause() { act(table.view()?.paused ? 'resume' : 'pause'); }
 
-/* Ending cannot be undone, so the button asks once more. Returns what to do on a press. */
-function confirmed(setLabel) {
+/* Ending cannot be undone, so the button turns red and asks once more.
+   Returns what to do on a press. */
+function confirmed(button, setLabel) {
   let timer = 0;
-  const reset = () => { clearTimeout(timer); timer = 0; setLabel(t('game.finish')); };
+  const reset = () => { clearTimeout(timer); timer = 0; button.classList.remove('sure'); setLabel(t('game.finish')); };
   queueMicrotask(reset);
   return () => {
     if (timer) { reset(); act('finish'); return; }
+    button.classList.add('sure');
     setLabel(t('game.finishSure'));
     timer = setTimeout(reset, 4000);
   };
@@ -149,7 +151,7 @@ for (const button of all('button[data-role]')) button.addEventListener('click', 
 for (const button of all('[data-change-role]')) button.addEventListener('click', leaveRole);
 
 for (const button of all('[data-finish]')) {
-  button.addEventListener('click', confirmed(text => setText(button, text)));
+  button.addEventListener('click', confirmed(button, text => setText(button, text)));
 }
 
 addEventListener('popstate', event => {
