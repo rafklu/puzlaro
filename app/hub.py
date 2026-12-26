@@ -183,7 +183,7 @@ class Hub:
                 "now": now,
                 "sound": connection.sound,
                 "known": known,
-                "state": self._state(connection, now),
+                **self._news(connection, now),
             }
         )
 
@@ -217,7 +217,7 @@ class Hub:
                 "id": id,
                 "outcome": outcome.value,
                 "now": now,
-                "state": self._state(connection, now),
+                **self._news(connection, now),
             }
         )
 
@@ -225,9 +225,14 @@ class Hub:
         self._announced = self._camera_status(now)
         for connection in self.connections:
             if connection is not skip and connection.device:
-                connection.send(
-                    {"type": "state", "now": now, "state": self._state(connection, now)}
-                )
+                connection.send({"type": "state", "now": now, **self._news(connection, now)})
+
+    def _news(self, connection: Connection, now: int) -> dict:
+        """The game, if any, and what matters also before it starts."""
+        return {
+            "state": self._state(connection, now),
+            "cameras": self._camera_status(now)["working"],
+        }
 
     def _state(self, connection: Connection, now: int) -> dict | None:
         state = self.brain.state(now)

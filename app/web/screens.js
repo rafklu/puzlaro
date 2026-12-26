@@ -1,10 +1,11 @@
 /* What lies on the pieces of the jigsaw. All the states are listed in the table "Screens and
    states" in docs/SPEC.md, and a test compares this file with it: change both together.
 
-   During a game every role has the same screen, see `game`. A role decides only whether the
+   First every device chooses its role, then somebody starts the game. Before the start and
+   during the game every role has the same screen, see `game`. A role decides only whether the
    device counts pieces, whether there is a live picture under the big piece, and what small
    note it adds. */
-import { duration, pace, photos, pieces, t } from '/i18n.js';
+import { cameras, duration, pace, photos, pieces, t } from '/i18n.js';
 
 /* Two short lines instead of one long, because tabs of the neighbours may take up the sides. */
 function halves(text) {
@@ -44,47 +45,41 @@ export function connecting() {
   }];
 }
 
-/* `view` is the last game or null. A game that waits can be continued. */
-export function start({ view, connected, starting, onPlay, onReturn, onProbe }) {
-  const disabled = !connected || starting;
-  const lines = [
-    heading(t('app.title')),
-    { text: t('start.play'), size: 48, dy: 12 },
-  ];
-  if (view) {
-    lines.push(
-      { text: t('start.last'), size: 18, dy: 56 },
-      { id: 'last', text: t('start.result', { count: pieces(view.count), time: duration(view.total_ms) }), size: 18, dy: 80 },
-    );
-  }
-  const screen = [
-    { id: 'play', place: 'big', tone: 'blue', lines, label: t('start.play'), press: onPlay, disabled },
-    corner('probe', 'bottomLeft', t('app.probe'), onProbe),
-    ...warnings({ connected }),
-  ];
-  if (view?.status === 'idle') {
-    screen.push({ ...corner('return', 'bottomRight', t('start.return'), onReturn), disabled });
-  }
-  return screen;
-}
-
-export function join({ view, connected, onRole }) {
+/* The first screen. `view` is the game that is on, otherwise the last one or null. */
+export function choice({ view, connected, onRole, onProbe }) {
+  const running = view?.status === 'open';
   return [
     {
       id: 'join-remote', place: 'big', tone: 'blue', label: t('join.remote'), press: () => onRole('remote'),
       lines: [
-        heading(t('join.title')),
+        heading(t(running ? 'join.title' : 'app.title')),
         { text: t('join.remote'), size: 64, dy: 18 },
-        { text: pieces(view.count), size: 20, dy: 58 },
+        ...(running ? [{ text: pieces(view.count), size: 20, dy: 58 }] : lastResult(view)),
       ],
     },
+    corner('probe', 'topLeft', t('app.probe'), onProbe),
     corner('join-camera', 'bottomLeft', t('join.camera'), () => onRole('camera')),
     corner('join-display', 'bottomRight', t('join.display'), () => onRole('display')),
-    ...warnings({ view, connected }),
+    ...warnings({ view: running ? view : null, connected }),
   ];
 }
 
-// The game, the same for every role
+function lastResult(view) {
+  if (!view) return [];
+  const result = t('start.result', { count: pieces(view.count), time: duration(view.total_ms) });
+  return [{ text: t('start.last'), size: 18, dy: 58 }, { id: 'last', text: result, size: 18, dy: 82 }];
+}
+
+/* A number with a word below it, not a button. */
+function counter(id, text) {
+  const [number, word] = text.split(' ');
+  return {
+    id, place: 'bottomLeft', tone: 'none', label: text,
+    lines: [{ id: `${id}-count`, text: number, size: 40, dy: 8 }, { id: `${id}-word`, text: word, size: 18, dy: 32 }],
+  };
+}
+
+// The game, the same for every role. `before`: the role is chosen, but the game has not started.
 
 export const remote = state => game(state, { counts: true });
 
@@ -93,26 +88,52 @@ export const remote = state => game(state, { counts: true });
 export const camera = state => game(state, {
   counts: state.counts,
   picture: true,
-  note: { id: 'photos', text: photos(state.view.photos) + (state.waiting > 1 ? `, ${t('camera.queue', { n: state.waiting })}` : '') },
+  note: () => ({ id: 'photos', text: photos(state.view.photos) + (state.waiting > 1 ? `, ${t('camera.queue', { n: state.waiting })}` : '') }),
 });
 
 export const display = state => game({ ...state, keys: false }, {
   watching: true,
-  note: { id: 'total', text: t('display.total', { time: duration(state.view.total_ms) }) },
+  note: () => ({ id: 'total', text: t('display.total', { time: duration(state.view.total_ms) }) }),
 });
 
 function game(state, { counts = false, picture = false, watching = false, note }) {
-  const { view, camera: { working, problem } = {} } = state;
-  const middle = view.paused ? middleOfPause(state, counts) : middleOfGame(state, counts, note);
-  Object.assign(middle, { id: 'big', place: 'big', tone: view.paused ? 'back' : 'blue' });
-  if (watching && !view.paused) browse(middle, state);
+  const { view, before, camera: { working, problem } = {} } = state;
+  const pause = !before && view.paused;
+  const middle = before ? middleBefore(state, watching)
+    : pause ? middleOfPause(state, counts) : middleOfGame(state, counts, note?.());
+  Object.assign(middle, { id: 'big', place: 'big', tone: pause ? 'back' : 'blue' });
+  if (watching && !before && !pause) browse(middle, state);
   if (picture && working) {
     middle.tone = 'window';
     for (const line of middle.lines) line.over = true;
-  } else if (picture && !view.paused) {
+  } else if (picture && !pause) {
     Object.assign(middle, middleWithoutPicture(problem, state.onRetry));
   }
-  return [middle, ...(view.paused ? cornersOfPause(state, counts) : cornersOfGame(state, counts, watching))];
+  const corners = before ? cornersBefore(state, watching)
+    : pause ? cornersOfPause(state, counts) : cornersOfGame(state, counts, watching);
+  return [middle, ...corners];
+}
+
+/* Every role but the display can start the game. A camera shows its picture now, so there is time
+   to aim it. */
+function middleBefore({ view, connected, starting, onPlay }, watching) {
+  if (watching) {
+    const text = t('start.waiting');
+    return { label: text, lines: halves(text).map((part, i) => ({ id: i ? undefined : 'waiting', text: part, size: 40, dy: i * 46 - 8 })) };
+  }
+  return {
+    label: t('start.play'), press: onPlay, disabled: !connected || starting,
+    lines: [{ text: t('start.play'), size: 48, dy: 12 }, ...lastResult(view)],
+  };
+}
+
+function cornersBefore({ view, connected, starting, cameras: ready, onRole, onReturn }, watching) {
+  const screen = [corner('role', 'topLeft', t('role.change'), onRole), ...warnings({ connected })];
+  if (ready) screen.push(counter('cameras', cameras(ready)));
+  if (view?.status === 'idle' && !watching) {
+    screen.push({ ...corner('return', 'bottomRight', t('start.return'), onReturn), disabled: !connected || starting });
+  }
+  return screen;
 }
 
 function cornersOfGame(state, counts, watching) {
@@ -135,14 +156,7 @@ function cornersOfGame(state, counts, watching) {
 }
 
 function cornersOfPause({ view, sure, onRole, onFinish, onPause }, counts) {
-  const [number, word] = pieces(view.count).split(' ');
-  const screen = [
-    corner('role', 'topLeft', t('role.change'), onRole, 'back'),
-    {
-      id: 'status', place: 'bottomLeft', tone: 'none', label: pieces(view.count),
-      lines: [{ id: 'status-count', text: number, size: 40, dy: 8 }, { id: 'status-word', text: word, size: 18, dy: 32 }],
-    },
-  ];
+  const screen = [corner('role', 'topLeft', t('role.change'), onRole, 'back'), counter('status', pieces(view.count))];
   if (counts) {
     screen.push(
       corner('finish', 'topRight', t(sure ? 'game.finishSure' : 'game.finish'), onFinish, sure ? 'red' : 'back'),

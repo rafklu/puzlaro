@@ -28,13 +28,13 @@ docker run -d --name puzlaro --restart unless-stopped -p 8080:8080 -v puzlaro:/d
 
 **4. Accept the warning, once on each phone.** The browser does not know the certificate that Puzlaro has just made for your home. In Safari choose "Show Details" and then "visit this website", in Chrome "Advanced" and then "Proceed".
 
-**5. Press "Układamy"** (let's play). The game is on.
+**5. Press "Klikam"** (I'm clicking) **and then "Układamy"** (let's play). The game is on.
 
 ## How to play
 
 - After placing a piece, press the big blue piece. "Cofnij" takes back your last press, "Pauza" stops the game for everyone.
-- **More players:** press "Pauza" and let them scan the QR code. On their phones they choose "Klikam" (I'm clicking).
-- **Photos of the table:** on another phone or a laptop choose "Jestem kamerą" (I'm a camera) and aim it at the table. Connect the phone to a charger and leave the page open. Puzlaro takes a photo after each piece and every 20 seconds when nobody presses anything.
+- **More players:** they can open the same address and choose "Klikam" before you start, or join later. For that press "Pauza" and let them scan the QR code.
+- **Photos of the table:** on another phone or a laptop choose "Jestem kamerą" (I'm a camera) and aim it at the table. It is best to do it before the start: the picture is already there. Connect the phone to a charger and leave the page open. Puzlaro takes a photo after each piece and every 20 seconds when nobody presses anything.
 - **Just watching:** "Tylko patrzę" shows the time, statistics and the QR code.
 - **On a laptop** the space bar counts a piece and Backspace takes it back.
 - **The end:** press "Pauza" and then "Zakończ grę" twice.
@@ -72,7 +72,7 @@ Then run the command from step 1 again. Your games, photos and the certificate s
 - **"Ten adres nie jest obsługiwany"** (this address is not supported). Open the address of the computer from step 2. Names other than local ones work only if you used them the very first time.
 - **The camera does not start.** Allow the browser to use it in the settings of the phone, then press the big piece to try again.
 - **The black piece "Bez połączenia"** means that the phone has lost the server. You can keep pressing: the pieces will be added when the connection is back.
-- **To check a phone,** open "Próba łączności" on the start screen. It tries the connection, the camera and the sound. There you can also install the certificate, so that the warning never comes back.
+- **To check a phone,** open "Próba łączności" on the first screen. It tries the connection, the camera and the sound. There you can also install the certificate, so that the warning never comes back.
 
 ## Security
 

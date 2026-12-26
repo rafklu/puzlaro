@@ -13,6 +13,7 @@ function counted(what, n) {
 /* 1 element, 2 elementy, 5 elementów */
 export const pieces = n => counted('count', n);
 export const photos = n => counted('photo', n);
+export const cameras = n => counted('cameras', n);
 
 /* 0,4 s, 11,9 s, 2:10 */
 export function pace(ms) {

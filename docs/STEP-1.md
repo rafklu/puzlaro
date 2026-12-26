@@ -49,7 +49,7 @@ The biggest risk, so it comes first. A minimal page with no game and no visual d
 
 ## Acceptance criteria
 
-1. A phone opens the address, accepts the certificate once and starts a game with one button, on Android and on an iPhone.
+1. A phone opens the address, accepts the certificate once and starts a game with two buttons, the role and "Układamy", on Android and on an iPhone.
 2. The game works on a single phone, without a camera and without a laptop.
 3. The game works with only a camera: photos are taken every 20 s.
 4. A second phone opens the same address, sees the game in progress and joins as a camera.

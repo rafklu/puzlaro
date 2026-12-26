@@ -10,16 +10,20 @@ PLACES = ["topLeft", "topRight", "big", "bottomLeft", "bottomRight"]
 
 # Row of the table -> functions of app/web/screens.js that must look like it.
 SCREENS = {
-    "start": [("start", {})],
-    "choice of roles": [("join", {})],
+    "choice of roles": [("choice", {})],
     "counts pieces": [("remote", {}), ("camera", {"counts": True})],
     "only photos": [("camera", {"counts": False})],
     "display": [("display", {"mode": "time"})],
 }
+BEFORE = {"before": True, "cameras": 1}
 STATES = {
     "no game": {"view": None},
     "ended game": {"status": "finished"},
     "waiting game": {"status": "idle"},
+    "before the start": {**BEFORE, "view": None},
+    "before the start, ended game": {**BEFORE, "status": "finished"},
+    "before the start, waiting game": {**BEFORE, "status": "idle"},
+    "before the start, no connection": {**BEFORE, "view": None, "connected": False},
     "game": {},
     "camera missing": {"lost": True},
     "no connection": {"connected": False},
@@ -27,11 +31,12 @@ STATES = {
     "pause, no connection": {"paused": True, "connected": False},
 }
 PLAYING = {"game", "camera missing", "no connection"}
+WAITING = {name for name in STATES if name.startswith("before")}
 EXPECTED = {
-    "start": {"no game", "ended game", "waiting game", "no connection"},
-    "choice of roles": PLAYING,
+    "choice of roles": {"no game", "ended game", "waiting game"} | PLAYING,
     **dict.fromkeys(
-        ["counts pieces", "only photos", "display"], PLAYING | {"pause", "pause, no connection"}
+        ["counts pieces", "only photos", "display"],
+        WAITING | PLAYING | {"pause", "pause, no connection"},
     ),
 }
 # Names of texts and pictures in the middle.
@@ -41,6 +46,7 @@ CONTENTS = {
     "code": "QR code",
     "no-connection": "no connection",
     "last": "last result",
+    "waiting": "waiting for the start",
 }
 
 DESCRIBE = """async ([name, given, state]) => {
@@ -52,14 +58,15 @@ DESCRIBE = """async ([name, given, state]) => {
         camera: { working: 1, lost: state.lost ?? false },
     };
     const pieces = screens[name]({
-        view, connected: state.connected ?? true, mode: 'time', waiting: 0, sure: false, keys: false,
+        view, before: state.before ?? false, cameras: state.cameras ?? 0,
+        connected: state.connected ?? true, mode: 'time', waiting: 0, sure: false, keys: false,
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
         camera: { working: true, problem: null }, starting: false, ...given,
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
             'Retry', 'Address', 'Mode'].map(action => [`on${action}`, nothing])),
     });
-    return pieces.map(({ id, place, tone, label, press, disabled, lines = [], image }) => ({
-        id, place, tone, label, button: Boolean(press) && !disabled,
+    return pieces.map(({ id, place, tone, label, press, lines = [], image }) => ({
+        id, place, tone, label, button: Boolean(press),
         contents: [...lines.map(line => line.id), image?.id].filter(Boolean),
     }));
 }"""
@@ -69,7 +76,11 @@ def table():
     section = SPEC.read_text(encoding="utf-8").split("### Screens and states")[1].split("\n### ")[0]
     lines = [line for line in section.splitlines() if line.startswith("|")][2:]
     rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
-    return [pytest.param(*row[:2], row[2:], id=f"{row[0]}: {row[1]}") for row in rows]
+    return [
+        pytest.param(screen, row[1], row[2:], id=f"{screen}: {row[1]}")
+        for row in rows
+        for screen in row[0].split(", ")
+    ]
 
 
 def corner(piece):
@@ -78,13 +89,15 @@ def corner(piece):
         return "empty"
     if piece["id"] == "status":
         return "piece count"
+    if piece["id"] == "cameras":
+        return "ready cameras"
     kind = "" if piece["button"] else "hole " if piece["tone"] == "hole" else "text "
     return f'{kind}"{piece["label"]}"'
 
 
 def middle(piece, screen):
     found = [CONTENTS[item] for item in piece["contents"] if item in CONTENTS]
-    if screen in ("start", "choice of roles"):
+    if screen == "choice of roles" or piece["label"] == "Układamy":
         return [f'"{piece["label"]}"', *[item for item in found if item != "piece count"]]
     return found
 
@@ -123,7 +136,7 @@ def test_table_has_every_state():
 def test_roles_differ_only_in_the_background_and_the_note(page):
     """A camera that counts and a remote show the same things, whatever happens."""
     for state in STATES.values():
-        if "view" in state or "status" in state:
+        if state.get("status") or ("view" in state and "before" not in state):
             continue
         remote = page.evaluate(DESCRIBE, ["remote", {}, state])
         camera = page.evaluate(DESCRIBE, ["camera", {"counts": True}, state])

@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+import time
 
 import pytest
 from playwright.sync_api import expect
@@ -48,7 +49,11 @@ SETTLED = 450  # just after joining, a second tap of a double tap is ignored
 
 
 def start(page):
-    page.click("#play")
+    """Chooses "Klikam" and starts the game."""
+    view(page, "join")
+    page.click("#join-remote")
+    view(page, "ready")
+    page.click("#big")
     view(page, "remote")
     page.wait_for_timeout(SETTLED)
 
@@ -159,7 +164,7 @@ def test_every_screen_says_that_there_is_no_connection(run_server, open_device):
             join(page, "display" if name == "stats" else name)
     screens["stats"].click("#show-stats")
     fresh = open_device(run_server.another())  # nobody has started a game there
-    view(fresh, "start")
+    view(fresh, "join")
     screens["start"] = fresh
     for page in screens.values():
         expect(page.locator("#offline")).to_be_hidden()
@@ -255,8 +260,8 @@ def test_finish_asks_once_more_and_shows_the_result(run_server, open_device):
     assert red == "rgb(198, 40, 40)"
     view(b, "camera")
     finish.click()
-    view(a, "start")
-    view(b, "start")
+    view(a, "ready")
+    view(b, "ready")
     expect(b.locator("#last")).to_have_text(re.compile(r"^1 element, 0:0\d$"))
     expect(b.locator("#return")).to_be_hidden()
 
@@ -367,8 +372,11 @@ def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, widt
                 width_there = text.bounding_box()["width"] / scale
                 assert width_there < (98 if corner else 250), text.text_content()
 
-    view(a, "start")
-    check(a, "play", "probe")
+    view(a, "join")
+    check(a, "join-remote", "join-camera", "join-display", "probe")
+    b.click("#join-camera")
+    check(b, "big", "role", "cameras")
+    b.click("#role")
     start(a)
     a.click("#big")
     count(a, "1 element")
@@ -397,8 +405,8 @@ def test_texts_fit_on_their_pieces_on_every_screen(run_server, open_device, widt
     a.click("#finish")
     check(a, "finish")
     a.click("#finish")
-    view(a, "start")
-    check(a, "play", "probe")
+    view(a, "ready")
+    check(a, "big", "role")
 
 
 @pytest.mark.parametrize("width", [320, 390, 900])
@@ -422,7 +430,7 @@ def test_pages_with_texts_are_sheets_of_joined_pieces(run_server, open_device, w
     )
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     page.click("text=Wróć do aplikacji")
-    view(page, "start")
+    view(page, "join")
 
 
 def test_every_role_shows_the_same_game(run_server, browser):
@@ -643,19 +651,93 @@ def test_device_without_a_camera_says_so(run_server, open_device):
 
 def test_double_tap_on_start_does_not_count_a_piece(run_server, open_device):
     page = open_device(run_server())
-    page.wait_for_selector("#play")
+    page.click("#join-remote")
+    view(page, "ready")
     page.evaluate(
         """async () => {
-            const tap = id => document.getElementById(id)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            tap('play');
+            const tap = () => document.getElementById('big').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            tap();
             while (document.body.dataset.view !== 'remote') await new Promise(requestAnimationFrame);
-            tap('big');
+            tap();
         }"""
     )
     page.wait_for_timeout(500)
     count(page, "0 elementów")
     page.click("#big")
     count(page, "1 element")
+
+
+def test_roles_first_and_then_everyone_starts_together(run_server, open_device, tmp_path):
+    port = run_server()
+    remote, camera, screen = (open_device(port) for _ in range(3))
+    for page, role in ((remote, "remote"), (camera, "camera"), (screen, "display")):
+        view(page, "join")
+        page.click(f"#join-{role}")
+        view(page, "ready")
+    # The camera can be aimed before the start, and the others see that it is ready.
+    expect(camera.locator("body")).to_have_attribute("data-camera", "live")
+    for page in (remote, camera, screen):
+        expect(page.locator("#cameras")).to_have_attribute("aria-label", "1 kamera")
+    screen.click("#big")  # only for watching, so it does not start the game
+    remote.wait_for_timeout(500)
+    assert not (tmp_path / "games").exists()
+
+    remote.click("#big")
+    view(remote, "remote")
+    view(camera, "camera")
+    view(screen, "display")
+    assert wait_for_photos(camera, tmp_path, 1, 5) == ["0000_z0001_cisza_kamera-1.jpg"]
+    remote.wait_for_timeout(SETTLED)
+    remote.click("#big")
+    count(screen, "1 element")
+
+    remote.click("#pause")
+    remote.click("#finish")
+    remote.click("#finish")
+    for page in (remote, camera, screen):
+        view(page, "ready")  # in the same roles, for the next game
+    expect(camera.locator("body")).to_have_attribute("data-camera", "live")
+    camera.click("#big")  # a camera can start it too
+    view(camera, "camera")
+    view(remote, "remote")
+    count(remote, "0 elementów")
+
+
+def test_role_chosen_before_the_start_survives_a_reload(run_server, open_device):
+    port = run_server()
+    page = open_device(port)
+    page.click("#join-remote")
+    view(page, "ready")
+    page.reload()
+    view(page, "ready")
+    page.evaluate(
+        """() => {
+            const role = JSON.parse(localStorage['puzlaro.role']);
+            localStorage['puzlaro.role'] = JSON.stringify({ ...role, at: role.at - 24 * 3600 * 1000 });
+        }"""
+    )
+    page.reload()  # the next day the device is asked again
+    view(page, "join")
+
+
+def test_waiting_game_can_be_continued(run_server, open_device, tmp_path):
+    folder = tmp_path / "games" / "2026-12-25_1930"
+    folder.mkdir(parents=True)
+    at = int(time.time() * 1000) - 20 * 3600 * 1000
+    log = [{"type": "start", "id": "start-01"}, {"type": "click", "id": "click-01"}]
+    lines = [json.dumps({**e, "device": "device-a", "at": at, "received": at}) for e in log]
+    (folder / "events.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    port = run_server()
+    a, b = open_device(port), open_device(port)
+    for page, role in ((a, "remote"), (b, "display")):
+        expect(page.locator("#last")).to_contain_text("1 element")
+        page.click(f"#join-{role}")
+        view(page, "ready")
+    expect(b.locator("#return")).to_be_hidden()
+    a.click("#return")
+    view(a, "remote")
+    view(b, "display")
+    count(b, "1 element")
 
 
 @pytest.mark.parametrize("size", [(390, 797), (390, 664), (320, 568), (768, 1024), (844, 390)])

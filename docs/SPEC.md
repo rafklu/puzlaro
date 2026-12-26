@@ -33,7 +33,7 @@ Each click means that a piece has been placed and triggers a photo of the table.
 
 ## Principles
 
-- **Simplicity and convenience matter most.** There are three moves from taking out the phone to the first piece: open the app, choose a puzzle, press "Układamy". A feature that adds a step before the first click is moved to after the game or happens by itself.
+- **Simplicity and convenience matter most.** From taking out the phone to the first piece there are three moves: open the app, choose what this device does ("Klikam"), press "Układamy". The puzzle can be assigned later. A feature that adds another step before the first click is moved to after the game or happens by itself.
 - **The game belongs to the brain, not to a device.** A phone may run out of battery and the game goes on.
 - **No device is mandatory.** One phone is enough to play. Each additional device only adds data.
 - **We work as a team.** No scores, buttons or rankings for individuals.
@@ -116,9 +116,10 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 ### Behaviour
 
-- "Układamy" opens a game and starts the timer. The device that started it becomes a remote.
+- **First the role, then the start.** Every device chooses its role as soon as the app is open. Then it waits, and a camera already shows its picture, so there is time to aim it at the table. When somebody presses "Układamy", the game opens, the timer starts and all the waiting devices enter it together in their roles. Every role but the display can start the game.
+- After the end the devices keep their roles and wait for the next game. The role is forgotten after 6 hours, or when the app is opened again during another game.
 - A game can start without choosing a puzzle, and the puzzle can be assigned later.
-- Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses "Klikam", "Jestem kamerą" or "Tylko patrzę".
+- Only one game runs at a time. Anyone who opens the app during a game sees "Trwa gra" and chooses the same three roles, "Klikam", "Jestem kamerą" or "Tylko patrzę", and enters at once.
 - Guests join with a QR code. In a pause it is on every screen, and during the game the display shows it after "Pokaż kod QR".
 - The brain assigns the time. A click sent after a lost connection carries the phone's time, corrected by the clock difference established when connecting.
 - A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
@@ -134,7 +135,7 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - A second tap just after "Układamy" or "Klikam" does not count a piece, because it may be a double tap.
 - "Zmień rolę" leads from a role to the choice of roles. Devices that do not count pieces always have it, the others only during a pause. The system "back" gesture does the same, but an app opened from the home screen icon on an iPhone has none, so no screen may depend on it.
 - A pause that arrives late is ignored if someone has placed a piece in the meantime. A late click always counts, also when it crossed with a pause.
-- After 30 minutes without a click the game closes. The next click resumes it and counts a piece. The start screen then shows "Wróć do gry" next to "Układamy". Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
+- After 30 minutes without a click the game closes. The next click resumes it and counts a piece. Someone who opens the app later sees "Wróć do gry" next to "Układamy" after choosing a role. Starting a new game ends the closed one, and late clicks still reach its log. The puzzle stays on the shelf as "in progress" and can be continued another day.
 - A game in which nobody has clicked yet does not close by itself. A device with "Zakończ grę" closes it; when there is only a camera, it changes its role to the remote for that.
 - When a camera stops responding for 10 s, one of the pieces disappears from every screen, and "Brak kamery" appears in its place. There is no sound. The warning goes away when the camera returns or another phone becomes a camera. A device that chose another role is not missed.
 - The display is only for watching and cannot change the game. During the game it can show statistics or the QR code in the middle. The statistics are about the whole team: average time per piece, the fastest piece, the longest break and pieces in the last 10 minutes, all in play time.
@@ -152,13 +153,20 @@ What is on each screen in each state. A test reads this table and compares it wi
 
 | Screen | State | Top left | Top right | Middle | Bottom left | Bottom right |
 |---|---|---|---|---|---|---|
-| start | no game | empty | empty | "Układamy" | "Próba łączności" | empty |
-| start | ended game | empty | empty | "Układamy", last result | "Próba łączności" | empty |
-| start | waiting game | empty | empty | "Układamy", last result | "Próba łączności" | "Wróć do gry" |
-| start | no connection | empty | hole "Bez połączenia" | "Układamy", last result | "Próba łączności" | empty |
-| choice of roles | game | empty | empty | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
-| choice of roles | camera missing | empty | hole "Brak kamery" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
-| choice of roles | no connection | empty | hole "Bez połączenia" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | no game | "Próba łączności" | empty | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | ended game | "Próba łączności" | empty | "Klikam", last result | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | waiting game | "Próba łączności" | empty | "Klikam", last result | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | game | "Próba łączności" | empty | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | camera missing | "Próba łączności" | hole "Brak kamery" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| choice of roles | no connection | "Próba łączności" | hole "Bez połączenia" | "Klikam" | "Jestem kamerą" | "Tylko patrzę" |
+| counts pieces, only photos | before the start | "Zmień rolę" | empty | "Układamy" | ready cameras | empty |
+| counts pieces, only photos | before the start, ended game | "Zmień rolę" | empty | "Układamy", last result | ready cameras | empty |
+| counts pieces, only photos | before the start, waiting game | "Zmień rolę" | empty | "Układamy", last result | ready cameras | "Wróć do gry" |
+| counts pieces, only photos | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | "Układamy" | ready cameras | empty |
+| display | before the start | "Zmień rolę" | empty | waiting for the start | ready cameras | empty |
+| display | before the start, ended game | "Zmień rolę" | empty | waiting for the start | ready cameras | empty |
+| display | before the start, waiting game | "Zmień rolę" | empty | waiting for the start | ready cameras | empty |
+| display | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | waiting for the start | ready cameras | empty |
 | counts pieces | game | "Cofnij" | empty | timer, piece count | empty | "Pauza" |
 | counts pieces | camera missing | "Cofnij" | hole "Brak kamery" | timer, piece count | empty | "Pauza" |
 | counts pieces | no connection | "Cofnij" | hole "Bez połączenia" | timer, piece count | empty | "Pauza" |
@@ -175,7 +183,7 @@ What is on each screen in each state. A test reads this table and compares it wi
 | display | pause | "Zmień rolę" | empty | QR code | piece count | text "Pauza" |
 | display | pause, no connection | "Zmień rolę" | empty | no connection | piece count | text "Pauza" |
 
-Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows during the game why there is none, in place of the timer. On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address.
+"Ready cameras" is their number, and the place is empty when there are none. A waiting game is one that closed by itself after 30 minutes. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Układamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address.
 
 ### Look
 

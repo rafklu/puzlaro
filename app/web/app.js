@@ -11,12 +11,14 @@ import { Table } from '/table.js';
 const $ = id => document.getElementById(id);
 const SURE_TIME = 4000;
 const SETTLING = 400;
+const ROLE_LASTS = 6 * 3600 * 1000;
 
 translatePage();
 
-// The role belongs to one game: in the next one the device is asked again.
-let role = load('role', null); // { game, name, counts }, counts: a camera that also counts pieces
-let starting = false; // this device pressed "Układamy" and becomes a remote
+// { game, name, counts, at }, counts: a camera that also counts pieces. The role is chosen before
+// the game: `game` is null until it starts, and again after it ends.
+let role = load('role', null);
+let starting = false; // this device pressed "Układamy"
 let greeted = false;
 let sure = 0; // timer: "Zakończ grę" was pressed once and asks again
 let quietUntil = 0;
@@ -72,7 +74,8 @@ function finish() {
 function forgetQuestion() { clearTimeout(sure); sure = 0; }
 
 function setRole(name) {
-  role = name ? { game: table.view().game, name } : null;
+  const view = table.view();
+  role = name ? { game: view?.status === 'open' ? view.game : null, name, at: Date.now() } : null;
   save('role', role);
   render();
   table.introduce();
@@ -100,19 +103,42 @@ function startGame() {
   setTimeout(() => { starting = false; render(); }, 5000);
 }
 
+/* `ready` is a device with a role that waits for the start. */
 function viewName(view) {
   if (!table.ready) return 'connecting';
-  if (!view || view.status === 'finished') return 'start';
-  if (role?.game === view.game) return role.name;
-  return view.status === 'idle' ? 'start' : 'join';
+  if (!role) return 'join';
+  if (role.game && role.game === view?.game) return role.name;
+  return view?.status === 'open' ? 'join' : 'ready';
+}
+
+/* Someone who opens the app the next day chooses again, and decides whether to go back to a game
+   that waits. */
+function isOld(view) {
+  if (role.game) return role.game !== view?.game || view.status !== 'open';
+  return !(Date.now() - role.at < ROLE_LASTS);
+}
+
+/* The role goes with the game: devices that wait enter it together when somebody starts it, and
+   after the end they wait for the next one in the same roles. */
+function followGame(view) {
+  const open = view?.status === 'open';
+  if (open) starting = false;
+  if (!role) return;
+  if (open && !role.game) {
+    role.game = view.game;
+    quietUntil = performance.now() + SETTLING;
+  } else if (role.game === view?.game && view.status === 'finished') {
+    Object.assign(role, { game: null, at: Date.now() });
+  } else return;
+  save('role', role);
 }
 
 function piecesFor(name, view) {
   const common = {
-    view, invitation, mode, starting, camera, keys: computer.matches && !load('space', false),
+    view, invitation, mode, starting, cameras: table.cameras, before: name === 'ready', camera, keys: computer.matches && !load('space', false),
     counts: Boolean(role?.counts), sure: Boolean(sure), connected: table.connected, waiting: outbox.size,
     onPlay: startGame,
-    onReturn: () => { act('resume'); choose('remote'); },
+    onReturn: () => act('resume'),
     onProbe: () => { location.href = '/probe.html'; },
     onPiece: pressPiece,
     onUndo: () => act('undo'),
@@ -122,30 +148,26 @@ function piecesFor(name, view) {
     onAddress: () => { location.href = '/address.html'; },
     onMode: next => { mode = next; render(); },
   };
-  if (name === 'join') return screens.join({ ...common, onRole: choose });
-  return screens[name]({ ...common, onRole: leaveRole });
+  if (name === 'connecting') return screens.connecting();
+  if (name === 'join') return screens.choice({ ...common, onRole: choose });
+  return screens[role.name]({ ...common, onRole: leaveRole });
 }
 
 function render() {
   const view = table.view();
   if (table.ready && !greeted) {
     greeted = true;
-    // Someone who opens the app the next day decides whether to go back to that game.
-    if (view?.status === 'idle') role = null;
+    if (role && isOld(view)) role = null;
     // After a reload the entry is already in the history.
-    if (role && role.game === view?.game && !history.state?.role) history.pushState({ role: role.name }, '');
+    if (role && !history.state?.role) history.pushState({ role: role.name }, '');
   }
-  if (starting && view?.status === 'open') {
-    starting = false;
-    choose('remote');
-    return;
-  }
+  if (table.ready) followGame(view);
 
   const name = viewName(view);
   const back = Boolean(view?.paused) && ['remote', 'display', 'camera'].includes(name);
-  camera.want(name === 'camera');
+  camera.want(role?.name === 'camera' && ['ready', 'camera'].includes(name));
   document.body.dataset.camera = camera.working ? 'live' : '';
-  const screen = `${name} ${back}`;
+  const screen = `${name} ${role?.name} ${back}`;
   if (screen !== shown) {
     shown = screen;
     forgetQuestion();
@@ -171,7 +193,7 @@ table.addEventListener('photo', async ({ detail: { game, number, reason } }) => 
 });
 
 addEventListener('popstate', event => {
-  if (table.ready && table.view()) setRole(event.state?.role ?? null);
+  if (table.ready) setRole(event.state?.role ?? null);
 });
 
 /* On a computer the space bar counts a piece and Backspace undoes it, wherever the focus is. */
@@ -195,7 +217,7 @@ render();
 /* The screen stays on during a game. The system releases the lock when the page is hidden. */
 let lock = null;
 async function stayAwake() {
-  const wanted = !document.hidden && ['remote', 'display', 'camera'].includes(document.body.dataset.view);
+  const wanted = !document.hidden && ['ready', 'remote', 'display', 'camera'].includes(document.body.dataset.view);
   if (!wanted || (lock && !lock.released) || !navigator.wakeLock) return;
   try { lock = await navigator.wakeLock.request('screen'); } catch { /* battery saver may refuse */ }
 }

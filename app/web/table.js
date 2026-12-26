@@ -55,6 +55,7 @@ export class Table extends EventTarget {
     super();
     this.described = '';
     this.ready = false; // true after the first welcome
+    this.cameras = 0; // working ones, also before the game
     this.sound = load('sound', null);
     this.link = new Link({
       hello: () => ({
@@ -118,8 +119,9 @@ export class Table extends EventTarget {
     if (message.type !== 'pong') this.#changed();
   }
 
-  #accept({ state }) {
+  #accept({ state, cameras = 0 }) {
     this.#state = state;
+    this.cameras = cameras;
     this.#receivedAt = this.link.now();
   }
 
