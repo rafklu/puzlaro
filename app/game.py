@@ -49,6 +49,11 @@ class Game:
         self._stopped_since: int | None = None
 
     @property
+    def ended_at(self) -> int | None:
+        """When the game ended, or stopped by itself. None while it is on."""
+        return {"finished": self._finished_at, "idle": self._last_activity}.get(self.status)
+
+    @property
     def count(self) -> int:
         return len(self._clicks)
 

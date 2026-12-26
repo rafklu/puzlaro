@@ -21,14 +21,16 @@ SCREENS = {
     "photo of the box": [("photo", {})],
     "what the barcode says": [("found", {})],
     "number of pieces": [("size", {})],
+    "taking the result": [("shot", {})],
+    "photo of the result": [("result", {})],
     "connectivity probe": [("probe", {})],
 }
 PUZZLE = {
     "id": "puzzle-cat", "name": "Kot na oknie", "size": 1000, "missing": 1, "note": "Od babci", "ean": "5901234123457", "given": False,
     "solved_at": None, "state": "now", "placed": 412, "times": 1, "box": 5,
-    "games": [{"game": "g", "started_at": 1_798_313_400_000, "status": "finished", "count": 412, "total_ms": 6_720_000}],
+    "games": [{"game": "g", "started_at": 1_798_313_400_000, "status": "finished", "count": 412, "total_ms": 6_720_000, "result": "efekt-1.jpg"}],
 }  # fmt: skip
-BEFORE = {"before": True, "cameras": 1}
+BEFORE = {"before": True, "cameras": 1, "recent": True}
 STATES = {
     "no game": {"view": None},
     "puzzle chosen": {"view": None, "nextPuzzle": PUZZLE},
@@ -37,6 +39,7 @@ STATES = {
     "before the start": {**BEFORE, "view": None},
     "before the start, puzzle chosen": {**BEFORE, "view": None, "nextPuzzle": PUZZLE},
     "before the start, ended game": {**BEFORE, "status": "finished"},
+    "before the start, game of another day": {**BEFORE, "status": "finished", "recent": False},
     "before the start, ended game with a puzzle": {**BEFORE, "status": "finished", "puzzle": PUZZLE},
     "before the start, puzzle just named": {**BEFORE, "status": "finished", "puzzle": PUZZLE, "assigned": "g"},
     "before the start, waiting game": {**BEFORE, "status": "idle"},
@@ -66,13 +69,13 @@ EXPECTED = {
         WAITING | PLAYING | {"pause", "pause, no connection"},
     ),
     "shelf": {"puzzles", "no puzzles", "no connection"},
-    "card of a puzzle": {"no game", "already chosen", "game", "game with this puzzle", "no connection"},
+    "card of a puzzle": {"no game", "not started yet", "already chosen", "game", "game with this puzzle", "no connection"},
     "details of a puzzle": {
         "no game", "already chosen", "game", "game with this puzzle", "no connection", "not started yet",
         "asked once more",
     },  # fmt: skip
-    **dict.fromkeys(["photo of the box", "number of pieces"], {"always"}),
-    "what the barcode says": {"known", "no connection"},
+    **dict.fromkeys(["photo of the box", "number of pieces", "taking the result"], {"always"}),
+    **dict.fromkeys(["what the barcode says", "photo of the result"], {"known", "no connection"}),
     "connectivity probe": {"results", "question about sounds"},
 }
 # Names of texts and pictures in the middle.
@@ -100,7 +103,8 @@ PIECES = """(screens, name, given, state) => {
         connected: state.connected ?? true, mode: 'time', waiting: 0, sure: state.sure ?? false, keys: false,
         invitation: { url: 'https://10.0.0.1:8080', code: '/code.svg', editable: false },
         camera: { working: true, problem: null }, starting: false, nextPuzzle: state.nextPuzzle ?? null,
-        assigned: state.assigned ?? null,
+        assigned: state.assigned ?? null, recent: state.recent ?? false,
+        made: ONE_PUZZLE.games[0], fresh: null,
         puzzle: { ...ONE_PUZZLE, ...state.changes }, puzzles: state.puzzles ?? [ONE_PUZZLE], failed: false, busy: false,
         draft: { id: 'draft', blob: null, url: '/icon-192.png', name: ONE_PUZZLE.name, size: 1000 }, asking: state.asking ?? false,
         results: {
@@ -110,7 +114,7 @@ PIECES = """(screens, name, given, state) => {
         }, ...given,
         ...Object.fromEntries(['Play', 'Return', 'Probe', 'Piece', 'Undo', 'Pause', 'Role', 'Finish',
             'Retry', 'Address', 'Mode', 'Shelf', 'Which', 'Unassign', 'Back', 'Add', 'Puzzle', 'Details', 'Edit', 'Reset', 'Unchoose', 'Take',
-            'Skip', 'Size', 'Accept', 'Correct', 'Trust', 'Camera', 'Sound', 'Heard'].map(action => [`on${action}`, nothing])),
+            'Skip', 'Size', 'Accept', 'Correct', 'Result', 'Again', 'Trust', 'Camera', 'Sound', 'Heard'].map(action => [`on${action}`, nothing])),
     });
 }""".replace("ONE_PUZZLE", json.dumps(PUZZLE))
 DESCRIBE = f"""async ([name, given, state]) => {{
@@ -146,14 +150,14 @@ def corner(piece):
 def middle(piece, screen):
     if "question" in piece["contents"]:
         return ["question"]
-    if screen in ("card of a puzzle", "details of a puzzle", "what the barcode says"):
+    if screen in ("card of a puzzle", "details of a puzzle", "what the barcode says", "photo of the result"):
         assert piece["label"].startswith(PUZZLE["name"])
-        assert piece["button"] == (screen == "card of a puzzle")
         assert piece["tone"] == "picture"
+        assert piece["button"] == (screen == "card of a puzzle")
         return ["photo", "name", *(["games"] if screen == "details of a puzzle" else [])]
     if screen == "connectivity probe":
         return ["results" if len(piece["contents"]) == 4 else "question"]
-    if screen in ("shelf", "photo of the box", "number of pieces"):
+    if screen in ("shelf", "photo of the box", "number of pieces", "taking the result"):
         return [f'"{piece["label"]}"']
     found = [CONTENTS[item] for item in piece["contents"] if item in CONTENTS]
     action = piece["label"].split(":")[0]  # then comes the name of the puzzle

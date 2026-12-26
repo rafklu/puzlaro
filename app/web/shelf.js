@@ -28,6 +28,9 @@ export async function smaller(blob) {
 
 export const boxOf = puzzle => (puzzle.box ? `/puzzles/${puzzle.id}/box.jpg?v=${puzzle.box}` : null);
 
+/* The photo of what we made in a game, newest version. */
+export const resultOf = game => (game?.result ? `/games/${game.game}/result.jpg?v=${game.result}` : null);
+
 export const saveDetails = (id, details) => send('PUT', `/puzzles/${id}`, details);
 export const saveBox = async (id, blob) => send('POST', `/puzzles/${id}/box`, await smaller(blob));
 export const remove = id => send('DELETE', `/puzzles/${id}`);

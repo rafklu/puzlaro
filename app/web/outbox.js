@@ -15,7 +15,8 @@ function openStore() {
 }
 
 export class Outbox {
-  #waiting = new Map(); // id -> { id, device, game, number, reason, at, width, height, blob }
+  #waiting = new Map(); // id -> { id, device, game, number, reason, at, width, height, blob }, without a
+                       // number when it shows what we made after a game
   #store = openStore();
   #sending = false;
   #failures = 0;
@@ -58,10 +59,11 @@ export class Outbox {
   }
 
   /* True when the photo no longer has to wait: it arrived, or the brain will never take it. */
-  async #upload({ id, device, game, number, at, width, height, blob }) {
+  async #upload({ id, device, game, number, reason, at, width, height, blob }) {
     try {
       const query = new URLSearchParams({ id, device, at, width, height });
-      const response = await fetch(`/photos/${game}/${number}?${query}`, {
+      const path = reason === 'result' ? `/games/${game}/result` : `/photos/${game}/${number}`;
+      const response = await fetch(`${path}?${query}`, {
         method: 'POST', body: blob, signal: AbortSignal.timeout(TIMEOUT),
       });
       return response.ok || [404, 413, 415, 422].includes(response.status);

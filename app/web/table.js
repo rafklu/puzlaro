@@ -39,6 +39,7 @@ export function predict(state, receivedAt, pending, now) {
       view.status = 'open';
     } else if (action.type === 'finish') {
       view.status = 'finished';
+      view.ended_at = action.at;
     }
   }
   advance(now);

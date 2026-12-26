@@ -21,7 +21,7 @@ from app.brain import Brain, UnknownPhoto
 from app.certs import CertStore, HostNotAllowed, is_local
 from app.gate import is_loopback, link, split_host
 from app.hub import Connection, Hub, TooManyConnections
-from app.puzzles import Puzzles
+from app.puzzles import FOREVER, Puzzles
 from app.requests import ID_PATTERN, SSE_HEADERS, ClientId, small_json, uploaded_jpeg
 from app.texts import WEB
 
@@ -180,6 +180,36 @@ def create_app(
                 width=width, height=height, bytes=size,
             )  # fmt: skip
         hub.changed()
+
+    @app.post("/games/{game}/result", status_code=204)
+    async def upload_result(
+        game: str,
+        request: Request,
+        id: Annotated[str, Query(pattern=ID_PATTERN)],
+        device: Annotated[str, Query(pattern=ID_PATTERN)],
+        at: Annotated[int, Query(ge=0, lt=10**14)],
+        width: Annotated[int, Query(ge=1, le=20_000)],
+        height: Annotated[int, Query(ge=1, le=20_000)],
+    ) -> None:
+        """A photo of what we made, from any device. Sending it again changes nothing."""
+        try:
+            folder = brain.result_folder(game, id)
+        except UnknownPhoto:
+            raise HTTPException(404) from None
+        if folder is None:
+            return
+        async with uploaded_jpeg(request, folder, MAX_PHOTO) as (upload, size):
+            brain.add_result(
+                game, id, device, at, wall_clock(), upload, width=width, height=height, bytes=size
+            )
+        hub.changed()
+
+    @app.get("/games/{game}/result.jpg")
+    async def result(game: str) -> FileResponse:
+        photo = brain.result_file(game)
+        if photo is None or not photo.is_file():
+            raise HTTPException(404)
+        return FileResponse(photo, media_type="image/jpeg", headers=FOREVER)
 
     def invitation(request: Request) -> str | None:
         """Address for guests. A phone cannot open `localhost`, so use a known one instead."""

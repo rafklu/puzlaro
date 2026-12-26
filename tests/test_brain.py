@@ -75,6 +75,35 @@ def test_only_a_placed_piece_changes_the_number_of_all_pieces(brain, tmp_path):
     assert brain.pieces == Brain(Storage(tmp_path)).pieces == 3
 
 
+def test_photo_of_what_we_made(brain, tmp_path):
+    brain.start("s", A, START)
+    game = brain.current.game.id
+    act(brain, "click", "c", START + SECOND)
+    assert (brain.state(START + SECOND)["ended_at"], brain.state(START + SECOND)["result"]) == (None, None)
+    act(brain, "finish", "f", START + MINUTE)
+    assert brain.state(START + 5 * MINUTE)["ended_at"] == START + MINUTE
+
+    def upload(id):
+        folder = brain.result_folder(game, id)
+        folder.mkdir(exist_ok=True)
+        file = folder / f".{id}.part"
+        file.write_bytes(id.encode())
+        brain.add_result(game, id, B, START + 2 * MINUTE, START + 2 * MINUTE, file, width=4, height=3)
+
+    upload("photo-1")
+    assert brain.result_folder(game, "photo-1") is None  # sent again
+    upload("photo-2")
+    photos = tmp_path / "games" / game / "photos"
+    assert sorted(file.name for file in photos.iterdir()) == ["efekt-1.jpg", "efekt-2.jpg"]
+    brain.start("s2", A, START + 3 * MINUTE)
+    for known in (brain, Brain(Storage(tmp_path))):
+        assert known.result_file(game).read_bytes() == b"photo-2"
+        assert known.result_file(known.current.game.id) is None
+        assert known.state(START + 3 * MINUTE)["result"] is None
+    with pytest.raises(UnknownPhoto):
+        brain.result_folder("2020-01-01_1000", "photo-3")
+
+
 def test_restart_keeps_the_state(brain, tmp_path):
     brain.start("s", A, START)
     act(brain, "click", "c1", START + SECOND)

@@ -23,6 +23,7 @@ class Session:
     status: str
     count: int
     total_ms: int
+    result: str | None = None  # the photo of what we made
 
 
 def progress(size: int | None, solved_at: int | None, sessions: Iterable[Session]) -> dict:

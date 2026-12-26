@@ -142,6 +142,8 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 - "Usuń z półki" moves the puzzle aside on the disk. Its games and photos stay.
 - Guests join with a QR code. In a pause it is on every screen, and during the game the display shows it after "Pokaż kod QR".
 - The brain assigns the time. A click sent after a lost connection carries the phone's time, corrected by the clock difference established when connecting.
+- **After a game any device can take a photo of what we made.** "Zdjęcie efektu" is on the screen before the next game, in every role, for 6 hours after the end, also when the game closed by itself. Then "Próba łączności" comes back to that place. The photo is at once on the screen of whoever took it, so a bad one is replaced with "Nowe zdjęcie", and on the others it is the background of the last result. It waits for a lost connection like the photos of the table.
+- Later the photo is behind "Zdjęcie efektu" on the card of the puzzle. When there is none, the same button opens the camera, so a puzzle left on the table can also be photographed the next day. A puzzle solved over several evenings can have one from each, and the newest is shown. Earlier ones stay on the disk. A puzzle without a photo of the box shows this one instead.
 - A photo is taken 1.5 s after a click, so that the hand is out of the frame. Clicks that fall within that window share one photo.
 - When idle, a photo is taken every 20 s, even if there is no remote. During a pause, none are taken. A camera that has just joined takes its first photo at once.
 - The camera uses the highest resolution the browser gives: a photo from the sensor where that is bigger than the live picture, otherwise a frame of the live picture. The resolution is in the log.
@@ -183,17 +185,19 @@ What is on each screen in each state. A test reads this table and compares it wi
 | choice of roles | no connection | empty | hole "Bez połączenia" | "Układam" | "Jestem kamerą" | "Tylko patrzę" |
 | counts pieces, only photos | before the start | "Zmień rolę" | "Półka" | "Zaczynamy", ready cameras | "Próba łączności" | empty |
 | counts pieces, only photos | before the start, puzzle chosen | "Zmień rolę" | "Półka" | "Zaczynamy", chosen puzzle, ready cameras | "Próba łączności" | empty |
-| counts pieces, only photos | before the start, ended game | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | "Co to było?" |
-| counts pieces, only photos | before the start, ended game with a puzzle | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | empty |
-| counts pieces, only photos | before the start, puzzle just named | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | "Cofnij" |
-| counts pieces, only photos | before the start, waiting game | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | "Gramy dalej" |
+| counts pieces, only photos | before the start, ended game | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Zdjęcie efektu" | "Co to było?" |
+| counts pieces, only photos | before the start, game of another day | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Próba łączności" | "Co to było?" |
+| counts pieces, only photos | before the start, ended game with a puzzle | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Zdjęcie efektu" | empty |
+| counts pieces, only photos | before the start, puzzle just named | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Zdjęcie efektu" | "Cofnij" |
+| counts pieces, only photos | before the start, waiting game | "Zmień rolę" | "Półka" | "Zaczynamy", last result, ready cameras | "Zdjęcie efektu" | "Gramy dalej" |
 | counts pieces, only photos | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | "Zaczynamy", ready cameras | "Próba łączności" | empty |
 | display | before the start | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
 | display | before the start, puzzle chosen | "Zmień rolę" | "Półka" | waiting for the start, chosen puzzle, ready cameras | "Próba łączności" | empty |
-| display | before the start, ended game | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
-| display | before the start, ended game with a puzzle | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
-| display | before the start, puzzle just named | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
-| display | before the start, waiting game | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
+| display | before the start, ended game | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Zdjęcie efektu" | empty |
+| display | before the start, game of another day | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Próba łączności" | empty |
+| display | before the start, ended game with a puzzle | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Zdjęcie efektu" | empty |
+| display | before the start, puzzle just named | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Zdjęcie efektu" | empty |
+| display | before the start, waiting game | "Zmień rolę" | "Półka" | waiting for the start, ready cameras | "Zdjęcie efektu" | empty |
 | display | before the start, no connection | "Zmień rolę" | hole "Bez połączenia" | waiting for the start, ready cameras | "Próba łączności" | empty |
 | counts pieces | game | "Pauza" | empty | timer, piece count | empty | "Cofnij" |
 | counts pieces | camera missing | "Pauza" | hole "Brak kamery" | timer, piece count | empty | "Cofnij" |
@@ -213,9 +217,10 @@ What is on each screen in each state. A test reads this table and compares it wi
 | shelf | puzzles | "Wróć" | "Dodaj" | puzzles | empty | empty |
 | shelf | no puzzles | "Wróć" | "Dodaj" | "Dodaj pierwsze puzzle" | empty | empty |
 | shelf | no connection | "Wróć" | hole "Bez połączenia" | puzzles | empty | empty |
-| card of a puzzle | no game | "Wróć" | empty | photo, name | "Szczegóły" | "To układamy" |
-| card of a puzzle | already chosen | "Wróć" | empty | photo, name | "Szczegóły" | "Jednak nie" |
-| card of a puzzle | game | "Wróć" | empty | photo, name | "Szczegóły" | "To układamy" |
+| card of a puzzle | no game | "Wróć" | "Zdjęcie efektu" | photo, name | "Szczegóły" | "To układamy" |
+| card of a puzzle | already chosen | "Wróć" | "Zdjęcie efektu" | photo, name | "Szczegóły" | "Jednak nie" |
+| card of a puzzle | game | "Wróć" | "Zdjęcie efektu" | photo, name | "Szczegóły" | "To układamy" |
+| card of a puzzle | not started yet | "Wróć" | empty | photo, name | "Szczegóły" | "To układamy" |
 | card of a puzzle | game with this puzzle | "Wróć" | empty | photo, name | "Szczegóły" | text "Trwa gra" |
 | card of a puzzle | no connection | "Wróć" | hole "Bez połączenia" | photo, name | "Szczegóły" | "To układamy" |
 | details of a puzzle | no game | "Wróć" | "Wyzeruj wynik" | photo, name, games | "Popraw" | "To układamy" |
@@ -229,10 +234,13 @@ What is on each screen in each state. A test reads this table and compares it wi
 | what the barcode says | known | "Wróć" | empty | photo, name | "Popraw" | "Dodaj" |
 | what the barcode says | no connection | "Wróć" | hole "Bez połączenia" | photo, name | "Popraw" | "Dodaj" |
 | number of pieces | always | "Wróć" | "500" | "Ile elementów?" | "1000" | "1500" |
+| taking the result | always | "Wróć" | empty | "Zrób zdjęcie" | empty | empty |
+| photo of the result | known | "Wróć" | empty | photo, name | empty | "Nowe zdjęcie" |
+| photo of the result | no connection | "Wróć" | hole "Bez połączenia" | photo, name | empty | "Nowe zdjęcie" |
 | connectivity probe | results | "Wróć" | "Certyfikat" | results | "Sprawdź kamerę" | "Zagraj dwa dźwięki" |
 | connectivity probe | question about sounds | "Wróć" | "Dwa" | question | "Jeden" | "Żadnego" |
 
-"Ready cameras" is a note with their number, when there are any. A waiting game is one that closed by itself after 30 minutes. An ended game without any pieces counts as no game for "Co to było?". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Zaczynamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address. On the photo of the box a small line says what we know about the barcode: we are looking for it, the database does not have it, or the database does not answer.
+"Ready cameras" is a note with their number, when there are any. A waiting game is one that closed by itself after 30 minutes. A game of another day ended more than 6 hours ago. An ended game without any pieces counts as no game for "Co to było?". "No connection" on the shelf also means that the brain did not answer. Small notes in the middle do not depend on the state of the game: the camera adds the number of photos, the display the total game time, and a computer a hint about the space bar until it is used. A camera without a picture shows why there is none, in place of the timer or "Zaczynamy". On the computer with the container, opened as `localhost`, "Podaj adres komputera" is in place of the QR code until it knows its address. On the photo of the box a small line says what we know about the barcode: we are looking for it, the database does not have it, or the database does not answer.
 
 ### Look
 
@@ -338,6 +346,7 @@ data/
     photos/
       0215_z0231_kamera-2.jpg
       0215_z0232_cisza_kamera-2.jpg
+      efekt-1.jpg      what we made, taken after the game
 ```
 
 A photo's name starts with the piece count, and `z0231` is the photo's sequence number in the game. Without it, a photo taken after an undo would overwrite an earlier one. `cisza` marks an idle photo, and `kamera-2` is the camera. The date in the game folder name uses the time zone of the device that started the game.

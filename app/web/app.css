@@ -55,4 +55,4 @@ body[data-camera=live] #preview { visibility: visible; }
 body[data-view=shelf]:not([data-empty]) #gallery { display: block; }
 body[data-view=shelf]:not([data-empty]) { overflow: hidden auto; }
 /* The live picture is only above the bar, so the middle of the photo is where the phone shows it. */
-body[data-view=photo] #preview { top: calc(50dvh - min(100vw / 360, 100dvh / 640) * 63); aspect-ratio: 360 / 234; }
+body:is([data-view=photo], [data-view=shot]) #preview { top: calc(50dvh - min(100vw / 360, 100dvh / 640) * 63); aspect-ratio: 360 / 234; }

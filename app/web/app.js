@@ -19,6 +19,7 @@ const SURE_TIME = 4000;
 const READING_TIME = 10000; // when there is something to read before the second tap
 const SETTLING = 400;
 const ROLE_LASTS = 6 * 3600 * 1000;
+const TAKING = ['photo', 'shot']; // pages with the camera
 
 translatePage();
 
@@ -34,7 +35,8 @@ let codeScreen = ''; // the screen for which it was loaded last
 let shown = '';
 let meaning = ''; // what the buttons do now, see taps.js
 // A page of the shelf over the other screens, or null: { name, id, choosing }. `name` is 'shelf',
-// 'card', 'details', 'photo', 'found' or 'size'. `choosing` is the ended game that gets the chosen puzzle.
+// 'card', 'details', 'photo', 'found' or 'size', or about what we made in `game`: 'shot' takes a
+// photo of it and 'result' shows it. `choosing` is the ended game that gets the chosen puzzle.
 // `up` and `base` are places in the history: of the screen
 // above, and of the one from which the shelf was opened.
 let page = null;
@@ -42,6 +44,9 @@ let assigned = null; // the game that got its puzzle here a moment ago, so it ca
 // The barcode seen while a puzzle is being added: { adding, code, state }. `state` is 'asking',
 // 'unknown', 'failed' or 'told', when the answer has already been on the screen.
 let scanned = null;
+// { game, url, before }: the photo of what we made, taken here. It is on the screen until the brain has
+// a newer one than `before`.
+let fresh = null;
 let scrolled = 0; // how far the collection was scrolled
 let mode = 'time'; // what the display on a phone shows: 'time', 'stats' or 'code'
 
@@ -51,7 +56,7 @@ const outbox = new Outbox(() => render());
 const table = new Table(() => {
   const roles = { remote: ['remote'], camera: ['remote'], display: ['display'] }[role?.name] ?? [];
   // A camera that takes a photo of a box does not look at the table.
-  const watches = role?.name === 'camera' && page?.name !== 'photo';
+  const watches = role?.name === 'camera' && !TAKING.includes(page?.name);
   return {
     roles: camera.working && watches ? [...roles, 'camera'] : roles,
     // Also just after a reload, before the camera starts.
@@ -156,7 +161,7 @@ function openPage(next) {
 }
 
 /* The screen above, for an app opened directly on this one. */
-const ABOVE = { shelf: null, card: 'shelf', details: 'card', photo: 'shelf', found: 'photo', size: 'photo' };
+const ABOVE = { shelf: null, card: 'shelf', details: 'card', photo: 'shelf', found: 'photo', size: 'photo', shot: null, result: null };
 
 function leavePage() {
   const above = ABOVE[page.name];
@@ -191,6 +196,38 @@ async function photographBox() {
   unlock();
   const taken = await camera.take(() => table.link.now());
   if (taken && page?.name === 'photo') askForSize(taken.blob);
+}
+
+/* The game that the page is about: the last one, or one from the history of a puzzle. */
+function gameHere() {
+  const view = table.view();
+  const puzzle = shelf.find(page.id);
+  if (view?.game === page.game) return { made: view, puzzle: view.puzzle };
+  return { made: puzzle?.games.find(({ game }) => game === page.game), puzzle };
+}
+
+/* The photo of what we made: the one that is there, otherwise the camera. */
+function openResult(game) {
+  openPage({ name: game.result || fresh?.game === game.game ? 'result' : 'shot', game: game.game });
+}
+
+/* It goes the same way as photos of the table, so it also waits for a lost connection. */
+async function photographResult() {
+  unlock();
+  const taken = await camera.take(() => table.link.now());
+  if (!taken || page?.name !== 'shot') return;
+  if (fresh) URL.revokeObjectURL(fresh.url);
+  fresh = { game: page.game, url: URL.createObjectURL(taken.blob), before: gameHere().made?.result };
+  outbox.add({ id: newId(), device, game: page.game, reason: 'result', ...taken });
+  quietUntil = performance.now() + SETTLING;
+  if (page.again) { history.back(); return; } // to the photo that it replaces
+  history.replaceState({ ...history.state, page: { ...page, name: 'result' } }, '');
+  arrive();
+}
+
+function takeResultAgain() {
+  if (performance.now() < quietUntil) return;
+  openPage({ name: 'shot', again: true });
 }
 
 function askForSize(blob) {
@@ -317,7 +354,15 @@ function piecesOfShelf(name, view) {
     onAccept: () => addPuzzle(shelf.draft.size),
     onCorrect: () => addPuzzle(shelf.draft.size, true),
     code: codeHere(),
+    onAgain: takeResultAgain,
+    onResult: () => openResult(puzzle.games.find(game => game.result) ?? puzzle.games[0]),
   };
+  if (name === 'shot') return screens.shot({ ...common, onTake: photographResult });
+  if (name === 'result') {
+    const here = gameHere();
+    const newest = fresh?.game === page.game && fresh.before === here.made?.result;
+    return screens.result({ ...common, ...here, fresh: newest ? fresh.url : null });
+  }
   // Just after opening, or when somebody else has removed it.
   if ((name === 'card' || name === 'details') && !puzzle) return screens.shelf({ ...common, puzzles: null });
   return screens[name](common);
@@ -334,6 +379,8 @@ function piecesFor(name, view) {
     onShelf: () => openPage({ name: 'shelf' }),
     onWhich: () => openPage({ name: 'shelf', choosing: view.game }),
     onUnassign: () => shelf.assign(view.game, null),
+    recent: view?.ended_at && table.link.now() - view.ended_at < ROLE_LASTS,
+    onResult: () => openResult(view),
     onPiece: pressPiece,
     onUndo: () => act('undo'),
     onPause: togglePause,
@@ -361,7 +408,7 @@ function render() {
 
   const name = viewName(view);
   const back = Boolean(view?.paused) && ['remote', 'display', 'camera'].includes(name);
-  camera.want(name === 'photo' || (role?.name === 'camera' && ['ready', 'camera'].includes(name)));
+  camera.want(TAKING.includes(name) || (role?.name === 'camera' && ['ready', 'camera'].includes(name)));
   reader.want(name === 'photo' && camera.working);
   document.body.dataset.camera = camera.working ? 'live' : '';
   const screen = `${name} ${role?.name} ${back}`;

@@ -102,6 +102,8 @@
   "guest.wrong": "To nie wygląda na adres w sieci domowej.",
   "guest.change": "Zmień adres",
   "game.which": "Co to było?",
+  "result.open": "Zdjęcie efektu",
+  "result.how": "Pokaż, co ułożyliście",
   "game.finish": "Zakończ grę",
   "game.finishSure": "Na pewno?",
   "game.state": "Stan gry",

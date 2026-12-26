@@ -27,6 +27,7 @@ class Record:
     folder: GameFolder
     album: Album = field(default_factory=Album)
     puzzle: str | None = None
+    results: list[str] = field(default_factory=list)  # photos taken after the game
     last_heard: int = 0  # when the newest entry of the log arrived
     discarded: bool = False  # started by mistake: it counts nowhere, but its log and photos stay
 
@@ -35,14 +36,29 @@ class Record:
             return Outcome.DUPLICATE
         self.folder.append(event, **details)
         self.puzzle = _puzzle(event, details, self.puzzle)
+        self._remember_result(event, details)
         self.discarded |= event.type == "discard"
         self.last_heard = max(self.last_heard, event.received)
         return self.game.apply(event)
 
+    def _remember_result(self, event: Event, details: dict) -> None:
+        if event.type == "result" and isinstance(details.get("file"), str):
+            self.results.append(details["file"])
+
+    @property
+    def result(self) -> str | None:
+        """The newest photo of what we made. Earlier ones stay on the disk."""
+        return self.results[-1] if self.results else None
+
     def session(self, now: int) -> Session:
         state = self.game.state(now)
         return Session(
-            self.game.id, self.game.started_at, state["status"], state["count"], state["total_ms"]
+            self.game.id,
+            self.game.started_at,
+            state["status"],
+            state["count"],
+            state["total_ms"],
+            self.result,
         )
 
 
@@ -59,6 +75,7 @@ def _load(folder: GameFolder) -> Record | None:
     for event, details in folder.records():
         record.game.apply(event)
         record.puzzle = _puzzle(event, details, record.puzzle)
+        record._remember_result(event, details)
         record.discarded |= event.type == "discard"
         record.last_heard = max(record.last_heard, event.received)
         try:
@@ -205,6 +222,27 @@ class Brain:
         )
         album.add_photo(number, device)
 
+    def result_folder(self, game_id: str, id: str) -> Path | None:
+        """Where to upload a photo of what we made, or None if the same one is already there."""
+        record = self._find(game_id)
+        if record is None:
+            raise UnknownPhoto
+        return None if record.game.seen(id) else record.folder.photos
+
+    def add_result(self, game_id: str, id: str, device: str, at: int, now: int, upload: Path, **size) -> None:
+        """As `add_photo`, but nobody asked for it, and it may come long after the game."""
+        record = self._find(game_id)
+        if record.game.seen(id):
+            return
+        name = f"efekt-{len(record.results) + 1}.jpg"
+        record.folder.write_photo(name, upload)
+        at = max(record.game.started_at, min(at, now))
+        record.add(Event("result", id, device, at, now), file=name, **size)
+
+    def result_file(self, game_id: str) -> Path | None:
+        record = self._find(game_id)
+        return record.folder.photos / record.result if record and record.result else None
+
     def tick(self, now: int) -> bool:
         """Close a forgotten game. Returns True if it has just been closed."""
         deadline = self.current.game.idle_deadline() if self.current else None
@@ -221,6 +259,8 @@ class Brain:
             "photos": self.current.album.size,
             "stats": self.current.game.stats(now),
             "puzzle": self.current.puzzle,
+            "ended_at": self.current.game.ended_at,
+            "result": self.current.result,
         }
 
     def _add_own(self, type: str, at: int, received: int | None = None, **details) -> None:
