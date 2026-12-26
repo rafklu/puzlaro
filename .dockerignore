@@ -1,5 +1,6 @@
 *
 !app
+!docker/entrypoint.sh
 !pyproject.toml
 !uv.lock
 **/__pycache__

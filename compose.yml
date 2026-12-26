@@ -1,0 +1,9 @@
+services:
+  puzlaro:
+    image: ghcr.io/rafklu/puzlaro:latest
+    container_name: puzlaro
+    restart: unless-stopped
+    ports:
+      - "${PUZLARO_PORT:-8080}:8080"
+    volumes:
+      - ./data:/data # games, photos and the certificate

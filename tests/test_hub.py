@@ -1,4 +1,5 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -23,8 +24,10 @@ class Room:
 
 def received(connection):
     messages = []
-    while not connection._waiting.empty():
-        messages.append(asyncio.run(connection.next()))
+    # In a thread of its own: after the browser tests Playwright leaves its loop in this one.
+    with ThreadPoolExecutor(1) as thread:
+        while not connection._waiting.empty():
+            messages.append(thread.submit(asyncio.run, connection.next()).result(15))
     return messages
 
 
