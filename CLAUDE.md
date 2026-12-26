@@ -49,4 +49,5 @@ When a decision changes, update `docs/SPEC.md` in the same commit.
 - Run: `uv run python -m app`, then open `http://COMPUTER-ADDRESS:8080` on the phone. `PORT` changes the port, `DATA_DIR` the data folder (`data/` by default).
 - Tests: `uv run pytest`. Browser tests use Chromium, Chrome or Edge, and are skipped if none is available.
 - Image: `docker build -t ghcr.io/rafklu/puzlaro .`, then `uv run python tests/container.py` clones the last commit, follows the README and plays a game against the real container (`PUZLARO_PORT` when port 8080 is taken).
-- GitHub runs the tests and tries out the image for `amd64` and `arm64` on every push. A tag like `v0.1.0` also publishes the image, so tag only when the user asks for a release.
+- Proxmox: `uv run python tests/lxc.py` packs the last commit and tries out `proxmox/*.sh` in Debian containers with Docker (a name from `PARTS` runs one part). `uv run python proxmox/pack.py dist` makes the files of a release.
+- GitHub runs the tests, tries out the image for `amd64` and `arm64` and the Proxmox installation on every push. A tag like `v0.1.0`, the same as the version in `pyproject.toml`, also publishes the image and a release, so tag only when the user asks for a release.

@@ -89,7 +89,11 @@ HTTPS is needed from step 1. Without it the browser provides no camera, no micro
 
 - **A clone is enough.** The repository is public. Whoever clones it runs `docker compose up -d` and plays: `compose.yml` builds the image from the cloned files, so it needs no registry, account or settings. The data is in the folder `data` of the clone, which Git ignores, so `git pull` and `docker compose up -d --build` update the app and leave the games.
 - Every release is also a public image for `amd64` and `arm64`, with version numbers, for those who prefer one `docker run` command without cloning.
+- **Proxmox VE has its own way, with one command from a release.** `proxmox/create.sh` makes an unprivileged Debian 13 container (LXC), and `proxmox/install.sh` installs the app in it as a systemd service, without Docker. The program is in `/opt/puzlaro` and belongs to root, the data is in `/var/lib/puzlaro`. On the server the script only adds this container and the Debian template.
+- `puzlaro-update` in that container prepares the new version next to the old one, switches to it and checks if it answers. If not, the previous version comes back, and after an interrupted update the next run brings it back first. It never writes to the data folder.
+- The files of a release have checksums: the script knows the one of the package, `install.sh` the one of `uv`, and `uv.lock` those of the libraries.
 - GitHub builds the image on every push, clones the repository like a stranger and plays a short game against the real container on both platforms: first visit, certificate, pieces, a photo, a restart and an update. Only a version tag publishes it, under the version number and as `latest`.
+- GitHub also tries out the Proxmox installation on every push: with updates that break or get killed, with stand-ins for the commands of Proxmox, and in a real unprivileged LXC container made from the Debian template of Proxmox. None of this is a Proxmox server, so a change in `create.sh` needs a trial on a real one.
 - The app in the container does not run as root. It takes over the owner of the data folder, so the photos belong to the person who made the folder.
 - First opening: the address and certificate set themselves up, and then "Zaczynamy" is available right away. No mandatory fields or accounts.
 - Other settings are in the app: voice commands, sounds, own certificate, optional PIN.
@@ -393,6 +397,7 @@ They come from a simple timer without a camera. They are suitable as a test scen
 | Name | Puzlaro, Esperanto for "a collection of puzzles" |
 | Licence | MIT |
 | Stack | Python with FastAPI, pages in plain HTML, CSS and JS with no build step. Analysis and voice will also be in Python |
+| Proxmox VE | our own small script and a native installation. The shared engine of community-scripts would bring telemetry and an app that runs as root, and Docker in the container would be one more layer to maintain |
 | Certificate on an iPhone | accepting the warning is enough, installing is optional |
 | Inactivity | the 30 minutes before a game closes automatically do not count towards the timer |
 

@@ -1,5 +1,6 @@
-# Every push: tests, and the image built and tried out on both platforms.
-# A tag like v0.1.0 also publishes the image. Nothing is published without a tag.
+# Every push: tests, the image built and tried out on both platforms, and the installation for Proxmox.
+# A tag like v0.1.0 also publishes the image and makes a release with the files for Proxmox.
+# Nothing is published without a tag.
 name: CI
 
 on:
@@ -59,9 +60,38 @@ jobs:
         env:
           DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
 
+  # Debian with systemd in Docker stands in for the container, and simple scripts for the commands of Proxmox.
+  lxc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: shellcheck proxmox/*.sh docker/entrypoint.sh
+      # The same files as in the job "release", so a tag that does not fit the version stops here.
+      - run: uv run --frozen python proxmox/pack.py dist ${TAG:+--tag "$TAG"}
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      - run: uv run --frozen python tests/lxc.py
+
+  # A real unprivileged LXC container: the Debian template of Proxmox and its AppArmor settings.
+  lxc-apparmor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      # Docker on this computer stops the traffic of other containers.
+      - run: |
+          sudo apt-get install -y lxc
+          echo root:100000:65536 | sudo tee -a /etc/subuid /etc/subgid
+          sudo iptables -I DOCKER-USER -i lxcbr0 -j ACCEPT
+          sudo iptables -I DOCKER-USER -o lxcbr0 -j ACCEPT
+      - run: uv run --frozen python tests/lxc_apparmor.py
+
   publish:
     if: github.ref_type == 'tag'
-    needs: [tests, image]
+    needs: [tests, image, lxc, lxc-apparmor]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -89,3 +119,21 @@ jobs:
           push: true
           tags: ${{ steps.names.outputs.tags }}
           labels: ${{ steps.names.outputs.labels }}
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --frozen python proxmox/pack.py dist --tag "$GITHUB_REF_NAME"
+      # A draft first: the release appears together with all its files, and then they can be locked.
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
