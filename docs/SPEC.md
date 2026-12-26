@@ -281,7 +281,7 @@ Game state can be restored from `events.jsonl` alone. The `data/` directory is o
 
 **Step 4, analysis.** A separate script run after the game.
 
-- Four markers (e.g. ArUco) at the corners of the mat make it possible to convert each photo to a top view, even from a camera standing to the side.
+- Four markers (e.g. ArUco) at the corners of the mat make it possible to convert each photo to a top view, even from a camera standing to the side. They are ready to print in `docs/markers.pdf`: dictionary `DICT_4X4_50`, identifiers 0 to 3 clockwise from the top left corner of the picture, black square 45 mm.
 - We divide the photo of the box or of the finished puzzle into a grid with roughly as many cells as there are pieces.
 - We analyse the photos from the end. For each cell we look for the first photo from which it already looks like the finished picture.
 - Each cell gets a time and a confidence rating: "visible" or "inferred, between photos A and B".
